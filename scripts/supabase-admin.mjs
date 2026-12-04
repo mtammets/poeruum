@@ -38,42 +38,35 @@ const run = (args) => {
   if (result.status !== 0) process.exit(result.status ?? 1)
 }
 
-const syncLeadSecrets = () => {
-  const secretNames = [
-    'OUTREACH_AUTOMATION_SECRET',
-    'OUTREACH_SENDER_NAME',
-    'OUTREACH_FROM_EMAIL',
-    'OUTREACH_REPLY_TO',
-    'OUTREACH_BCC_EMAIL',
-  ]
-  if (!process.env.OUTREACH_AUTOMATION_SECRET?.trim()) {
-    console.error('Puudub OUTREACH_AUTOMATION_SECRET. Lisa see lokaalsesse .env faili.')
-    process.exit(1)
+// Removing local source does not remove a deployed Edge Function. Stop the
+// retired sender before applying the migration that removes its queue.
+const removeRetiredSender = () => {
+  const result = spawnSync(executable, ['functions', 'list', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--output', 'json'], {
+    env: process.env, encoding: 'utf8',
+  })
+  if (result.error) throw result.error
+  if (result.status !== 0) throw new Error(result.stderr || 'Serverifunktsioonide loendi lugemine ebaõnnestus.')
+  const functions = JSON.parse(result.stdout)
+  if (!Array.isArray(functions)) throw new Error('Serverifunktsioonide loend on tundmatu kujuga.')
+  if (functions.some((item) => item.slug === 'lead-outreach' || item.name === 'lead-outreach')) {
+    run(['functions', 'delete', 'lead-outreach', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--yes'])
   }
-  const values = secretNames
-    .filter((name) => process.env[name]?.trim())
-    .map((name) => `${name}=${process.env[name]}`)
-  run(['secrets', 'set', ...values, '--project-ref', process.env.SUPABASE_PROJECT_REF])
-  console.log(`Kliendiotsingu serveriseaded sünkroonitud (${values.map((value) => value.split('=')[0]).join(', ')}).`)
 }
 
 run(['link', '--project-ref', process.env.SUPABASE_PROJECT_REF])
 
 if (action === 'link') process.exit(0)
 if (action === 'deploy') {
+  removeRetiredSender()
+  // These shared handlers must stop querying outreach tables before DB removal.
+  for (const name of ['resend-webhook', 'data-retention-reaper', 'lead-unsubscribe']) {
+    run(['functions', 'deploy', name, '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
+  }
   run(['db', 'push', '--linked'])
-  process.exit(0)
-}
-if (action === 'leads') {
-  syncLeadSecrets()
-  run(['db', 'push', '--linked'])
-  run(['functions', 'deploy', 'lead-outreach', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
-  run(['functions', 'deploy', 'lead-unsubscribe', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
-  run(['functions', 'deploy', 'resend-webhook', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
-  run(['functions', 'deploy', 'data-retention-reaper', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   process.exit(0)
 }
 if (action === 'functions') {
+  removeRetiredSender()
   run(['functions', 'deploy', 'story-interview', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   run(['functions', 'deploy', 'stripe-payouts', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   run(['functions', 'deploy', 'order-withdrawal', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
@@ -81,7 +74,6 @@ if (action === 'functions') {
   run(['functions', 'deploy', 'admin-payment-status', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   run(['functions', 'deploy', 'admin-push', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   run(['functions', 'deploy', 'admin-push-dispatch', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
-  if (process.env.OUTREACH_AUTOMATION_SECRET?.trim()) syncLeadSecrets()
   run(['functions', 'deploy', 'delete-account', '--project-ref', process.env.SUPABASE_PROJECT_REF])
   run(['functions', 'deploy', 'stripe-webhook', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   run(['functions', 'deploy', 'stripe-connect-webhook', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
@@ -111,7 +103,6 @@ if (action === 'functions') {
   run(['functions', 'deploy', 'health-check', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   run(['functions', 'deploy', 'monitor-health', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   run(['functions', 'deploy', 'support-actions', '--project-ref', process.env.SUPABASE_PROJECT_REF])
-  run(['functions', 'deploy', 'lead-outreach', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   run(['functions', 'deploy', 'lead-unsubscribe', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   run(['functions', 'deploy', 'resend-webhook', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])
   run(['functions', 'deploy', 'storefront-sitemap', '--project-ref', process.env.SUPABASE_PROJECT_REF, '--no-verify-jwt'])

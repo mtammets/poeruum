@@ -79,9 +79,6 @@ verify_jwt = true
 [functions.support-actions]
 verify_jwt = true
 
-[functions.lead-outreach]
-verify_jwt = false
-
 [functions.lead-unsubscribe]
 verify_jwt = false
 

@@ -5,12 +5,21 @@ const args = process.argv.slice(2)
 const databaseUrl = args.find((argument) => !argument.startsWith('--')) || 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(databaseUrl).hostname)) throw new Error('Migration test requires a local database.')
 const migration = readFileSync(new URL('../supabase/migrations/202609230001_email_source_isolation.sql', import.meta.url), 'utf8')
+const originalLeads = readFileSync(new URL('../supabase/migrations/202607280005_sales_lead_agent.sql', import.meta.url), 'utf8')
+const rebuiltLeads = readFileSync(new URL('../supabase/migrations/202608290002_rebuild_outreach_automation.sql', import.meta.url), 'utf8')
 const orderMigration = readFileSync(new URL('../supabase/migrations/202609090003_durable_order_emails.sql', import.meta.url), 'utf8')
 
 // Apply the real migrations and historical fixtures in one transaction, then
 // roll everything back. The optional prerequisite supports older local DBs;
 // --install-first exercises the CI path where this migration is already present.
 const sql = String.raw`begin;
+-- This is a historical migration test. Reconstruct the retired tables only
+-- inside this rollback-only transaction when the latest schema removed them.
+select to_regclass('public.sales_leads') is null as restore_historical_leads \gset
+\if :restore_historical_leads
+${originalLeads}
+${rebuiltLeads}
+\endif
 select to_regclass('public.order_email_jobs') is null as needs_order_migration \gset
 \if :needs_order_migration
 ${orderMigration}

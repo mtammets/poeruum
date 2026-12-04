@@ -1,5 +1,7 @@
 # Poeruumi privaatsus- ja kasutustingimuste analüüs
 
+> Ajalooline hinnang 28. septembri 2026 seisule. Kliendiotsing on hiljem rakenduse koodist eemaldatud; selle andmete eemaldamise migratsioon on `202612040001_remove_sales_outreach.sql`. Allpool olevad viited kliendiotsingu nõuetele ja impordile kirjeldavad toonast lahendust.
+
 Koostatud 28.09.2026. Aluseks kohaliku rakenduse kood, migratsioonid ja ametlikud allikad. Töö alguse commit: `17bbcec`. Tootmiskeskkonna seadistusi, teenusepakkujate sõlmitud lepinguid ega käivituvate kustutustööde tulemusi selle analüüsi käigus ei kontrollitud.
 
 **Tulemus:** rakenduse `/kasutustingimused` ja `/privaatsus` on ümber kirjutatud Poeruumi teenuse järgi, lähtudes kasutaja antud eeldusest, et Animaator OÜ on käibemaksukohustuslane. Tekstid on kohalikus tööversioonis; neid ei ole selle töö käigus tootmisse avaldatud ega olemasolevatele kaupmeestele saadetud. Allpool kirjeldatud korralduslikud kinnitused vajavad lahendamist enne uue versiooni kasutuselevõttu. Teksti valmimine ei ole kogu teenuse õigusliku vastavuse kinnitus.

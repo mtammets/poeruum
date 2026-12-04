@@ -227,27 +227,21 @@ Poe Stripe’i ostud kasutavad destination charge’i. Toodete summa pealt arvut
 5. Laadi Edge Functionite serverisaladused Supabase’i: `STRIPE_MODE`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, `STRIPE_FIXED_PLAN_PRICE_ID`, `STRIPE_FIXED_PLAN_TAX_RATE_ID` ja `APP_URL`.
 6. Rakenda andmebaas `npm run supabase:deploy` ning funktsioonid `npm run supabase:functions:deploy`.
 
-## OpenAI kliendiotsing
+## Kliendiotsingu eemaldamine
 
-Administraatori aadressil `/admin/leads` saab OpenAI abil avalikest veebiallikatest sobivaid Eesti ettevõtteid otsida, allikaid kontrollida, kirjamustandit muuta ja kirja käsitsi kinnitada. Automaatset saatmist ei toimu: iga kiri nõuab eraldi administraatori klõpsu.
+Kliendiotsingu kasutajaliides, registri import ja automaatsaatmine on eemaldatud. Vana `/admin/leads` aadress suunab administraatori ülevaatesse. Varem saadetud kirjade `/loobu` ja `lead-unsubscribe` lingid kuvavad saatmise lõpetamise teadet; need ei loe ega kirjuta enam kontaktandmeid.
 
-Kui Supabase, Resend ja nende webhook on juba seadistatud, lisa lokaalsesse `.env` faili ainult järgmine uus kohustuslik võti:
+Avaldamisel kasuta `npm run supabase:deploy`: käsk eemaldab varem paigaldatud `lead-outreach` saatja, avaldab uuendatud `resend-webhook`, `data-retention-reaper` ja loobumislingi käsitleja ning alles seejärel rakendab andmebaasimigratsioonid. Nii ei jää ühised teenused pärast tabelite eemaldamist kustutatud andmeid pärima. `npm run supabase:functions:deploy` eemaldab samuti vana saatja ega paigalda seda uuesti. GitHubi impordi- ja saatmisgraafik kaob koos eemaldatud töövoo avaldamisega.
 
-```dotenv
-OPENAI_API_KEY=sk-...
-```
+Migratsioon `202612040001_remove_sales_outreach.sql` kustutab kliendiotsingu järjekorra, saatmisajaloo, blokeeringud, seaded ja töölogid ning ainult Poeruumi kliendiotsingule kuuluvad kättetoimetamislogid. Samas uuendatakse e-kirjade päritolu määramist ja kasutamata kontode puhastust. Migratsioon ei kasuta `CASCADE`: ootamatu sõltuvus peatab muudatuse. Varasemaid migratsioone hoitakse uue andmebaasi loomise ja ajaloo jaoks alles.
 
-Valikulised seaded on `OPENAI_LEAD_MODEL` (vaikimisi tasakaalustatud ja kiire `gpt-5.6-terra`), `OUTREACH_SENDER_NAME`, `OUTREACH_FROM_EMAIL`, `OUTREACH_REPLY_TO`, `OUTREACH_BCC_EMAIL` ja `OUTREACH_DAILY_SEND_LIMIT` (vaikimisi 20). `OUTREACH_BCC_EMAIL` saadab igast kliendiotsingu kirjast kontrollkoopia määratud aadressile; klient pimekoopia aadressi ei näe. Vaikimisi kuvatakse saatjana `Poeruum`; saatja domeen peab olema Resendis kinnitatud. Funktsioon kasutab ka olemasolevaid `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `APP_URL`, `RATE_LIMIT_SALT`, `POERUUM_SUPABASE_PUBLISHABLE_KEY` ja `POERUUM_SUPABASE_SECRET_KEY` väärtusi.
+`OUTREACH_FROM_EMAIL` jääb vanade seadistuste korral klienditoe saatja varuvariandiks ja e-kirjade päritolu kontrolliks. Uutes seadistustes kasuta `SUPPORT_AGENT_FROM_EMAIL`. Saatja saladust `OUTREACH_AUTOMATION_SECRET`, nime, vastamisaadressi ja pimekoopia seadeid enam ei kasutata.
 
-Pärast võtme lisamist teeb üks käsk kõik ülejäänu: sünkroonib kliendiotsingu seaded Supabase Edge Functionite secret’ideks, rakendab migratsioonid ning paigaldab kliendiotsingu, loobumise, Resendi webhooki ja säilitustähtaja funktsioonid.
+## E-kirjade päritolu ja klienditugi
 
-```bash
-npm run supabase:leads:deploy
-```
+Resendi webhook peab kuulama sündmusi `email.sent`, `email.delivered`, `email.failed`, `email.bounced`, `email.complained` ja `email.received`. Hilinenud kliendiotsingu kättetoimetamissündmused võetakse vastu ilma kustutatud ajalugu taastamata; sissetulevad kirjad jõuavad endiselt klienditoesse.
 
-Resendi webhook peab kuulama vähemalt sündmusi `email.sent`, `email.delivered`, `email.failed`, `email.bounced`, `email.complained` ja `email.received`. Bounce ja kaebus lisavad aadressi automaatselt blokeerimisnimekirja; tavaline vastus märgitakse administraatori vaates ning selge vastus „ei soovi” lisab aadressi automaatselt blokeerimisnimekirja.
-
-Resendi kontot võivad jagada teised rakendused. Poeruumi webhook võtab väljuvate kirjade sündmusi vastu ainult täpse saatja-aadressi järgi: `teavitused@send.poeruum.ee` (ka Supabase Auth SMTP) ning seadistatud `RESEND_FROM_EMAIL`, `OUTREACH_FROM_EMAIL` ja `SUPPORT_AGENT_FROM_EMAIL`. Kuvanimi ja kirja teema päritolu ei tõenda. Kasutajate „Suhtlus” veerg näitab ainult `email_deliveries.source_application = 'poeruum'` kirjeid; `external` ja kontrollimata (`NULL`) kirjed jäävad peidetuks. Kohalikud tellimuste ja kliendiotsingu saatmisfunktsioonid tuvastatakse salvestatud Resendi kirjatunnuse järgi. Sissetulevad klienditoe kirjad kasutavad jätkuvalt saaja-aadressi kontrolli.
+Resendi kontot võivad jagada teised rakendused. Poeruumi webhook võtab väljuvate kirjade sündmusi vastu ainult täpse saatja-aadressi järgi: `teavitused@send.poeruum.ee` (ka Supabase Auth SMTP) ning seadistatud `RESEND_FROM_EMAIL`, `OUTREACH_FROM_EMAIL` ja `SUPPORT_AGENT_FROM_EMAIL`. Kuvanimi ja kirja teema päritolu ei tõenda. Kasutajate „Suhtlus” veerg näitab ainult `email_deliveries.source_application = 'poeruum'` kirjeid; `external` ja kontrollimata (`NULL`) kirjed jäävad peidetuks. Kohalikud tellimuskirjad tuvastatakse salvestatud Resendi kirjatunnuse järgi. Sissetulevad klienditoe kirjad kasutavad jätkuvalt saaja-aadressi kontrolli.
 
 Vana kirjajaloo päritolu kontrollimiseks käivita `node scripts/backfill-email-sources.mjs --audit .local-backups/email-sources.json`. Skript loeb Resendist saatja ja kontrollib kirjatunnust ning saajat; see ei saada kirju ega muuda andmebaasi. Algandmed ja tulemused salvestatakse privaatsesse auditifaili. Pärast kontrolli ja migratsiooni `202609230001` rakendamist käivita `node scripts/backfill-email-sources.mjs --apply .local-backups/email-sources.json`. See lisab kinnitatud päritolumärked, säilitab võõrad kirjed ning jätab kontrollimata või vahepeal muudetud kirjed puutumata. Mõlemal käivitamisel peavad saatja keskkonnaseaded vastama serveri seadetele.
 

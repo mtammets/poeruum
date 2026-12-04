@@ -271,7 +271,16 @@ Deno.serve(async (request) => {
       if (isAdmin || conversation.user_id !== user.id) return json({ error: 'Ligipääs puudub.' }, 403)
       const body = textValue(input.body, 10000)
       if (!body) return json({ error: 'Kirjuta vastus.' }, 400)
-      const { error } = await admin.from('support_messages').insert({ conversation_id: conversationId, sender_kind: 'user', sender_user_id: user.id, body })
+      const attachmentPath = textValue(input.attachment_path, 1000)
+      if (attachmentPath && (!attachmentPath.startsWith(`${user.id}/`) || /[\s%\\?#]/.test(attachmentPath)
+        || attachmentPath.split('/').some((part) => !part || part === '.' || part === '..'))) {
+        return json({ error: 'Manuse lisamiseks vali fail uuesti.' }, 400)
+      }
+      const { error } = await admin.from('support_messages').insert({
+        conversation_id: conversationId, sender_kind: 'user', sender_user_id: user.id, body,
+        attachment_path: attachmentPath || null,
+        attachment_name: attachmentPath ? textValue(input.attachment_name, 255) : null,
+      })
       if (error) throw error
       return json({ ok: true })
     }

@@ -130,9 +130,11 @@
 .support-thread__messages article.is-user time { text-align: right; }
 .support-message-attachment { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid #dde3d5; border-radius: 12px; background: #fff; color: #41603b; text-align: left; overflow-wrap: anywhere; font-size: 14px; }
 .support-message-attachment > svg { width: 20px; height: 20px; }
-.support-reply { display: flex; align-items: flex-end; gap: 8px; margin: 0 20px 20px; padding: 8px; border: 1px solid #dce3d4; border-radius: 20px; background: #fff; }
+.support-reply { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: end; gap: 8px; min-width: 0; margin: 0 20px 20px; padding: 8px; border: 1px solid #dce3d4; border-radius: 20px; background: #fff; }
 .support-reply:focus-within { border-color: #7c9970; box-shadow: 0 0 0 3px #265f430b; }
-.support-reply textarea { max-height: 140px; padding: 8px; resize: none; }
+.support-reply textarea { min-width: 0; max-height: 140px; padding: 8px; resize: none; }
+.support-reply .support-attachment { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.support-reply .support-upload > label { justify-content: center; padding: 12px; }
 .support-resolved { padding: 0 24px 24px; }
 .support-resolved button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 12px 18px; border: 1px solid #dce3d4; border-radius: 14px; background: #eef2e8; color: #304b33; }
 .support-resolved button:hover { background: #e4ebda; }

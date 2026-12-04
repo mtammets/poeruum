@@ -94,11 +94,6 @@ Deno.serve(async (request) => {
       reference_time: new Date().toISOString(),
     })
     if (retentionError) throw retentionError
-    const { data: retainedLeads, error: leadRetentionError } = await admin.rpc('apply_sales_lead_retention', {
-      reference_time: new Date().toISOString(),
-    })
-    if (leadRetentionError) throw leadRetentionError
-
     const { error: storyRetentionError } = await admin.rpc('apply_story_interview_retention')
     if (storyRetentionError) throw storyRetentionError
 
@@ -147,7 +142,6 @@ Deno.serve(async (request) => {
       draft_image_prefixes: cleanedDraftImagePrefixes,
       story_image_prefixes: cleanedStoryImagePrefixes,
       failed_draft_image_prefixes: failedDraftImagePrefixes,
-      lead_outreach: retainedLeads ?? {},
       ...((retained ?? {}) as Record<string, unknown>),
     })
   } catch (error) {

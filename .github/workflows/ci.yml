@@ -79,6 +79,10 @@ jobs:
         if: needs.scope.outputs.mode == 'full'
         run: npm run test:support-create-edge
 
+      - name: Support reply attachment authorization and metadata
+        if: needs.scope.outputs.mode == 'full'
+        run: npm run test:support-reply-edge
+
       - name: Admin payment diagnostics authorization and read-only Stripe access
         if: needs.scope.outputs.mode == 'full'
         run: npm run test:admin-payment-status-edge
@@ -387,6 +391,9 @@ jobs:
 
       - name: Test email application isolation and historical attribution
         run: node scripts/test-email-source-isolation-migration.mjs
+
+      - name: Test outreach removal and shared email/account functions
+        run: npm run test:outreach-removal
 
       - name: Test private order receipt credentials and confirmation
         run: psql postgresql://postgres:postgres@127.0.0.1:54322/postgres --file scripts/test-order-receipts.sql

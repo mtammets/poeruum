@@ -86,6 +86,7 @@ export default function SupportCenter({ children }: { children?: ReactNode }) {
   const [body, setBody] = useState('')
   const [reply, setReply] = useState('')
   const [attachment, setAttachment] = useState<File | null>(null)
+  const [replyAttachment, setReplyAttachment] = useState<File | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState('')
   const [isLoadingConversations, setIsLoadingConversations] = useState(false)
@@ -141,7 +142,7 @@ export default function SupportCenter({ children }: { children?: ReactNode }) {
 
   useEffect(() => {
     if (view === 'thread') messageList.current?.scrollTo({ top: messageList.current.scrollHeight })
-  }, [isOpen, view, messages])
+  }, [isOpen, view, messages, replyAttachment])
 
   const loadConversations = async () => {
     if (!user) return
@@ -175,7 +176,7 @@ export default function SupportCenter({ children }: { children?: ReactNode }) {
     setSelected(conversation)
     setView('thread')
     setError('')
-    if (isDifferentConversation) { setMessages([]); setReply(''); setIsLoadingMessages(true) }
+    if (isDifferentConversation) { setMessages([]); setReply(''); setReplyAttachment(null); setIsLoadingMessages(true) }
     const { data, error: queryError } = await requireSupabase().from('support_messages')
       .select('id,sender_kind,body,attachment_path,attachment_name,delivery_status,created_at')
       .eq('conversation_id', conversation.id).order('created_at')
@@ -189,15 +190,15 @@ export default function SupportCenter({ children }: { children?: ReactNode }) {
     }
   }
 
-  const uploadAttachment = async () => {
-    if (!attachment || !user) return null
-    const extension = attachment.name.includes('.') ? `.${attachment.name.split('.').pop()?.toLowerCase()}` : ''
+  const uploadAttachment = async (file: File | null) => {
+    if (!file || !user) return null
+    const extension = file.name.includes('.') ? `.${file.name.split('.').pop()?.toLowerCase()}` : ''
     const path = `${user.id}/${createRandomId()}${extension}`
-    const { error: uploadError } = await requireSupabase().storage.from('support-attachments').upload(path, attachment, {
-      contentType: attachment.type,
+    const { error: uploadError } = await requireSupabase().storage.from('support-attachments').upload(path, file, {
+      contentType: file.type,
       upsert: false,
     })
-    if (uploadError) throw new Error('Ekraanipilti ei õnnestunud lisada.')
+    if (uploadError) throw new Error('Faili ei õnnestunud lisada.')
     return path
   }
 
@@ -210,7 +211,7 @@ export default function SupportCenter({ children }: { children?: ReactNode }) {
       const message = body.trim()
       const summary = message.replace(/\s+/g, ' ')
       const subject = summary.length > 80 ? `${summary.slice(0, 79).trimEnd()}…` : summary
-      const attachmentPath = await uploadAttachment()
+      const attachmentPath = await uploadAttachment(attachment)
       const { data, error: invokeError } = await requireSupabase().functions.invoke('support-actions', { body: {
         action: 'create', category, subject, body: message,
         attachment_path: attachmentPath,
@@ -232,15 +233,18 @@ export default function SupportCenter({ children }: { children?: ReactNode }) {
 
   const sendReply = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!user || !selected || isBusy || !reply.trim()) return
+    if (!user || !selected || isBusy || isLoadingMessages || !reply.trim()) return
     setIsBusy(true); setError('')
     try {
       await requireActiveSession(requireSupabase(), user.id)
+      const attachmentPath = await uploadAttachment(replyAttachment)
       const { data, error: invokeError } = await requireSupabase().functions.invoke('support-actions', { body: {
         action: 'user_reply', conversation_id: selected.id, body: reply,
+        attachment_path: attachmentPath,
+        attachment_name: replyAttachment?.name ?? null,
       } })
       if (invokeError || data?.error) throw new Error(data?.error || await supportRequestError(invokeError, 'Vastust ei õnnestunud saata.'))
-      setReply(''); await openConversation(selected)
+      setReply(''); setReplyAttachment(null); await openConversation(selected)
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Vastust ei õnnestunud saata.')
     } finally { setIsBusy(false) }
@@ -267,13 +271,13 @@ export default function SupportCenter({ children }: { children?: ReactNode }) {
     setError('')
   }
 
-  const selectAttachment = (file: File | null) => {
+  const selectAttachment = (file: File | null, onSelect: (file: File | null) => void) => {
     if (file && file.size > 5 * 1024 * 1024) {
-      setAttachment(null)
+      onSelect(null)
       setError('Fail on suurem kui 5 MB. Vali palun väiksem fail.')
       return
     }
-    setAttachment(file)
+    onSelect(file)
     setError('')
   }
 
@@ -325,7 +329,7 @@ export default function SupportCenter({ children }: { children?: ReactNode }) {
             </div>}
             <div className="support-compose__actions">
               <div className="support-upload">
-                <input id="support-attachment" type="file" disabled={isBusy} accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" onChange={(event) => { selectAttachment(event.target.files?.[0] ?? null); event.target.value = '' }} />
+                <input id="support-attachment" type="file" disabled={isBusy} accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" onChange={(event) => { selectAttachment(event.target.files?.[0] ?? null, setAttachment); event.target.value = '' }} />
                 <label htmlFor="support-attachment" title="Ekraanipilt või PDF · kuni 5 MB"><SupportIcon name="attachment" /><span>{attachment ? 'Vaheta faili' : 'Lisa fail'}</span></label>
               </div>
               <button className="support-send" type="submit" disabled={isBusy || body.trim().length < 2}>{isBusy ? 'Saadan…' : 'Saada'}<SupportIcon name="send" /></button>
@@ -351,6 +355,14 @@ export default function SupportCenter({ children }: { children?: ReactNode }) {
           </div>
           {selected.status !== 'resolved'
             ? <form className="support-reply" onSubmit={sendReply}>
+              {replyAttachment && <div className="support-attachment">
+                <SupportIcon name="attachment" /><span title={replyAttachment.name}>{replyAttachment.name}</span>
+                <button className="support-icon-button" type="button" disabled={isBusy} onClick={() => setReplyAttachment(null)} aria-label="Eemalda manus"><SupportIcon name="close" /></button>
+              </div>}
+              <div className="support-upload">
+                <input id="support-reply-attachment" type="file" aria-label={replyAttachment ? 'Vaheta faili' : 'Lisa fail'} disabled={isBusy || isLoadingMessages} accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" onChange={(event) => { selectAttachment(event.target.files?.[0] ?? null, setReplyAttachment); event.target.value = '' }} />
+                <label htmlFor="support-reply-attachment" title="Lisa fail · ekraanipilt või PDF · kuni 5 MB"><SupportIcon name="attachment" /></label>
+              </div>
               <textarea aria-label="Vastus" value={reply} disabled={isBusy} onChange={(event) => setReply(event.target.value)} rows={2} maxLength={10000} placeholder="Kirjuta vastus…" required />
               <button className="support-send support-send--icon" type="submit" disabled={isBusy || isLoadingMessages || !reply.trim()} aria-label={isBusy ? 'Saadan vastust' : 'Saada vastus'} title="Saada vastus"><SupportIcon name="send" /></button>
             </form>

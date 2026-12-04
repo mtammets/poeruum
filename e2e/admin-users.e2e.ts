@@ -4,6 +4,30 @@ import type { DirectoryReport } from '../src/lib/directoryAnalyticsAdmin'
 
 test.use({ baseURL: 'http://poeruum.localhost:4174' })
 
+test('retired outreach links open the overview and leave the other admin views available', async ({ page }) => {
+  await installBackend(page)
+  await installOverviewData(page)
+  const retiredRequests: string[] = []
+  page.on('request', (request) => { if (/lead-outreach|sales_leads|outreach_settings/.test(request.url())) retiredRequests.push(request.url()) })
+  await page.goto('/admin/leads')
+  await expect(page).toHaveURL('/admin')
+  await expect(page.getByRole('link', { name: 'Kliendiotsing', exact: true })).toHaveCount(0)
+  await expect(page.locator('.admin-sidebar a[href="/admin"]')).toHaveAttribute('aria-current', 'page')
+  await page.locator('.admin-sidebar a[href="/admin/users"]').click()
+  await expect(page).toHaveURL('/admin/users')
+  await expect(page.getByRole('heading', { name: 'Kasutajad', exact: true })).toBeVisible()
+  expect(retiredRequests).toEqual([])
+})
+
+test('old unsubscribe links explain that marketing has stopped without a contact lookup', async ({ page }) => {
+  const backendRequests: string[] = []
+  await page.route('**/__e2e_supabase/**', (route) => { backendRequests.push(route.request().url()); return route.fulfill({ json: [] }) })
+  await page.goto('/loobu?token=20000000-0000-4000-8000-000000000009')
+  await expect(page.getByRole('heading', { name: 'Tutvustuskirjade saatmine on lõpetatud' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Jah, loobun kirjadest' })).toHaveCount(0)
+  expect(backendRequests.filter((url) => /unsubscribe_sales_outreach|sales_leads|lead-outreach/.test(url))).toEqual([])
+})
+
 const now = Date.parse('2026-10-01T11:00:00Z')
 const ago = (hours: number) => new Date(now - hours * 3_600_000).toISOString()
 const directoryTrafficFixture = (days: number, daily = Array.from({ length: days }, (_, index) => ({ date: new Date(now - (days - 1 - index) * 86_400_000).toISOString().slice(0, 10), visits: 0 }))): DirectoryReport => {
@@ -622,13 +646,8 @@ test.describe('admin stories navigation', () => {
     await installBackend(page)
     await installOverviewData(page)
     await installTrafficData(page)
-    await page.route('**/__e2e_supabase/functions/v1/lead-outreach', (route) => route.fulfill({ json: {
-      settings: { enabled: false, daily_limit: 50, subject: '', body: '', updated_at: '' },
-      counts: { queued: 0, sending: 0, failed: 0, replied: 0, blocked: 0, sent_today: 0, sent_total: 0 },
-      last_import: null, last_send: null,
-    } }))
     await page.goto('/admin')
-    const paths = ['/admin', '/admin/analytics', '/admin/users', '/admin/campaigns', '/admin/seo', '/admin/business-card', '/admin/leads', '/admin/support', '/admin/kaubamaja', '/admin/musta-rahni', '/admin/settings']
+    const paths = ['/admin', '/admin/analytics', '/admin/users', '/admin/campaigns', '/admin/seo', '/admin/business-card', '/admin/support', '/admin/kaubamaja', '/admin/musta-rahni', '/admin/settings']
     const move = async (forward: boolean) => {
       await page.evaluate(() => window.scrollTo(0, 0))
       const panel = page.locator('.admin-story-panel.is-current')

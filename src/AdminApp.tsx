@@ -14,7 +14,6 @@ import { getShowcaseStore, listProducts, type StoreRecord } from './lib/database
 import { isSupabaseConfigured, requireSupabase } from './lib/supabase'
 import { getCaptchaRequiredMessage, isCaptchaConfigured, Turnstile } from './Turnstile'
 import type { Product } from './products'
-import AdminLeads from './AdminLeads'
 import AdminSupport from './AdminSupport'
 import { applySeoMetadata } from './lib/seo'
 import { getHomepageSeoValidationError, seoTextLength } from './lib/homepageSeo'
@@ -45,7 +44,6 @@ type SocialPreviewPlatform = 'facebook' | 'linkedin' | 'slack'
 const getAdminView = (pathname = window.location.pathname): AdminView => {
   if (/^\/admin\/analytics\/?$/i.test(pathname)) return 'analytics'
   if (/^\/admin\/seo\/?$/i.test(pathname)) return 'seo'
-  if (/^\/admin\/leads\/?$/i.test(pathname)) return 'leads'
   if (/^\/admin\/support\/?$/i.test(pathname)) return 'support'
   if (/^\/admin\/users\/?$/i.test(pathname)) return 'users'
   if (/^\/admin\/business-card\/?$/i.test(pathname)) return 'business-card'
@@ -153,7 +151,7 @@ const formatRelativeTime = (value: string | null) => {
   return formatDate(value)
 }
 
-type AdminIconName = 'home' | 'analytics' | 'seo' | 'leads' | 'users' | 'store' | 'message' | 'logout' | 'refresh' | 'check' | 'arrow' | 'alert' | 'search' | 'revenue' | 'card' | 'campaigns' | 'settings'
+type AdminIconName = 'home' | 'analytics' | 'seo' | 'users' | 'store' | 'message' | 'logout' | 'refresh' | 'check' | 'arrow' | 'alert' | 'search' | 'revenue' | 'card' | 'campaigns' | 'settings'
 
 function AdminIcon({ name }: { name: AdminIconName }) {
   const paths: Record<AdminIconName, React.ReactNode> = {
@@ -161,7 +159,6 @@ function AdminIcon({ name }: { name: AdminIconName }) {
     home: <><path d="M4 11.5 12 5l8 6.5" /><path d="M6.5 10.5V20h11v-9.5M10 20v-5h4v5" /></>,
     analytics: <><path d="M5 19V11M12 19V5M19 19v-8" /><path d="M3 19h18" /></>,
     seo: <><circle cx="11" cy="11" r="7" /><path d="M4 11h14M11 4a11 11 0 0 1 0 14M11 4a11 11 0 0 0 0 14M16.5 16.5 21 21" /></>,
-    leads: <><path d="M4 18.5V14l4-2 3 1.5 4-5 5-2.5" /><path d="m16.5 5.5 3.5.5-.5 3.5" /><circle cx="6" cy="7" r="2.5" /></>,
     users: <><circle cx="9" cy="8" r="3" /><path d="M3.5 19c.4-3.5 2.2-5.3 5.5-5.3s5.1 1.8 5.5 5.3" /><circle cx="17" cy="9" r="2.2" /><path d="M15.5 14.2c3.1-.4 4.8 1.2 5 4" /></>,
     store: <><path d="M4 9h16l-1-4H5L4 9Z"/><path d="M5 9v10h14V9M9 19v-5h6v5"/><path d="M4 9a3 3 0 0 0 5 2 3 3 0 0 0 6 0 3 3 0 0 0 5-2"/></>,
     campaigns: <><path d="m4 10 14-5v14L4 14v-4ZM7 15l1 5h3l-1-4M21 9v6" /></>,
@@ -925,7 +922,6 @@ export default function AdminApp() {
         <a className={activeView === 'campaigns' ? 'is-active' : undefined} href="/admin/campaigns" aria-current={activeView === 'campaigns' ? 'page' : undefined} onClick={(event) => navigateToView(event, 'campaigns')}><span><AdminIcon name="campaigns" /></span>Kampaaniad</a>
         <a className={activeView === 'seo' ? 'is-active' : undefined} href="/admin/seo" aria-current={activeView === 'seo' ? 'page' : undefined} onClick={(event) => navigateToView(event, 'seo')}><span><AdminIcon name="seo" /></span>SEO</a>
         <a className={activeView === 'business-card' ? 'is-active' : undefined} href="/admin/business-card" aria-current={activeView === 'business-card' ? 'page' : undefined} onClick={(event) => navigateToView(event, 'business-card')}><span><AdminIcon name="card" /></span>Visiitkaart</a>
-        <a className={activeView === 'leads' ? 'is-active' : undefined} href="/admin/leads" aria-current={activeView === 'leads' ? 'page' : undefined} onClick={(event) => navigateToView(event, 'leads')}><span><AdminIcon name="leads" /></span>Kliendiotsing</a>
         <button type="button" onClick={() => void openShowcaseManager()}><span><AdminIcon name="store" /></span>Näidispood</button>
         <a className={activeView === 'support' ? 'is-active' : undefined} href="/admin/support" aria-current={activeView === 'support' ? 'page' : undefined} onClick={(event) => navigateToView(event, 'support')}><span><AdminIcon name="message" /></span>Klienditugi</a>
         <a className={activeView === 'directory' ? 'is-active' : undefined} href="/admin/kaubamaja" aria-current={activeView === 'directory' ? 'page' : undefined} onClick={(event) => navigateToView(event, 'directory')}><span><AdminIcon name="store" /></span>Kaubamaja</a>
@@ -937,7 +933,7 @@ export default function AdminApp() {
 
     <section inert={watch.active} aria-hidden={watch.active || undefined} className={`admin-main${activeView === 'business-card' ? ' admin-main--business-card' : activeView === 'overview' ? ' admin-main--overview' : activeView === 'analytics' ? ' admin-main--analytics' : ''}`}>
       <AdminStoryDeck ref={storyDeck} view={activeView} onNavigate={changeView} renderView={(view) => <>
-      {view !== 'woodpecker' && view !== 'users' && view !== 'overview' && view !== 'analytics' && view !== 'campaigns' && view !== 'support' && <header className="admin-topbar"><div><h1>{adminViewConfig[view].title}</h1></div>{view !== 'leads' && view !== 'business-card' && view !== 'directory' && view !== 'settings' && <button type="button" onClick={() => { setAnalyticsRefreshRevision((value) => value + 1); void loadDashboard() }} disabled={isLoading}><span className={isLoading ? 'is-spinning' : ''}><AdminIcon name="refresh" /></span>{isLoading ? 'Uuendan…' : 'Uuenda andmeid'}</button>}</header>}
+      {view !== 'woodpecker' && view !== 'users' && view !== 'overview' && view !== 'analytics' && view !== 'campaigns' && view !== 'support' && <header className="admin-topbar"><div><h1>{adminViewConfig[view].title}</h1></div>{view !== 'business-card' && view !== 'directory' && view !== 'settings' && <button type="button" onClick={() => { setAnalyticsRefreshRevision((value) => value + 1); void loadDashboard() }} disabled={isLoading}><span className={isLoading ? 'is-spinning' : ''}><AdminIcon name="refresh" /></span>{isLoading ? 'Uuendan…' : 'Uuenda andmeid'}</button>}</header>}
 
       {view === 'business-card' && <Suspense fallback={<div className="admin-table__empty" role="status">Laadin visiitkaarti…</div>}><AdminBusinessCard key={session.user.id} userId={session.user.id} /></Suspense>}
 
@@ -1129,7 +1125,6 @@ export default function AdminApp() {
 
         {view === 'support' && <AdminSupport onCountsChanged={() => void loadDashboard({ silent: true, refreshAuth: false })} />}
 
-        {view === 'leads' && <AdminLeads />}
       </>}
       </>} />
     </section>

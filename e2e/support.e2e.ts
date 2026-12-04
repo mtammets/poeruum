@@ -19,6 +19,7 @@ async function setup(page: Page, options: { empty?: boolean; failList?: boolean;
   const calls: Record<string, any>[] = []
   const uploads: string[] = []
   let failSend = false
+  let failUpload = false
   await page.addInitScript((testUser) => {
     const expires = Math.floor(Date.now() / 1000) + 3600
     const token = `${btoa('{}')}.${btoa(JSON.stringify({ sub: testUser.id, exp: expires }))}.test`
@@ -46,6 +47,7 @@ async function setup(page: Page, options: { empty?: boolean; failList?: boolean;
     }
     if (path.includes('/storage/v1/object/support-attachments/')) {
       uploads.push(path)
+      if (failUpload) return json({ message: 'Upload unavailable' }, 503)
       return json({ Key: path })
     }
     if (path.endsWith('/functions/v1/support-actions')) {
@@ -57,7 +59,7 @@ async function setup(page: Page, options: { empty?: boolean; failList?: boolean;
         messages.created = [{ ...message('created-message', 'user', body.body), attachment_path: body.attachment_path, attachment_name: body.attachment_name }]
         return json({ id: 'created' })
       }
-      messages[body.conversation_id].push(message('reply', 'user', body.body))
+      messages[body.conversation_id].push({ ...message(`reply-${calls.length}`, 'user', body.body), attachment_path: body.attachment_path ?? null, attachment_name: body.attachment_name ?? null })
       return json({ ok: true })
     }
     return json([])
@@ -69,7 +71,7 @@ async function setup(page: Page, options: { empty?: boolean; failList?: boolean;
     await expect(page.getByRole('button', { name: 'Kirjuta meile' })).toBeVisible()
   }
   await page.evaluate(() => document.fonts.ready)
-  return { calls, uploads, failSend: (value: boolean) => { failSend = value } }
+  return { calls, uploads, failSend: (value: boolean) => { failSend = value }, failUpload: (value: boolean) => { failUpload = value } }
 }
 
 test('one message creates a conversation, preserves failed drafts and sends attachments', async ({ page }) => {
@@ -94,10 +96,76 @@ test('one message creates a conversation, preserves failed drafts and sends atta
   expect(api.calls.at(-1)!.subject.length).toBeLessThanOrEqual(80)
   expect(api.calls.at(-1)!.subject).not.toContain('\n')
   expect(api.uploads.length).toBe(2)
+  await expect(page.getByLabel('Lisa fail', { exact: true })).toBeEnabled()
   await page.getByRole('textbox', { name: 'Vastus' }).fill('Nüüd töötab.')
   await page.getByRole('button', { name: 'Saada vastus' }).click()
   await expect(page.getByRole('log')).toContainText('Nüüd töötab.')
   expect(api.calls.at(-1)).toMatchObject({ action: 'user_reply', conversation_id: 'created', body: 'Nüüd töötab.' })
+})
+
+test('reply attachments survive upload and send failures and appear in the conversation', async ({ page }) => {
+  const api = await setup(page)
+  await page.getByRole('button', { name: /Maksete ühendamine/ }).click()
+  const reply = page.getByRole('textbox', { name: 'Vastus' })
+  const file = page.locator('#support-reply-attachment')
+  const send = page.getByRole('button', { name: 'Saada vastus' })
+  await reply.fill('Siin on veateate ekraanipilt.')
+  await file.setInputFiles({ name: 'veateade.png', mimeType: 'image/png', buffer: Buffer.from('test-image') })
+  api.failUpload(true)
+  await send.click()
+  await expect(page.getByRole('alert')).toHaveText('Faili ei õnnestunud lisada.')
+  expect(api.calls).toHaveLength(0)
+  await expect(reply).toHaveValue('Siin on veateate ekraanipilt.')
+  await expect(page.locator('.support-reply')).toContainText('veateade.png')
+
+  api.failUpload(false)
+  api.failSend(true)
+  await send.click()
+  await expect(page.getByRole('alert')).toHaveText('Sõnumit ei õnnestunud saata.')
+  await expect(reply).toHaveValue('Siin on veateate ekraanipilt.')
+  await expect(page.locator('.support-reply')).toContainText('veateade.png')
+
+  api.failSend(false)
+  await send.click()
+  await expect(page.getByRole('log').getByRole('button', { name: 'veateade.png' })).toBeVisible()
+  expect(api.calls.at(-1)).toMatchObject({ action: 'user_reply', conversation_id: 'payments', body: 'Siin on veateate ekraanipilt.', attachment_name: 'veateade.png' })
+  expect(api.calls.at(-1)!.attachment_path).toMatch(new RegExp(`^${user.id}/.+\\.png$`))
+  expect(api.uploads.at(-1)?.endsWith(api.calls.at(-1)!.attachment_path)).toBe(true)
+  await expect(reply).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Eemalda manus' })).toHaveCount(0)
+  await expect(page.getByLabel('Lisa fail', { exact: true })).toBeEnabled()
+
+  await reply.fill('Aitäh!')
+  await send.click()
+  await expect(page.getByRole('log')).toContainText('Aitäh!')
+  expect(api.calls.at(-1)).toMatchObject({ attachment_path: null, attachment_name: null })
+})
+
+test('reply attachments can be removed and do not leak between drafts', async ({ page }) => {
+  const api = await setup(page)
+  await page.getByRole('button', { name: 'Kirjuta meile' }).click()
+  await page.locator('#support-attachment').setInputFiles({ name: 'uus.pdf', mimeType: 'application/pdf', buffer: Buffer.from('new-conversation') })
+  await page.getByRole('button', { name: 'Tagasi vestluste juurde' }).click()
+  await page.getByRole('button', { name: /Maksete ühendamine/ }).click()
+  await expect(page.getByRole('button', { name: 'Eemalda manus' })).toHaveCount(0)
+  const file = page.locator('#support-reply-attachment')
+  await file.setInputFiles({ name: 'suur.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) })
+  await expect(page.getByRole('alert')).toContainText('5 MB')
+  await expect(page.getByRole('button', { name: 'Eemalda manus' })).toHaveCount(0)
+  const pdf = { name: 'vastus.pdf', mimeType: 'application/pdf', buffer: Buffer.from('reply-document') }
+  await file.setInputFiles(pdf)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Eemalda manus' }).click()
+  await expect(page.locator('.support-reply')).not.toContainText('vastus.pdf')
+  await file.setInputFiles(pdf)
+  await page.getByRole('button', { name: 'Tagasi vestluste juurde' }).click()
+  await page.getByRole('button', { name: 'Kirjuta meile' }).click()
+  await expect(page.locator('.support-form')).toContainText('uus.pdf')
+  await expect(page.locator('.support-form')).not.toContainText('vastus.pdf')
+  await page.getByRole('button', { name: 'Tagasi vestluste juurde' }).click()
+  await page.getByRole('button', { name: /Maksete ühendamine/ }).click()
+  await expect(page.getByRole('button', { name: 'Eemalda manus' })).toHaveCount(0)
+  expect(api.uploads).toHaveLength(0)
 })
 
 test('a lost shared session blocks sending without discarding the question or attachment', async ({ page }) => {
@@ -191,7 +259,10 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     await page.getByRole('button', { name: 'Tagasi vestluste juurde' }).click()
     await page.getByRole('button', { name: /Maksete ühendamine/ }).click()
     await expect(page.getByRole('log')).toContainText('Sõnum 24.')
+    await page.locator('#support-reply-attachment').setInputFiles({ name: 'pikk-failinimi-veateate-ekraanipildiga-2026.png', mimeType: 'image/png', buffer: Buffer.from('test-image') })
     await assertFits()
+    await expect(page.locator('label[for="support-reply-attachment"]')).toBeInViewport()
+    await expect(page.getByRole('button', { name: 'Eemalda manus' })).toBeInViewport()
     await expect(page.getByRole('textbox', { name: 'Vastus' })).toBeInViewport()
     await expect(page.getByRole('button', { name: 'Saada vastus' })).toBeInViewport()
     expect(await page.getByRole('log').evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)

@@ -6,7 +6,6 @@ export const adminViewConfig = {
   campaigns: { path: '/admin/campaigns', title: 'Kampaaniad' },
   seo: { path: '/admin/seo', title: 'SEO' },
   'business-card': { path: '/admin/business-card', title: 'Visiitkaart' },
-  leads: { path: '/admin/leads', title: 'Kliendiotsing' },
   support: { path: '/admin/support', title: 'Klienditugi' },
   directory: { path: '/admin/kaubamaja', title: 'Kaubamaja' },
   woodpecker: { path: '/admin/musta-rahni', title: 'Musta rähni päevad' },

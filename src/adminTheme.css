@@ -117,7 +117,7 @@
   .admin-topbar { margin-bottom: 1rem; }
   .admin-topbar h1 { font-size: 1.7rem; line-height: 1.2; }
   .admin-topbar > button { min-width: 2.75rem; }
-  .admin-support__list, .admin-leads__list, .admin-support__messages { max-height: none; overflow-y: visible; }
+  .admin-support__list, .admin-support__messages { max-height: none; overflow-y: visible; }
   .admin-support__conversation { overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) {

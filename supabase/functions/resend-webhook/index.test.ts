@@ -13,7 +13,6 @@ vi.mock('npm:resend@^6.18.0', () => ({
     webhooks = { verify: mocks.verify }
   },
 }))
-vi.mock('../_shared/lead-email.ts', () => ({ isLeadOptOutReply: vi.fn() }))
 vi.mock('../_shared/security.ts', () => ({ captureEdgeError: mocks.captureEdgeError }))
 vi.mock('../_shared/order-email-queue.ts', () => ({ recordOrderEmailEvent: mocks.recordOrderEmailEvent }))
 
@@ -135,5 +134,39 @@ describe('Resend webhook application isolation', () => {
     expect(mocks.createClient).toHaveBeenCalledOnce()
     expect(receiptInsert).toHaveBeenCalledOnce()
     expect(deliveryUpsert).not.toHaveBeenCalled()
+  })
+
+  it.each([{ email_type: 'lead_outreach' }, [{ name: 'email_type', value: 'lead_outreach' }]])(
+    'acknowledges retired marketing events without recreating history (%j)', async (tags) => {
+      const response = await invoke('teavitused@send.poeruum.ee', 'email.delivered', { tags })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ ok: true, ignored: 'Retired outreach message' })
+      expect(mocks.createClient).not.toHaveBeenCalled()
+      expect(from).not.toHaveBeenCalled()
+    },
+  )
+
+  it('saves new incoming support mail without any retired contact tables', async () => {
+    const conversationId = '30000000-0000-4000-8000-000000000001'
+    const insertMessage = vi.fn().mockResolvedValue({ error: null })
+    const insertConversation = vi.fn().mockReturnValue({ select: () => ({ single: async () => ({ data: { id: conversationId }, error: null }) }) })
+    const limits = { eq: () => limits, gte: async () => ({ count: 0, error: null }) }
+    from.mockImplementation((table: string) => {
+      if (table === 'resend_webhook_events') return { insert: receiptInsert }
+      if (table === 'support_conversations') return { select: () => limits, insert: insertConversation }
+      if (table === 'support_messages') return { insert: insertMessage }
+      throw new Error(`Unexpected database access: ${table}`)
+    })
+    const fetchEmail = vi.fn().mockResolvedValue(Response.json({
+      from: 'Customer <customer@example.com>', headers: { from: 'Customer <customer@example.com>' },
+      subject: 'Palun abi', text: 'Minu poe küsimus.', attachments: [],
+    }))
+    vi.stubGlobal('fetch', fetchEmail)
+    const response = await invoke('customer@example.com', 'email.received', { to: ['info@poeruum.ee'] })
+    expect(response.status).toBe(200)
+    expect(insertConversation).toHaveBeenCalledWith(expect.objectContaining({ origin: 'email', external_email: 'customer@example.com' }))
+    expect(insertMessage).toHaveBeenCalledWith(expect.objectContaining({ conversation_id: conversationId, body: 'Minu poe küsimus.', source: 'email' }))
+    expect(fetchEmail).toHaveBeenCalledOnce()
+    expect(mocks.captureEdgeError).not.toHaveBeenCalled()
   })
 })

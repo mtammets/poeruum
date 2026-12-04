@@ -29,5 +29,5 @@
   .admin-story-position i { transition: none; }
 }
 
-.admin-story-panel > :is(.admin-users, .admin-support, .admin-leads) { margin-top: 0; }
+.admin-story-panel > :is(.admin-users, .admin-support) { margin-top: 0; }
 .admin-main--business-card .admin-story-panel > .admin-topbar { margin-bottom: 1rem; }

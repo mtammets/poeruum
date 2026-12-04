@@ -17,7 +17,7 @@ import './aboutPoeruum.css'
 const AboutPoeruumPage = lazy(() => import('./AboutPoeruumPage'))
 const AdminApp = lazy(() => import('./AdminApp'))
 const LegalPage = lazy(() => import('./LegalPage'))
-const OutreachUnsubscribe = lazy(() => import('./OutreachUnsubscribe'))
+const UnsubscribeNotice = lazy(() => import('./UnsubscribeNotice'))
 const PlatformApp = lazy(() => import('./PlatformApp'))
 const Kaubamaja = lazy(() => import('./Kaubamaja'))
 const SupportCenter = lazy(() => import('./SupportCenter'))
@@ -88,11 +88,11 @@ const appSurface = isPlatformSurface ? 'platform' : 'storefront'
 document.documentElement.dataset.appSurface = appSurface
 document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
   ?.setAttribute('content', appSurface === 'platform' ? '#f4f2e9' : '#000000')
-const isRemovedAdminPath = isPlatformSurface && !isStoreDirectorySurface && /^\/admin\/(?:homepage|payments)\/?$/i.test(window.location.pathname)
+const isRemovedAdminPath = isPlatformSurface && !isStoreDirectorySurface && /^\/admin\/(?:homepage|payments|leads)\/?$/i.test(window.location.pathname)
 if (isRemovedAdminPath) {
   window.history.replaceState({}, '', `/admin${window.location.search}${window.location.hash}`)
 }
-const isAdminPath = isPlatformSurface && !isStoreDirectorySurface && /^\/admin(?:\/(?:analytics|seo|leads|users|support|business-card|kaubamaja|campaigns|musta-rahni|settings))?\/?$/i.test(window.location.pathname)
+const isAdminPath = isPlatformSurface && !isStoreDirectorySurface && /^\/admin(?:\/(?:analytics|seo|users|support|business-card|kaubamaja|campaigns|musta-rahni|settings))?\/?$/i.test(window.location.pathname)
 if (isPlatformSurface && !getRequestedStoreSlug(window.location)) {
   const icon = document.createElement('link')
   icon.rel = 'apple-touch-icon'; icon.sizes = '180x180'; icon.href = isAdminPath ? '/images/admin-icon-180.png' : '/images/poeruum-app-icon-180.png'
@@ -102,7 +102,7 @@ if (isPlatformSurface && !getRequestedStoreSlug(window.location)) {
   name.name = 'apple-mobile-web-app-title'; name.content = isAdminPath ? 'Poeruum Admin' : isStoreDirectorySurface ? 'Kaubamaja' : 'Poeruum'
   document.head.append(icon, favicon, name)
 }
-const isOutreachUnsubscribePath = isPlatformSurface && !isStoreDirectorySurface && /^\/loobu\/?$/i.test(window.location.pathname)
+const isUnsubscribeNoticePath = isPlatformSurface && !isStoreDirectorySurface && /^\/loobu\/?$/i.test(window.location.pathname)
 const isAboutPoeruumPath = isPlatformSurface && !isStoreDirectorySurface && /^\/mis-on-poeruum\/?$/i.test(window.location.pathname)
 const legalDocument: LegalDocument | null = isPlatformSurface && !isStoreDirectorySurface
   ? /^\/kasutustingimused\/?$/i.test(window.location.pathname)
@@ -254,7 +254,7 @@ function Root() {
   if (activeReceiptLocation) return <Suspense fallback={<LoadingScreen />}><OrderReceiptPage key={JSON.stringify(activeReceiptLocation.access)} location={activeReceiptLocation} /></Suspense>
   if (isStoreDirectorySurface) return <Suspense fallback={<LoadingScreen />}><Kaubamaja /></Suspense>
   if (isAdminPath) return <Suspense fallback={<LoadingScreen />}><AdminApp /></Suspense>
-  if (isOutreachUnsubscribePath) return <Suspense fallback={<LoadingScreen />}><OutreachUnsubscribe /></Suspense>
+  if (isUnsubscribeNoticePath) return <Suspense fallback={<LoadingScreen />}><UnsubscribeNotice /></Suspense>
   if (isAboutPoeruumPath) return <Suspense fallback={<LoadingScreen />}><AboutPoeruumPage /></Suspense>
   if (legalDocument) return <Suspense fallback={<LoadingScreen />}><LegalPage document={legalDocument} /></Suspense>
   return isPoeruumHomepage ? <Homepage /> : <PlatformWithSupport />
