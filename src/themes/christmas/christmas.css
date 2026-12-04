@@ -1,0 +1,107 @@
+:root:has(.store-directory[data-directory-theme='christmas']),
+:root:has(.store-directory[data-directory-theme='christmas']) body,
+:root:has(.store-directory[data-directory-theme='christmas']) #root {
+  background: #f6f7f4;
+}
+
+.store-directory[data-directory-theme='christmas'] {
+  --christmas-paper: #f6f7f4;
+  --christmas-green: #173d2b;
+  --christmas-red: #843d46;
+  --christmas-gutter: clamp(1.25rem, 3.5vw, 3.75rem);
+  padding-inline: var(--christmas-gutter);
+  background: var(--christmas-paper);
+}
+
+.store-directory[data-directory-theme='christmas'] .christmas-world {
+  position: relative;
+  isolation: isolate;
+  width: calc(100% + var(--christmas-gutter) * 2);
+  height: clamp(28rem, 42vw, 42rem);
+  margin: 0 calc(-1 * var(--christmas-gutter));
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 48% 18%, #f0eee0, #dce5d8 62%, #bccfc1);
+}
+
+.store-directory[data-directory-theme='christmas'] .christmas-world__canvas,
+.store-directory[data-directory-theme='christmas'] .christmas-world__poster,
+.store-directory[data-directory-theme='christmas'] .christmas-world__poster img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.store-directory[data-directory-theme='christmas'] .christmas-world__canvas {
+  opacity: 0;
+  pointer-events: none;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.store-directory[data-directory-theme='christmas'] .christmas-world__poster img {
+  object-fit: cover;
+  object-position: 50% 50%;
+  pointer-events: none;
+}
+
+.store-directory[data-directory-theme='christmas'] .christmas-world[data-ready='true'] .christmas-world__canvas { opacity: 1; pointer-events: auto; cursor: pointer; }
+.store-directory[data-directory-theme='christmas'] .christmas-world__canvas:focus-visible { outline: 2px solid #2e4c40; outline-offset: -4px; }
+.store-directory[data-directory-theme='christmas'] .christmas-world[data-ready='true'] .christmas-world__poster { opacity: 0; }
+
+.store-directory[data-directory-theme='christmas'] .christmas-world__grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .14;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23787878' filter='url(%23n)' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+}
+
+.store-directory[data-directory-theme='christmas'] .christmas-world__controls {
+  position: absolute;
+  z-index: 1;
+  right: max(var(--christmas-gutter), env(safe-area-inset-right));
+  bottom: max(clamp(.85rem, 2vw, 1.5rem), env(safe-area-inset-bottom));
+  display: flex;
+  gap: .55rem;
+}
+
+.store-directory[data-directory-theme='christmas'] .christmas-world__control {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #38594d40;
+  border-radius: 50%;
+  background: #f8f6ec9e;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #2e4c40;
+  cursor: pointer;
+}
+
+.store-directory[data-directory-theme='christmas'] .christmas-world__control svg { width: 1.1rem; height: 1.1rem; }
+.store-directory[data-directory-theme='christmas'] .christmas-world__control:hover { background: #fffaf0; border-color: #38594d80; }
+.store-directory[data-directory-theme='christmas'] .christmas-world__control:focus-visible { outline: 2px solid #2e4c40; outline-offset: 4px; }
+
+@media (max-width: 40rem) {
+  .store-directory[data-directory-theme='christmas'] { --christmas-gutter: .85rem; }
+  .store-directory[data-directory-theme='christmas'] .christmas-world { height: clamp(25rem, 64svh, 32rem); }
+}
+
+.store-directory[data-directory-theme='christmas'] .christmas-world:is(:fullscreen, [data-fullscreen='true']) {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+}
+
+.christmas-world::backdrop { background: #dce5d8; }

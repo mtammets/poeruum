@@ -3,7 +3,7 @@ import { campaignStatus, fromTallinnInput, nextCampaignBoundary, parseDirectoryC
 import { directoryPreviewTheme } from './directoryTheme'
 
 vi.mock('./supabase', () => ({ requireSupabase: () => { throw new Error('No network in unit tests') } }))
-const campaign: DirectoryCampaign = { mode: 'scheduled', startsAt: '2026-11-27T06:00:00Z', endsAt: '2026-11-30T22:00:00Z', revision: 1, serverNow: '2026-10-22T00:00:00Z' }
+const campaign: DirectoryCampaign = { theme: 'black-friday', mode: 'scheduled', startsAt: '2026-11-27T06:00:00Z', endsAt: '2026-11-30T22:00:00Z', revision: 1, serverNow: '2026-10-22T00:00:00Z' }
 
 describe('campaign availability', () => {
   it('includes the exact start and excludes the exact end', () => {
@@ -23,15 +23,22 @@ describe('campaign availability', () => {
     expect(campaignStatus(null, 0)).toBe('off')
   })
   it('rejects malformed or incomplete settings rather than enabling a campaign', () => {
-    for (const value of [null, {}, { ...campaign, serverNow: 'wrong' }, { ...campaign, mode: 'unknown' },
+    for (const value of [null, {}, { ...campaign, theme: undefined }, { ...campaign, theme: 'unknown' }, { ...campaign, serverNow: 'wrong' }, { ...campaign, mode: 'unknown' },
       { ...campaign, startsAt: null }, { ...campaign, endsAt: campaign.startsAt }, { ...campaign, revision: -1 }]) {
       expect(() => parseDirectoryCampaign(value)).toThrow()
     }
     expect(parseDirectoryCampaign({ ...campaign, mode: 'off', startsAt: null, endsAt: null }).mode).toBe('off')
   })
+  it('accepts Christmas schedules with the same exact boundaries', () => {
+    const christmas = parseDirectoryCampaign({ ...campaign, theme: 'christmas' })
+    expect(campaignStatus(christmas, Date.parse(christmas.startsAt!))).toBe('active')
+    expect(campaignStatus(christmas, Date.parse(christmas.endsAt!))).toBe('ended')
+  })
   it('ignores production theme parameters unless an administrator was verified', () => {
     expect(directoryPreviewTheme('?theme=black-friday', false, false)).toBeNull()
     expect(directoryPreviewTheme('?theme=default', false, false)).toBeNull()
+    expect(directoryPreviewTheme('?theme=christmas', false, false)).toBeNull()
+    expect(directoryPreviewTheme('?theme=christmas', false, true)).toBe('christmas')
     expect(directoryPreviewTheme('?theme=black-friday', false, true)).toBe('black-friday')
     expect(directoryPreviewTheme('?theme=default', true, false)).toBe('default')
     expect(directoryPreviewTheme('', true, true)).toBeNull()

@@ -104,7 +104,7 @@ test('an automatic flight is not a player; real controls send one game and a fin
       events.push(...route.request().postDataJSON().events)
       return route.fulfill({ json: { accepted: true }, status: 202 })
     }
-    if (path.endsWith('/rpc/get_directory_campaign')) json = { mode: 'on', revision: 1, startsAt: '2026-11-04T04:00:00Z', endsAt: null, serverNow: '2026-11-04T06:00:00Z' }
+    if (path.endsWith('/rpc/get_directory_campaign_v2')) json = { theme: 'black-friday', mode: 'on', revision: 1, startsAt: '2026-11-04T04:00:00Z', endsAt: null, serverNow: '2026-11-04T06:00:00Z' }
     if (path.endsWith('/rpc/storefront_seo_catalog')) json = [{ store_id: storeId, store_name: 'Krük-Krük', store_slug: 'kruk-kruk', products: [product] }]
     return route.fulfill({ json })
   })

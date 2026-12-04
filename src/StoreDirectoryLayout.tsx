@@ -4,7 +4,9 @@ import { Brand } from './Brand'
 import { getMerchantLoginUrl } from './lib/storefrontUrl'
 import { useDirectoryTheme, type DirectoryTheme } from './lib/directoryTheme'
 import BlackFridayBanner from './themes/black-friday/BlackFridayBanner'
+import ChristmasBanner from './themes/christmas/ChristmasBanner'
 import './themes/black-friday/blackFriday.css'
+import './themes/christmas/christmas.css'
 
 export const ArrowUpRight = ({ className = '' }: { className?: string }) => <svg
   className={className}
@@ -34,6 +36,7 @@ export default function StoreDirectoryLayout({ children, isStory = false, campai
       <a href={previewUrl(null)} aria-current={preview === null ? 'page' : undefined}>Avalik vaade</a>
       <a href={previewUrl('default')} aria-current={preview === 'default' ? 'page' : undefined}>Tavaline</a>
       <a href={previewUrl('black-friday')} aria-current={preview === 'black-friday' ? 'page' : undefined}>Musta rähni päevad</a>
+      <a href={previewUrl('christmas')} aria-current={preview === 'christmas' ? 'page' : undefined}>Jõulud</a>
     </nav>}
     <nav className="store-directory__nav" aria-label="Poeruumi Kaubamaja">
       <a className="store-directory__brand" href={isStory ? '/' : 'https://poeruum.ee/'} aria-label={isStory ? 'Kaubamaja avaleht' : 'Poeruumi avaleht'}>
@@ -51,6 +54,7 @@ export default function StoreDirectoryLayout({ children, isStory = false, campai
       </div>
     </nav>
     {theme === 'black-friday' && !isStory && <BlackFridayBanner store={campaignStore} />}
+    {theme === 'christmas' && !isStory && <ChristmasBanner />}
     {children}
     <footer className="store-directory__footer">
       <span>© 2026 Poeruum</span>

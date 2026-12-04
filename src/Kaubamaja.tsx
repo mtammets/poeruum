@@ -103,8 +103,9 @@ export default function Kaubamaja() {
 
 function StoreDirectory() {
   const stories = useDirectoryStories()
-  const isBlackFriday = useDirectoryTheme().theme === 'black-friday'
-  const featuredStory = isBlackFriday ? undefined : stories.published[0]
+  const { theme } = useDirectoryTheme()
+  const isBlackFriday = theme === 'black-friday'
+  const featuredStory = theme === 'default' ? stories.published[0] : undefined
   const storyAnchorHandled = useRef(false)
   const [sharedHoroscopeSign, setSharedHoroscopeSign] = useState(() => getHoroscopeSignFromLocation(window.location))
   const [stores, setStores] = useState<StoreDirectoryEntry[]>(readInitialStores)
@@ -226,10 +227,10 @@ function StoreDirectory() {
   }, [stories.published.length])
 
   return <StoreDirectoryLayout campaignStore={campaignStore}>
-    {!isBlackFriday && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
+    {theme === 'default' && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
       : <DirectoryHero products={heroProducts} />)}
 
-    {!isBlackFriday && <div className="store-directory__marquee" aria-hidden="true">
+    {theme === 'default' && <div className="store-directory__marquee" aria-hidden="true">
       <div className="store-directory__marquee-track">
         {[0, 1].map((group) => <div className="store-directory__marquee-group" key={group}>
           {marqueeLoop.map((message, index) => <span key={`${group}-${index}`}>{message}<i>✦</i></span>)}

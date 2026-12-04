@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   campaignStatus, DirectoryCampaignConflict, fromTallinnInput, loadDirectoryCampaign,
-  saveDirectoryCampaign, toTallinnInput, type CampaignMode, type DirectoryCampaign,
+  saveDirectoryCampaign, toTallinnInput, type CampaignMode, type CampaignTheme, type DirectoryCampaign,
 } from './lib/directoryCampaign'
 import './adminStoreDirectory.css'
 import './adminDirectoryCampaign.css'
@@ -12,21 +12,22 @@ const options = [
   ['scheduled', 'Ajastatud', 'Algab ja lõpeb valitud ajal automaatselt.'],
 ] as const
 const labels = { off: 'Väljas', active: 'Praegu aktiivne', waiting: 'Ootab algusaega', ended: 'Lõppenud' }
+const themes = { 'christmas': 'Jõulud', 'black-friday': 'Musta rähni päevad' } as const
 const draftOf = (campaign: DirectoryCampaign) => ({
-  mode: campaign.mode, start: toTallinnInput(campaign.startsAt), end: toTallinnInput(campaign.endsAt),
+  theme: campaign.theme, mode: campaign.mode, start: toTallinnInput(campaign.startsAt), end: toTallinnInput(campaign.endsAt),
 })
 
-function previewUrl() {
+function previewUrl(theme: CampaignTheme) {
   const url = import.meta.env.DEV ? new URL('/', window.location.href) : new URL('https://kaubamaja.poeruum.ee/')
   if (import.meta.env.DEV) url.searchParams.set('preview', 'kaubamaja')
-  url.searchParams.set('theme', 'black-friday')
+  url.searchParams.set('theme', theme)
   return url.href
 }
 
 export default function AdminDirectoryCampaign() {
   const [saved, setSaved] = useState<DirectoryCampaign | null>(null)
   const [receivedAt, setReceivedAt] = useState(0)
-  const [draft, setDraft] = useState<{ mode: CampaignMode; start: string; end: string }>({ mode: 'off', start: '', end: '' })
+  const [draft, setDraft] = useState<{ theme: CampaignTheme; mode: CampaignMode; start: string; end: string }>({ theme: 'christmas', mode: 'off', start: '', end: '' })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [reload, setReload] = useState(0)
@@ -67,8 +68,8 @@ export default function AdminDirectoryCampaign() {
   const save = async () => {
     if (!editable || !saved || !dirty) return
     setError(''); setNotice('')
-    let startsAt: string | null = saved.startsAt
-    let endsAt: string | null = saved.endsAt
+    let startsAt: string | null = draft.theme === saved.theme ? saved.startsAt : null
+    let endsAt: string | null = draft.theme === saved.theme ? saved.endsAt : null
     try {
       if (draft.mode === 'scheduled') {
         startsAt = fromTallinnInput(draft.start)
@@ -78,7 +79,7 @@ export default function AdminDirectoryCampaign() {
     } catch (cause) { setError((cause as Error).message); return }
     setSaving(true)
     try {
-      const campaign = await saveDirectoryCampaign({ mode: draft.mode, startsAt, endsAt, revision: saved.revision })
+      const campaign = await saveDirectoryCampaign({ theme: draft.theme, mode: draft.mode, startsAt, endsAt, revision: saved.revision })
       setSaved(campaign); setReceivedAt(performance.now()); setDraft(draftOf(campaign))
       setNotice(campaign.mode === 'off' ? 'Kampaania on välja lülitatud.'
         : campaign.mode === 'on' ? 'Kampaania on sisse lülitatud.' : 'Kampaania ajastus on salvestatud.')
@@ -90,11 +91,24 @@ export default function AdminDirectoryCampaign() {
 
   return <section className="admin-directory directory-campaign" aria-labelledby="directory-campaign-heading" aria-busy={busy}>
     <header className="admin-directory__header">
-      <div><h2 id="directory-campaign-heading">Musta rähni päevad</h2><p>Halda Kaubamaja kampaaniakujundust ja selle kestust.</p></div>
-      <a href={previewUrl()} target="_blank" rel="noopener noreferrer">Ava kampaania eelvaade ↗</a>
+      <div><h2 id="directory-campaign-heading">Kaubamaja kampaania</h2><p>Vali kujundus ja määra, millal see külastajatele nähtav on.</p></div>
+      <a href={previewUrl(draft.theme)} target="_blank" rel="noopener noreferrer">Ava kampaania eelvaade ↗</a>
     </header>
-    {saved && <p className="directory-campaign__state" data-state={state}><span>Salvestatud olek</span><strong>{labels[state]}</strong></p>}
+    {saved && <p className="directory-campaign__state" data-state={state}><span>Salvestatud olek · {themes[saved.theme]}</span><strong>{labels[state]}</strong></p>}
     <form onSubmit={event => { event.preventDefault(); void save() }}>
+      <fieldset disabled={!editable} className="directory-campaign__modes directory-campaign__themes">
+        <legend>Kampaania kujundus</legend>
+        {(Object.entries(themes) as [CampaignTheme, string][]).map(([theme, label]) => <label key={theme}>
+          <input type="radio" name="directory-campaign-theme" value={theme} checked={draft.theme === theme}
+            onChange={() => {
+              setDraft(current => ({ ...current, theme,
+                start: theme === saved?.theme ? toTallinnInput(saved.startsAt) : '',
+                end: theme === saved?.theme ? toTallinnInput(saved.endsAt) : '',
+              })); setNotice(''); setError('')
+            }} />
+          <span><strong>{label}</strong></span>
+        </label>)}
+      </fieldset>
       <fieldset disabled={!editable} className="directory-campaign__modes">
         <legend>Kampaania kuvamine</legend>
         {options.map(([mode, label, hint]) => <label key={mode}>

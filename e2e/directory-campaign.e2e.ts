@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 test.use({ baseURL: 'http://poeruum.localhost:4174' })
-const initial = { mode: 'off', startsAt: null as string | null, endsAt: null as string | null, revision: 0, serverNow: '2026-10-22T09:00:00Z' }
+const initial = { theme: 'black-friday' as 'black-friday' | 'christmas', mode: 'off', startsAt: null as string | null, endsAt: null as string | null, revision: 0, serverNow: '2026-10-22T09:00:00Z' }
 async function backend(page: Page) {
   let campaign = { ...initial }
   let fail = ''
@@ -22,12 +22,12 @@ async function backend(page: Page) {
     if (path.endsWith('/auth/v1/token')) return json(session)
     if (path.endsWith('/auth/v1/user')) return json(user)
     if (path.endsWith('/platform_settings')) return json(null)
-    if (path.endsWith('/rpc/get_directory_campaign')) return unavailable ? json({ message: 'offline' }, 503) : json(campaign)
-    if (path.endsWith('/rpc/admin_set_directory_campaign')) {
+    if (path.endsWith('/rpc/get_directory_campaign_v2')) return unavailable ? json({ message: 'offline' }, 503) : json(campaign)
+    if (path.endsWith('/rpc/admin_set_directory_campaign_v2')) {
       const body = request.postDataJSON()
       saves.push(body)
       if (fail) return json({ code: fail }, 409)
-      campaign = { ...campaign, mode: body.next_mode, startsAt: body.next_starts_at, endsAt: body.next_ends_at, revision: campaign.revision + 1 }
+      campaign = { ...campaign, theme: body.next_theme, mode: body.next_mode, startsAt: body.next_starts_at, endsAt: body.next_ends_at, revision: campaign.revision + 1 }
       return json(campaign)
     }
     return json([])
@@ -50,7 +50,7 @@ test('admin saves on, off and an Estonian schedule; state survives reload', asyn
   await page.getByLabel('Lõpuaeg').fill('2026-12-01T00:00')
   await page.getByRole('button', { name: 'Salvesta kampaania' }).click()
   await expect(page.getByText('Ootab algusaega')).toBeVisible()
-  expect(api.saves[1]).toEqual({ next_mode: 'scheduled', next_starts_at: '2026-11-27T06:00:00.000Z', next_ends_at: '2026-11-30T22:00:00.000Z', expected_revision: 1 })
+  expect(api.saves[1]).toEqual({ next_theme: 'black-friday', next_mode: 'scheduled', next_starts_at: '2026-11-27T06:00:00.000Z', next_ends_at: '2026-11-30T22:00:00.000Z', expected_revision: 1 })
   await page.screenshot({ path: 'output/directory-campaign-admin.png', fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
@@ -58,6 +58,29 @@ test('admin saves on, off and an Estonian schedule; state survives reload', asyn
   await page.getByRole('radio', { name: /^Väljas/ }).check()
   await page.getByRole('button', { name: 'Salvesta kampaania' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'välja lülitatud' })).toBeVisible()
+})
+
+test('admin can publish Christmas, preview the selected theme and switch back', async ({ page }) => {
+  const api = await backend(page)
+  await page.goto('/admin/kaubamaja?view=campaign')
+  await page.getByRole('radio', { name: 'Jõulud', exact: true }).check()
+  await expect(page.getByRole('link', { name: /Ava kampaania eelvaade/ })).toHaveAttribute('href', /theme=christmas/)
+  await page.getByRole('radio', { name: /^Kohe sees/ }).check()
+  await page.getByRole('button', { name: 'Salvesta kampaania' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'sisse lülitatud' })).toBeVisible()
+  expect(api.saves[0]).toMatchObject({ next_theme: 'christmas', next_mode: 'on', expected_revision: 0 })
+  await page.reload()
+  await expect(page.getByRole('radio', { name: 'Jõulud', exact: true })).toBeChecked()
+  await page.goto('http://kaubamaja.poeruum.localhost:4174/')
+  await expect(page.locator('main.store-directory')).toHaveAttribute('data-directory-theme', 'christmas')
+  await expect(page.locator('.christmas-world')).toBeVisible()
+  await page.goto('http://poeruum.localhost:4174/admin/kaubamaja?view=campaign')
+  await page.getByRole('radio', { name: 'Musta rähni päevad', exact: true }).check()
+  await expect(page.getByRole('link', { name: /Ava kampaania eelvaade/ })).toHaveAttribute('href', /theme=black-friday/)
+  await page.getByRole('button', { name: 'Salvesta kampaania' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'sisse lülitatud' })).toBeVisible()
+  await page.goto('http://kaubamaja.poeruum.localhost:4174/')
+  await expect(page.locator('main.store-directory')).toHaveAttribute('data-directory-theme', 'black-friday')
 })
 
 test('invalid intervals and conflicting saves preserve the draft', async ({ page }) => {
@@ -84,13 +107,13 @@ for (const result of ['on', 'off', 'unavailable'] as const) {
     await backend(page)
     let release!: () => void
     const pending = new Promise<void>(resolve => { release = resolve })
-    await page.route('**/rest/v1/rpc/get_directory_campaign', async route => {
+    await page.route('**/rest/v1/rpc/get_directory_campaign_v2', async route => {
       await pending
       await route.fulfill(result === 'unavailable'
         ? { status: 503, json: { message: 'offline' } }
         : { json: { ...initial, mode: result } })
     })
-    const requested = page.waitForRequest('**/rest/v1/rpc/get_directory_campaign')
+    const requested = page.waitForRequest('**/rest/v1/rpc/get_directory_campaign_v2')
     await page.goto('http://kaubamaja.poeruum.localhost:4174/')
     await requested
     await expect(page.getByRole('main', { name: 'Laadin Kaubamaja' })).toBeVisible()
@@ -104,8 +127,8 @@ for (const result of ['on', 'off', 'unavailable'] as const) {
 test('campaign request timeout releases the initial loading screen', async ({ page }) => {
   await backend(page)
   await page.clock.install()
-  await page.route('**/rest/v1/rpc/get_directory_campaign', () => { /* Never responds. */ })
-  const requested = page.waitForRequest('**/rest/v1/rpc/get_directory_campaign')
+  await page.route('**/rest/v1/rpc/get_directory_campaign_v2', () => { /* Never responds. */ })
+  const requested = page.waitForRequest('**/rest/v1/rpc/get_directory_campaign_v2')
   await page.goto('http://kaubamaja.poeruum.localhost:4174/')
   await requested
   await expect(page.getByRole('main', { name: 'Laadin Kaubamaja' })).toBeVisible()
@@ -113,16 +136,16 @@ test('campaign request timeout releases the initial loading screen', async ({ pa
   await expect(page.locator('main.store-directory')).toHaveAttribute('data-directory-theme', 'default')
 })
 
-test('public campaign starts and ends on server time without reloading', async ({ page }) => {
+for (const theme of ['black-friday', 'christmas'] as const) test(`${theme} starts and ends on server time without reloading`, async ({ page }) => {
   const api = await backend(page)
   // The visitor's wall clock is deliberately years out of date.
   await page.clock.install({ time: new Date('2032-01-01T00:00:00Z') })
-  api.set({ mode: 'scheduled', startsAt: '2026-10-22T09:00:05Z', endsAt: '2026-10-22T09:00:10Z' })
+  api.set({ theme, mode: 'scheduled', startsAt: '2026-10-22T09:00:05Z', endsAt: '2026-10-22T09:00:10Z' })
   await page.goto('http://kaubamaja.poeruum.localhost:4174/')
   const root = page.locator('main.store-directory')
   await expect(root).toHaveAttribute('data-directory-theme', 'default')
   await page.clock.runFor(5100)
-  await expect(root).toHaveAttribute('data-directory-theme', 'black-friday')
+  await expect(root).toHaveAttribute('data-directory-theme', theme)
   await page.clock.runFor(5000)
   await expect(root).toHaveAttribute('data-directory-theme', 'default')
 })
@@ -145,7 +168,7 @@ test('manual changes reach open pages and unavailable configuration fails closed
   await expect(root).toHaveAttribute('data-directory-theme', 'default')
 })
 
-test('ending a campaign preserves an open checkout until the buyer closes it', async ({ page }) => {
+for (const nextTheme of ['default', 'christmas'] as const) test(`switching to ${nextTheme} preserves an open checkout until the buyer closes it`, async ({ page }) => {
   const api = await backend(page)
   await page.clock.install()
   api.set({ mode: 'on' })
@@ -162,10 +185,10 @@ test('ending a campaign preserves an open checkout until the buyer closes it', a
   await page.goto('http://kaubamaja.poeruum.localhost:4174/')
   await page.locator('.kruk-store-card__buy').click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  api.set({ mode: 'off' })
+  api.set({ theme: nextTheme === 'christmas' ? 'christmas' : 'black-friday', mode: nextTheme === 'default' ? 'off' : 'on' })
   await page.clock.runFor(30100)
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page.locator('main.store-directory')).toHaveAttribute('data-directory-theme', 'default')
+  await expect(page.locator('main.store-directory')).toHaveAttribute('data-directory-theme', nextTheme)
 })

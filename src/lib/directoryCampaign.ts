@@ -1,7 +1,9 @@
 import { requireSupabase } from './supabase'
 
 export type CampaignMode = 'off' | 'on' | 'scheduled'
+export type CampaignTheme = 'black-friday' | 'christmas'
 export type DirectoryCampaign = {
+  theme: CampaignTheme
   mode: CampaignMode
   startsAt: string | null
   endsAt: string | null
@@ -12,7 +14,8 @@ export type DirectoryCampaign = {
 export function parseDirectoryCampaign(value: unknown): DirectoryCampaign {
   const data = value as Partial<DirectoryCampaign> | null
   const validDate = (date: unknown) => typeof date === 'string' && Number.isFinite(Date.parse(date))
-  if (!data || !['off', 'on', 'scheduled'].includes(data.mode ?? '')
+  if (!data || !['black-friday', 'christmas'].includes(data.theme ?? '')
+    || !['off', 'on', 'scheduled'].includes(data.mode ?? '')
     || !Number.isSafeInteger(data.revision) || data.revision! < 0 || !validDate(data.serverNow)
     || (data.startsAt !== null && !validDate(data.startsAt))
     || (data.endsAt !== null && !validDate(data.endsAt))
@@ -63,7 +66,7 @@ export function fromTallinnInput(value: string): string {
 }
 
 export async function loadDirectoryCampaign(signal?: AbortSignal): Promise<DirectoryCampaign> {
-  const query = requireSupabase().rpc('get_directory_campaign')
+  const query = requireSupabase().rpc('get_directory_campaign_v2')
   const { data, error } = await (signal ? query.abortSignal(signal) : query)
   if (error) throw new Error('Kampaania seadistust ei õnnestunud laadida.')
   return parseDirectoryCampaign(data)
@@ -73,9 +76,9 @@ export class DirectoryCampaignConflict extends Error {
   constructor() { super('Kampaania seadistus on vahepeal muutunud. Laadi salvestatud seadistus ja proovi uuesti.') }
 }
 
-export async function saveDirectoryCampaign(campaign: Pick<DirectoryCampaign, 'mode' | 'startsAt' | 'endsAt' | 'revision'>) {
-  const { data, error } = await requireSupabase().rpc('admin_set_directory_campaign', {
-    next_mode: campaign.mode, next_starts_at: campaign.startsAt, next_ends_at: campaign.endsAt, expected_revision: campaign.revision,
+export async function saveDirectoryCampaign(campaign: Pick<DirectoryCampaign, 'theme' | 'mode' | 'startsAt' | 'endsAt' | 'revision'>) {
+  const { data, error } = await requireSupabase().rpc('admin_set_directory_campaign_v2', {
+    next_theme: campaign.theme, next_mode: campaign.mode, next_starts_at: campaign.startsAt, next_ends_at: campaign.endsAt, expected_revision: campaign.revision,
   })
   if (error?.code === '40001') throw new DirectoryCampaignConflict()
   if (error) throw new Error(error.code === '42501' ? 'Kampaania muutmiseks on vaja administraatori õigusi.'

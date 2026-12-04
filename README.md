@@ -72,8 +72,11 @@ Musta reede kujunduse eraldi arenduskeskkond ja eelvaade:
 [arendusjuhend](docs/black-friday-development.md).
 
 Kaubamaja kampaania kuvamist saab hallata adminis **Kaubamaja → Kampaania**:
-väljas, kohe sees või algus- ja lõpuajaga ajastatud (Eesti aeg).
-Vajalik migratsioon: `202610220001_directory_campaign.sql`; vaikimisi on kampaania väljas.
+vali **Jõulud** või **Musta rähni päevad**, seejärel väljas, kohe sees või
+algus- ja lõpuajaga ajastatud (Eesti aeg) ning **Salvesta kampaania**.
+Teemavaliku migratsioon: `202612050001_directory_campaign_themes.sql`.
+Migratsioon säilitab senise avaliku kampaania oleku; kujundus vahetub administ salvestamisel.
+Jõuluteema arendus ja kasutamine: [arendusjuhend](docs/christmas-development.md).
 
 Musta rähni kampaania eraldi statistikavaade asub admini menüüs **Musta rähni päevad**
 (`/admin/musta-rahni`). Mõõtmise ulatus, mängijate tuvastamise piirid ja avaldamise

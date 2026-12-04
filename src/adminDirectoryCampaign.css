@@ -1,5 +1,5 @@
 .directory-campaign { max-width: 64rem; }
-.directory-campaign__state { display: flex; align-items: center; gap: 1rem; margin: 0; color: var(--admin-muted); font-size: .875rem; }
+.directory-campaign__state { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0; color: var(--admin-muted); font-size: .875rem; }
 .directory-campaign__state strong { border-radius: 2rem; padding: .4rem .8rem; background: var(--admin-raised); color: var(--admin-ink); }
 .directory-campaign__state[data-state='active'] strong { background: var(--admin-selected); color: var(--admin-positive); }
 .directory-campaign form { display: grid; gap: 1.5rem; }
@@ -18,4 +18,5 @@
 .directory-campaign__dates p, .directory-campaign__hint { grid-column: 1 / -1; margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--admin-muted); }
 .directory-campaign input:focus-visible { outline: 3px solid var(--admin-focus); outline-offset: 3px; }
 .directory-campaign fieldset:disabled { opacity: .55; }
+.directory-campaign__themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 700px) { .directory-campaign__modes, .directory-campaign__dates { grid-template-columns: 1fr; } }

@@ -6,7 +6,7 @@ async function openBird(page: Page, homepage = false) {
   await page.route('**/__e2e_supabase/**', route => {
     const path = new URL(route.request().url()).pathname
     let json: unknown = []
-    if (path.endsWith('/rpc/get_directory_campaign')) json = { mode: 'on', revision: 1, startsAt: null, endsAt: null, serverNow: new Date().toISOString() }
+    if (path.endsWith('/rpc/get_directory_campaign_v2')) json = { theme: 'black-friday', mode: 'on', revision: 1, startsAt: null, endsAt: null, serverNow: new Date().toISOString() }
     if (path.endsWith('/public_storefronts')) json = {
       id: '10000000-0000-4000-8000-000000000001', name: 'Krük-Krük', slug: 'kruk-kruk', is_published: true,
       payment_provider: 'stripe', payment_status: 'connected', settings: { contactEmail: 'hello@example.invalid' },

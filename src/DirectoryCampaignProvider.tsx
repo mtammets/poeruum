@@ -83,7 +83,7 @@ export default function DirectoryCampaignProvider({ children }: { children: Reac
     return () => window.clearTimeout(timer)
   }, [preview, boundary, now, tick])
   // Keep a buyer's entered details mounted until they finish or close checkout.
-  const theme = checkoutCount > 0 ? 'black-friday' : preview ?? (campaignStatus(sample?.campaign ?? null, now) === 'active' ? 'black-friday' : 'default')
+  const theme = checkoutCount > 0 ? 'black-friday' : preview ?? (sample && campaignStatus(sample.campaign, now) === 'active' ? sample.campaign.theme : 'default')
   // The public theme is unknown until the first request settles. Do not mount
   // the default directory and replace it with the campaign a moment later.
   if (!preview && !resolved) return <main className="platform-loading" aria-label="Laadin Kaubamaja" aria-busy="true"><span /></main>
