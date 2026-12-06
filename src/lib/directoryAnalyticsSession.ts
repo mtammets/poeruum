@@ -9,6 +9,7 @@ export function createDirectorySession(options: {
   context: () => Context
   now: () => number
   uuid: () => string
+  sessionId?: () => string
   emit: (event: DirectoryEvent) => void
 }) {
   let session: Session | null = null
@@ -26,7 +27,7 @@ export function createDirectorySession(options: {
     const now = options.now()
     const day = dayFormat.format(now)
     if (!session || now - session.activeAt >= 30 * 60 * 1000 || session.day !== day || now < session.activeAt) {
-      session = { ...options.context(), id: options.uuid(), activeAt: now, day, seen: [] }
+      session = { ...options.context(), id: options.sessionId?.() ?? options.uuid(), activeAt: now, day, seen: [] }
     }
     session.activeAt = now
     emit({ event_name: 'page_view' })

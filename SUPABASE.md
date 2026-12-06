@@ -1,5 +1,19 @@
 # Supabase'i käivitamine
 
+## Raspberry Pi kaubamajavaade
+
+Migratsioonid `202612060001_mall_display.sql` ja `202612060002_mall_scene_presence.sql` lisavad Pi ekraanile piiratud lugemisühenduse. `mall_display_scene(display_token)` tagastab tegelikud avalikud poed, logod, kuni neli tootepilti poe kohta, lõpetamata poodide ehitusjärgu ning viimase 75 sekundi anonüümse kohaloleku. Varasema kliendi puhul kasutatakse kuni 300 viimase 180 sekundi analüütikasündmust. Avaldatud, kuid kataloogist peidetud poode ning lõpetatud peidetud poode ei näidata.
+
+`mall-presence` Edge Function võtab vastu ainult anonüümse külastuse UUID ning poe/toote tunnused. Nähtav leht uuendab kohalolekut iga 20 sekundi järel; poodi või toodet vahetades kohe. Olemasolevad autentimise kontrollid välistavad admini ja poe halduse eelvaate. Server kontrollib HTTPS-päritolu, avaldatud poodi ja toote kuuluvust. `mall_visit_presence` ei ole brauserist loetav ega otse kirjutatav; aegunud read eemaldatakse iga viie minuti järel, säilitades kuni 15 minuti andmed.
+
+Kaubamajast poodi ja tagasi vajutatud link kannab ühekordse anonüümse tunnuse URL-i fragmendis. Fragment ei lähe HTTP-serverile ega referrer'isse ning eemaldatakse sihtlehel kohe. Üle kahe minuti vanust üleandmist ei kasutata. Küpsiseid, localStorage'it, kontoandmeid ega püsivat seadmetunnust ei lisata. Pi saab ainult päevapõhise HMAC-tunnuse, mis ühendab sama teekonna vaated üheks tegelaseks. Eraldi avatud vahelehed ja värske lehelaadimine võivad alustada uut teekonda; see ei ole inimeste isikutuvastus. Jalutamine on mõõdetud lehevahetuse animatsioon, mitte füüsilise asukoha mõõtmine. Oste ega makseid ei järeldata.
+
+Ehitamine kasutab olemasolevat `touch_onboarding_activity` minuti kaupa saadetavat signaali ja tegelikku seadistussammu. Viimase 90 sekundi aktiivsus lõpetamata poes paneb töömehe tegutsema. Uus pood lisab ekraani kaubamajja uue üksuse, olemasolevate poodide asukohad säilivad.
+
+Ligipääs nõuab juhuslikku kuvaluba; ainult SHA-256 räsi asub RLS-iga kaitstud `mall_display_access` tabelis. Pi-le ei väljastata haldus- ega service-role võtit. Loa saab tühistada käsuga `update public.mall_display_access set enabled = false where label = 'appzone-pi HDMI display'`; luba aegub aasta pärast. Pi kohalik server on saadaval ainult loopback-aadressil. Logod ja pildid tulevad ainult projekti avalikust tootepiltide hoidlast.
+
+Paigaldusjärjekord: migratsioonid, `mall-presence`, brauserirakendus, Pi vaade. Mõlemad migratsioonid ja Edge Function paigaldati 6. detsembril 2026. Kontrollid: `src/lib/mallJourney.test.ts`, `e2e/mall-journey.e2e.ts`, `scripts/test-mall-presence.sql` ning Pi projekti liikumis-, privaatsus- ja brauseritestid. SQL-testid käivad tagasipööratavas tehingus, brauseritestide võrk on asendatud; tootmisanalüütikasse fiktiivseid sündmusi ei lisata. Pi lähtekood ja hooldusjuhis asuvad appzone'i projektis `raspberry-pi/poeruum-kaubamaja/`.
+
 ## Jagatud seanss ja üleslaadimise õiguste vead
 
 11. oktoobri 2026 tootmislogides õnnestus Krük-Krüki pildi üleslaadimine kell 20.50 Eesti aja järgi. Kell 20.51 toimus põhilehel sama seansi väljalogimine; seejärel saadeti poe alamdomeenilt pildi- ja klienditoe manusepäringud rolliga `anon`, mis tekitas `new row violates row-level security policy` vea. Klienditoe vestluste lugemine sai vastuseks `401`. Poe omanik ja Storage'i õigused olid õiged.

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { StoreAnalyticsEvent } from '../../supabase/functions/_shared/store-analytics'
 import { createStoreAnalyticsSession, isStoreAnalyticsLocation, storeTrafficSource } from './storeAnalyticsSession'
 import { supabase } from './supabase'
+import { getMallJourneyId, startMallPresence } from './mallJourney'
 
 const endpoint = `${String(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/$/, '')}/functions/v1/store-analytics`
 
@@ -14,6 +15,7 @@ function startStoreAnalytics(storeId: string, context: { source: StoreAnalyticsE
   const pending: (string | undefined)[] = []
   let timer: ReturnType<typeof setTimeout> | undefined
   let inFlight = 0
+  let presence: ReturnType<typeof startMallPresence> | undefined
   const flush = async (leaving = false) => {
     clearTimeout(timer)
     if (!allowed || !queue.length || (inFlight > 0 && !leaving)) return
@@ -31,6 +33,7 @@ function startStoreAnalytics(storeId: string, context: { source: StoreAnalyticsE
     }
   }
   const session = createStoreAnalyticsSession({ now: Date.now, uuid: () => crypto.randomUUID(),
+    sessionId: getMallJourneyId,
     source: context.source,
     emit: (event) => {
       if (queue.length >= 200) return
@@ -41,17 +44,18 @@ function startStoreAnalytics(storeId: string, context: { source: StoreAnalyticsE
   })
   const track = (productId?: string) => {
     if (stopped) return
-    if (allowed) session(productId)
+    if (allowed) { session(productId); presence?.activity(productId) }
     else if (pending.length < 100) pending.push(productId)
   }
   // Auth must resolve first. Signed-in merchants and admin previews are excluded.
   void supabase.auth.getSession().then(({ data, error }) => {
     if (stopped || excluded || error || data.session) return
     allowed = true
-    pending.splice(0).forEach(session)
+    presence = startMallPresence(storeId)
+    pending.splice(0).forEach(product => { session(product); presence?.activity(product) })
   }).catch(() => undefined)
   const auth = supabase.auth.onAuthStateChange((_event, next) => {
-    if (next) { excluded = true; allowed = false; queue = []; pending.length = 0 }
+    if (next) { excluded = true; allowed = false; queue = []; pending.length = 0; presence?.stop(); presence = undefined }
   })
   const hide = () => { if (document.visibilityState === 'hidden') void flush(true) }
   const leave = () => { void flush(true) }
@@ -60,6 +64,7 @@ function startStoreAnalytics(storeId: string, context: { source: StoreAnalyticsE
   return { track, stop: () => {
     void flush(true)
     stopped = true
+    presence?.stop()
     clearTimeout(timer)
     auth.data.subscription.unsubscribe()
     document.removeEventListener('visibilitychange', hide)
