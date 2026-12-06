@@ -3,14 +3,14 @@ export { storeTrafficSource }
 
 const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Tallinn', year: 'numeric', month: '2-digit', day: '2-digit' })
 export function createStoreAnalyticsSession(options: {
-  now: () => number; uuid: () => string; source: StoreAnalyticsEvent['source']; emit: (event: StoreAnalyticsEvent) => void
+  now: () => number; uuid: () => string; sessionId?: () => string; source: StoreAnalyticsEvent['source']; emit: (event: StoreAnalyticsEvent) => void
 }) {
   let session: { id: string; day: string; activeAt: number; products: Set<string> } | null = null
   return (productId?: string) => {
     const now = options.now()
     const day = dayFormat.format(now)
     if (!session || session.day !== day || now - session.activeAt >= 30 * 60 * 1000 || now < session.activeAt) {
-      session = { id: options.uuid(), day, activeAt: now, products: new Set() }
+      session = { id: options.sessionId?.() ?? options.uuid(), day, activeAt: now, products: new Set() }
       options.emit({ id: options.uuid(), session_id: session.id, event_name: 'visit', product_id: '', source: options.source })
     }
     session.activeAt = now

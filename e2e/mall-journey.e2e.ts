@@ -1,0 +1,49 @@
+import {test, expect} from '@playwright/test'
+import {readFileSync} from 'node:fs'
+import ts from 'typescript'
+const source=readFileSync(new URL('../src/lib/mallJourney.ts',import.meta.url),'utf8')
+const module=ts.transpileModule(source.replace('import.meta.env.VITE_SUPABASE_URL',JSON.stringify('https://presence.invalid')),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText
+const directory='https://kaubamaja.poeruum.ee/', shop='https://sample.poeruum.ee/'
+test('an intentional shop navigation keeps one anonymous visitor and removes the handoff fragment',async({page})=>{
+  const visits:{session_id:string;store_id:string|null;product_id:string|null}[]=[]
+  await page.route('https://**/*',async route=>{
+    const url=new URL(route.request().url())
+    if(url.hostname==='presence.invalid'){visits.push(route.request().postDataJSON());await route.fulfill({status:202,headers:{'Access-Control-Allow-Origin':'*'},body:'{}'});return}
+    if(!['kaubamaja.poeruum.ee','sample.poeruum.ee'].includes(url.hostname)){await route.abort();return}
+    const store=url.hostname==='sample.poeruum.ee'?'a-store':undefined
+    await route.fulfill({contentType:'text/html',body:`<a href="${store?directory:shop+'?from=kaubamaja'}">Walk</a><script type="module">${module}\nwindow.presence=startMallPresence(${JSON.stringify(store)});window.visitor=getMallJourneyId();</script>`})
+  })
+  await page.goto(directory)
+  await expect.poll(()=>visits.length).toBe(1)
+  const id=visits[0].session_id
+  await page.getByRole('link',{name:'Walk'}).click()
+  await expect.poll(()=>visits.length).toBe(2)
+  expect(visits[1]).toEqual({session_id:id,store_id:'a-store',product_id:null})
+  expect(new URL(page.url()).hash).toBe('')
+  await page.getByRole('link',{name:'Walk'}).click()
+  await expect.poll(()=>visits.length).toBe(3)
+  expect(visits[2].session_id).toBe(id)
+  expect(new URL(page.url()).hash).toBe('')
+})
+test('hidden and stopped views do not send presence; product activity has no account data',async({page})=>{
+  const visits:Record<string,unknown>[]=[]
+  await page.clock.install()
+  await page.route('https://**/*',async route=>{
+    if(route.request().url().startsWith('https://presence.invalid/')){visits.push(route.request().postDataJSON());await route.fulfill({status:202,headers:{'Access-Control-Allow-Origin':'*'},body:'{}'});return}
+    await route.fulfill({contentType:'text/html',body:`<script type="module">${module}\nwindow.presence=startMallPresence('a-store');</script>`})
+  })
+  await page.goto(shop)
+  await expect.poll(()=>visits.length).toBe(1)
+  await page.evaluate(()=>{const w=window as unknown as {presence:{activity:(id:string)=>void}};w.presence.activity('a-product')})
+  await expect.poll(()=>visits.length).toBe(2)
+  expect(Object.keys(visits[1]).sort()).toEqual(['product_id','session_id','store_id'])
+  expect(visits[1].product_id).toBe('a-product')
+  await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'))})
+  await page.clock.runFor(60_000)
+  expect(visits).toHaveLength(2)
+  await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});document.dispatchEvent(new Event('visibilitychange'))})
+  await expect.poll(()=>visits.length).toBe(3)
+  await page.evaluate(()=>{(window as unknown as {presence:{stop:()=>void}}).presence.stop()})
+  await page.clock.runFor(60_000)
+  expect(visits).toHaveLength(3)
+})
