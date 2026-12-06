@@ -6,6 +6,7 @@ const lifetime = 30 * 60_000
 let journey: { id: string; touched: number } | null = null
 let consumed = false
 let listeners = 0
+const historyKey = '__poeruumMallJourney'
 
 export function readJourneyFragment(hash: string, now: number): string | null {
   const params = new URLSearchParams(hash.replace(/^#/, ''))
@@ -18,17 +19,19 @@ export function getMallJourneyId() {
   if (!consumed && typeof window !== 'undefined') {
     consumed = true
     const id = readJourneyFragment(window.location.hash, now)
+    const saved = window.history.state?.[historyKey]
     if (id) journey = { id, touched: now }
+    else if (saved && uuid.test(saved.id) && now >= saved.touched && now - saved.touched < lifetime) journey = saved
     const params = new URLSearchParams(window.location.hash.slice(1))
     if (params.has('prvisit')) {
-      params.delete('prvisit'); params.delete('prtime')
       const clean = new URL(window.location.href)
-      clean.hash = params.toString()
+      clean.hash = params.get('pranchor') === 'store-directory-heading' ? 'store-directory-heading' : ''
       window.history.replaceState(window.history.state, '', clean)
     }
   }
   if (!journey || now < journey.touched || now - journey.touched >= lifetime) journey = { id: crypto.randomUUID(), touched: now }
   journey.touched = now
+  if (typeof window !== 'undefined') window.history.replaceState({ ...window.history.state, [historyKey]: journey }, '')
   return journey.id
 }
 
@@ -40,9 +43,12 @@ function decorate(event: Event) {
   const storeLink = url.searchParams.get('from') === 'kaubamaja'
   const directoryLink = url.hostname === 'kaubamaja.poeruum.ee' && url.pathname === '/'
   if (url.protocol !== 'https:' || (!storeLink && !directoryLink) || url.origin === window.location.origin) return
-  // Don't overwrite fragment navigation or OAuth data.
-  if (url.hash && !url.hash.startsWith('#prvisit=')) return
-  url.hash = new URLSearchParams({ prvisit: getMallJourneyId(), prtime: String(Date.now()) }).toString()
+  // The actual return link has this anchor. Preserve it across the handoff;
+  // unrelated fragments (including OAuth) must remain untouched.
+  const fragment = new URLSearchParams(url.hash.slice(1))
+  const returnAnchor = directoryLink && (url.hash === '#store-directory-heading' || fragment.get('pranchor') === 'store-directory-heading')
+  if (url.hash && !url.hash.startsWith('#prvisit=') && !returnAnchor) return
+  url.hash = new URLSearchParams({ prvisit: getMallJourneyId(), prtime: String(Date.now()), ...(returnAnchor ? {pranchor:'store-directory-heading'} : {}) }).toString()
   anchor.href = url.toString()
 }
 
@@ -65,7 +71,11 @@ export function startMallPresence(storeId?: string) {
   // Production visitors only. Existing callers already exclude preview/admins.
   if (!base.startsWith('https:') || /localhost$/.test(location.hostname)) return { activity: (product?: string) => { void product }, stop: () => {} }
   const stopLinks = startMallJourneyLinks()
+  const viewId = crypto.randomUUID()
+  let viewStarted = Date.now()
   let stopped = false, inFlight = false, again = false, product: string | undefined, previous = 0
+  const payload = (leaving = false) => JSON.stringify({ session_id: getMallJourneyId(), store_id: storeId ?? null, product_id: product ?? null,
+    view_id: viewId, view_started: viewStarted, leaving })
   const send = async () => {
     if (stopped || document.visibilityState !== 'visible') return
     if (inFlight) { again = true; return }
@@ -74,17 +84,26 @@ export function startMallPresence(storeId?: string) {
     try {
       await fetch(`${base}/functions/v1/mall-presence`, { method: 'POST', credentials: 'omit', keepalive: true,
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body: JSON.stringify({ session_id: getMallJourneyId(), store_id: storeId ?? null, product_id: product ?? null }),
+        body: payload(),
       })
     } catch { /* Optional display telemetry must never affect navigation. */ }
     finally { inFlight = false; if (again && !stopped) { again = false; previous = 0; void send() } }
   }
   const visible = () => { void send() }
+  const leave = () => {
+    if (!stopped) void fetch(`${base}/functions/v1/mall-presence`, { method:'POST', credentials:'omit', keepalive:true,
+      headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:payload(true) }).catch(() => {})
+  }
+  const restored = (event: PageTransitionEvent) => {
+    if (event.persisted) { viewStarted = Date.now(); previous = 0; void send() }
+  }
   const timer = window.setInterval(visible, 20_000)
   document.addEventListener('visibilitychange', visible)
+  window.addEventListener('pagehide', leave)
+  window.addEventListener('pageshow', restored)
   void send()
   return {
     activity(nextProduct?: string) { if (nextProduct !== product) { product = nextProduct; previous = 0; void send() } },
-    stop() { stopped = true; clearInterval(timer); stopLinks(); document.removeEventListener('visibilitychange', visible) },
+    stop() { leave(); stopped = true; clearInterval(timer); stopLinks(); document.removeEventListener('visibilitychange', visible); window.removeEventListener('pagehide', leave); window.removeEventListener('pageshow', restored) },
   }
 }
