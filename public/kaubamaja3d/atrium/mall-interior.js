@@ -290,7 +290,7 @@ export async function buildInterior(stage,layout){
   const grounds=layout.exterior;
   const landscape=buildNordicLandscape(stage,layout),weather=createSnowfall(stage,landscape.config);stage.landscape=landscape;
   stage.setBounds(grounds.left,grounds.right,grounds.back,grounds.front);stage.invalidate();
-  const doors=createDoors(stage,layout,glazing),glow=createHolidayGlow(stage,treeLights),totems=await createTotemScreens(stage,layout,media),cafe=createCafeMotion(stage,layout.cafe,cafeGlass);
+  const doors=createDoors(stage,layout,glazing),glow=createHolidayGlow(stage,treeLights),totems=await createTotemScreens(stage,layout),cafe=createCafeMotion(stage,layout.cafe,cafeGlass);
   // Gallery canvases and screen thumbnails now own the pixels they use.
   // Release full-size source photographs, including products later removed.
   assets.clear();

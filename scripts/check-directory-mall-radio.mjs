@@ -12,6 +12,7 @@ import { parse } from 'dotenv'
 import { chromium, webkit, devices } from '@playwright/test'
 
 const env = parse(await readFile('.env.local'))
+const sceneSource = await readFile('public/kaubamaja3d/atrium/mall.js', 'utf8')
 const origin = 'https://kaubamaja.localhost:5182'
 const server = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, ...env, PORT: '5180' }, stdio: ['ignore', 'pipe', 'pipe'] })
 const report = { devices: [] }, browsers = []
@@ -45,6 +46,26 @@ try {
       extraHTTPHeaders: { 'x-forwarded-host': 'kaubamaja.poeruum.ee' } })
     await context.route('**/rest/v1/rpc/get_directory_presentation', route => route.fulfill({ json: { view: '3d', revision: 1 } }))
     await context.route('**/rest/v1/rpc/get_directory_campaign_v2', route => route.fulfill({ json: { theme: 'christmas', mode: 'off', revision: 1, startsAt: null, endsAt: null, serverNow: new Date().toISOString() } }))
+    await context.route('**/kaubamaja3d/atrium/mall.js', route => route.fulfill({ contentType: 'text/javascript', body: sceneSource + `
+window.__radioRoomCamera=room=>{manual=true;const shot=room==='shop'?inside(layout.shops.find(s=>s.status==='open')):room==='entrance'?entry():hero();stage.prime(shot);stage.setShot(shot);};` }))
+    // Test instrumentation only; keep the browser's real autoplay and DSP.
+    await context.addInitScript(() => {
+      const Native = window.AudioContext
+      window.__roomContexts = []; window.__roomSources = 0; window.__roomFilters = []
+      window.AudioContext = class extends Native {
+        constructor(options) { super(options); window.__roomContexts.push(this) }
+        createMediaElementSource(media) { window.__roomSources++; return super.createMediaElementSource(media) }
+        createBiquadFilter() { const filter = super.createBiquadFilter(); window.__roomFilters.push(filter); return filter }
+      }
+      const connect = window.AudioNode.prototype.connect
+      window.AudioNode.prototype.connect = function (destination, ...args) {
+        if (destination === this.context.destination) {
+          window.__roomMeter = this.context.createAnalyser()
+          connect.call(this, window.__roomMeter)
+        }
+        return connect.call(this, destination, ...args)
+      }
+    })
     if (profile.fallback) await context.addInitScript(mode => {
       Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => mode !== 'missing' })
       if (mode === 'rejected') window.Element.prototype.requestFullscreen = () => Promise.reject(new Error('Unavailable on this device'))
@@ -60,9 +81,15 @@ try {
     assert.equal(await mall.innerText(), '')
     assert.equal(requests.filter(path => path.startsWith('/api/mall/radio/audio/')).length, 0, 'No audio bytes before a deliberate gesture')
     assert.equal(await page.locator('audio').evaluate(audio => audio.paused && !audio.getAttribute('src')), true)
+    assert.equal(await page.evaluate(() => window.__roomContexts.length), 0, 'No room processor before the gesture')
     const press = async control => profile.context.hasTouch ? control.tap({ position: { x: 25, y: 25 } }) : control.click({ position: { x: 25, y: 25 } })
     await press(sound)
     await page.waitForFunction(() => { const audio = document.querySelector('audio'); return !audio.paused && audio.readyState >= 2 && audio.currentTime > .1 }, undefined, { timeout: 45000 })
+    await page.waitForFunction(() => {
+      if (window.__roomContexts.length !== 1 || window.__roomContexts[0].state !== 'running' || !window.__roomMeter) return false
+      const signal = new Float32Array(2048); window.__roomMeter.getFloatTimeDomainData(signal)
+      return signal.some(value => Math.abs(value) > .000001)
+    }, undefined, { timeout: 30000 })
     const live = await (await context.request.get(`${origin}/api/mall/radio`)).json()
     const audio = await page.locator('audio').evaluate(audio => ({ src: audio.currentSrc, time: audio.currentTime, duration: audio.duration }))
     assert.equal(new URL(audio.src).origin, origin)
@@ -94,16 +121,30 @@ try {
     assert.equal(await page.evaluate(() => document.body.style.overflow), '')
     await press(sound)
     await page.waitForFunction(() => document.querySelector('audio').paused)
+    await page.waitForFunction(() => window.__roomContexts[0].state === 'suspended')
     assert.equal(await mall.getAttribute('data-sound'), 'off')
     await press(sound)
     await page.waitForFunction(() => !document.querySelector('audio').paused)
     await page.locator('.store-directory__footer').scrollIntoViewIfNeeded()
     await page.waitForFunction(() => document.querySelector('audio').paused)
+    await page.waitForFunction(() => window.__roomContexts[0].state === 'suspended')
     const polls = requests.filter(path => path === '/api/mall/radio').length
     await page.waitForTimeout(2500)
     assert.equal(requests.filter(path => path === '/api/mall/radio').length, polls)
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.waitForFunction(() => !document.querySelector('audio').paused)
+    await page.waitForFunction(() => window.__roomContexts[0].state === 'running')
+    assert.equal(await page.evaluate(() => window.__roomContexts.length), 1, 'Reuse one context across mute/fullscreen/visibility changes')
+    assert.equal(await page.evaluate(() => window.__roomSources), 1, 'The same media element must not be routed twice')
+    const frame = page.frames().find(frame => frame.url().includes('/kaubamaja3d/atrium/'))
+    for (const [room, cutoff] of [['shop', 1050], ['entrance', 2100], ['atrium', 2850]]) {
+      await frame.evaluate(room => window.__radioRoomCamera(room), room)
+      await frame.waitForFunction(room => window.__atrium.state.acoustics.room === room, room)
+      await page.waitForFunction(cutoff => {
+        const filter = window.__roomFilters.find(f => f.type === 'lowpass' && Math.abs(f.Q.value - .6) < .001)
+        return filter && Math.abs(filter.frequency.value - cutoff) < 70
+      }, cutoff)
+    }
     await page.route('**/api/mall/radio', route => route.fulfill({ json: { ...live, state: 'paused', observedAt: new Date().toISOString(), serverNow: new Date().toISOString() } }))
     await page.waitForFunction(() => document.querySelector('audio').paused)
     await page.unroute('**/api/mall/radio')
@@ -111,7 +152,8 @@ try {
     assert.ok(!requests.some(path => /\/player\/|mall_display|\/api\/scene/.test(path)))
     assert.deepEqual(errors, [])
     report.devices.push({ name: profile.name, tapAudio: true, followsSiirusClock: true, byteRange: true,
-      fullscreen: profile.fallback || 'native', mute: true, offscreenStopsAudioAndPolling: true, sourcePause: true, errors })
+      fullscreen: profile.fallback || 'native', mute: true, offscreenStopsAudioAndPolling: true, sourcePause: true,
+      roomSignal: true, roomSuspendsWhenSilent: true, oneAudioGraph: true, roomFollowsCamera: true, errors })
     await context.close(); await browser.close()
   }
   for (const filename of await readdir('dist/assets')) {

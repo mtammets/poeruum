@@ -293,6 +293,12 @@ function roomSound(){
   const eye=shop?toLocal(shop,shot.x+shot.offset[0],shot.z+shot.offset[2]):null;
   return{room:'shop',depth:eye?Math.min(1,Math.max(0,-eye.z/9)):.5};
 }
+let lastAcoustics='';
+function sendAcoustics(){
+  const acoustics=roomSound();acoustics.depth=Math.round(acoustics.depth*100)/100;
+  const key=acoustics.room+':'+acoustics.depth;
+  if(key!==lastAcoustics){lastAcoustics=key;notify('mall:acoustics',{acoustics});}
+}
 function visiblePeople(){return simulation.people.filter(a=>{const p=stage.project(a.x,(a.floorHeight??0)+1.4,a.z);return p.z>=-1&&p.z<=1&&Math.abs(p.x)<1.55&&Math.abs(p.y)<1.7;});}
 function advanceWorld(dt){
   simulation.advance(dt,Date.now()+offset);caretaker.advance(dt,simulation.people);
@@ -304,7 +310,7 @@ function frame(now){
   // GPU queue again. Movement still uses the actual elapsed time.
   nextFrame=now+1000/30;
   const elapsed=now-last,dt=Math.min(.16,elapsed/1000);last=now;if(!ready||rebuilding)return;
-  if(!presented){stage.render();if(++warmFrames>=3){presented=true;frameTimes.length=0;last=performance.now();nextFrame=last;fpsStart=last;frames=0;document.getElementById('curtain').classList.add('ready');notify('mall:ready');}return;}
+  if(!presented){stage.render();if(++warmFrames>=3){presented=true;frameTimes.length=0;last=performance.now();nextFrame=last;fpsStart=last;frames=0;document.getElementById('curtain').classList.add('ready');notify('mall:ready');sendAcoustics();}return;}
   const frameStarted=performance.now();
   frameTimes.push(elapsed);if(frameTimes.length>300)frameTimes.shift();
   if(!paused){time+=dt;liveTick();advanceWorld(dt);}
@@ -314,6 +320,7 @@ function frame(now){
   people.draw([...actors,...staff],time);
   robotView.draw(cleaningRobot.actor);
   stage.render(manual?null:simulation.actors.get(editor.subjectId),paused?0:dt);renderCount++;if(!paused)audio.update(actors,time,editor.subjectId);
+  sendAcoustics();
   if(pendingCapture?.event){pendingCapture.after=stage.renderer.domElement.toDataURL('image/jpeg',.72);cutFrames.push(pendingCapture);if(cutFrames.length>30)cutFrames.shift();pendingCapture=null;}
   frames++;if(now-fpsStart>2000){fps=Math.round(frames*1000/(now-fpsStart));fpsStart=now;frames=0;}
 }

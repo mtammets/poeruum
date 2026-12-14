@@ -31,6 +31,27 @@ versioonist; algfailide kontrollsummad on `public/kaubamaja3d/source.json`.
 See on iseseisev veebikoopia, mitte töötava Pi lehe raam. Pi hilisemad muudatused
 ei kandu siia automaatselt.
 
+## Poeruumi kampaaniaekraanid
+
+Kõigi nelja reklaamtulba kaheksal küljel on ainult Poeruumi oma reklaam.
+Iga 15 sekundi järel vahelduvad „RUUMI ON KÜLL!” ja „AVA OMA POOD.”;
+mõlemal on suur aadress POERUUM.EE. Poeruumi kollakasroheline ja tumeroheline
+vahelduvad tausta ning kirja värvina. Toodete fotod ja teiste poodide reklaamid
+neile ekraanidele enam ei jõua.
+
+`totem-campaign.js` joonistab kaks 512 × 1049 plakatit pärast kohaliku Archivo
+900 fondi laadimist. Mõõdetakse tegelikku kirjalaiust ja täpitähtede kõrgust;
+kirja ei venitata ega lõigata. Kõik küljed jagavad üht tekstuuri ja üht
+joonistuskäsku. Plakatite vahetus kopeerib valmis väikese pildi kord 15 sekundi
+jooksul; kaadrite vahel teksti uuesti ei joonistata. Ekraanide suurused ja
+asukohad ning hoone plaan on samad.
+
+15.12.2026 kontrolliti mõlema plakati kõigi tähtede mahtumist turvaääristesse
+ning arvuti- ja 390 px telefonivaadet. Töötava Siiruse ruumiheliga oli kohalikus
+Chrome'is kuues järjestikuses proovis 30 FPS ja kaadrivahe p95 33,4 ms.
+See on arvutibrauseri mõõtmine. Kontrollpildid ja mõõdud:
+`output/mall-campaign/verification.json` ning sama kausta PNG-d.
+
 ## Hoone plaan ja avalik kataloog
 
 15.12.2026 parandati viga, kus ainult kuue avaliku poe kasutamine hoone sisendina
@@ -126,9 +147,32 @@ Heliliiklus kasvab kuulajate arvuga; metaandmete vahemälu seda liiklust ei kaot
 Siiruse paus peatab veebikuulamise. Peidetud vahelehel ja ekraanilt ära kerimisel
 peatuvad heli ning päringud; tagasi tulles liitutakse värske live-kohaga.
 Katkenud või üle 15 sekundi vanune allikas vaikib. Ühendus väljastab ainult Pi-le
-lubatud oma muusikat. Teateid, kõlle, Pi kohalikke ruumiefekte ega kahe loo täpset
-segamist see ühendus ei edasta. Vahetused järgivad Siiruse olekut võrgu- ja
+lubatud oma muusikat. Teateid, kõlle ega kahe loo täpset segamist see ühendus
+ei edasta. Vahetused järgivad Siiruse olekut võrgu- ja
 umbes kahesekundilise päringuviivitusega; veeb ei vali iseseisvalt järgmist lugu.
+
+Pi ruumikõla ei ole Siirusest tulevas helifailis: selle lisab Pi kohalik
+`radio/room-audio.js`. Veebis lisab `src/lib/mallRoomAudio.ts` nüüd sama
+kõlarifiltri, neli hajutatud summutatud peegeldust ja ruumipõhise summutuse.
+Kaamera ruumi- ja sügavusemuutused jõuavad iframe'ist vanemlehele kontrollitud
+sama päritolu `mall:acoustics` sõnumiga, ainult väärtuse muutumisel.
+Aatriumi, sissepääsu ja poe seaded pärinevad Pi-st; poes sügavamale liikudes
+muutub muusika vaiksemaks ja tuhmimaks. Üleminekud silutakse.
+Pi sammud ja nende ajal toimuv lühiajaline muusika summutamine veebiheli sisse
+ei kuulu. Siiruse valmis heliversioon ja esituskoha järgimine jäävad samaks.
+
+Üks AudioContext ja üks MediaElementAudioSource luuakse alles vajutusest;
+resume() ning play() kutsutakse sama puudutuse käigus. Siiruse helitugevus
+rakendub ühe korra kogu efektiahelale, ka mobiilibrauseris. Vaigistus, allika
+paus ja peidetud vaade vaigistavad ka kajasaba ning peatavad AudioContexti;
+naasmine kasutab sama ahelat ja värsket live-kohta. Eemaldamisel ühendatakse
+kõik sõlmed lahti ning kontekst suletakse. Pi mängijat ja selle seadeid ei muudeta.
+Efekt töötab kuulaja brauseris ega lisa serverisse heli renderdamist.
+
+`node scripts/check-mall-room-audio.mjs` renderdab päris Web Audio ahelaga
+impulssi ja testtoone: kontrollitakse kajasaba vaibumist, stereopeegeldusi,
+ruumi/sügavuse mõju, sagedusriba, ühekordset helitugevust ja täielikku vaikust.
+Tulemus: `output/mall-campaign/audio-response.json`.
 
 Ühenduse kolm HTTP/vahemälu testi ja Siiruse neli ligipääsu/oleku testi läbisid.
 `node scripts/check-directory-mall-radio.mjs` kontrollis kohalikku tootmiskoodi
@@ -136,6 +180,8 @@ HTTPS-i kaudu: Chrome arvutivaade ning WebKiti iPhone 13 ja iPad Pro 11 emulatsi
 Läbisid vajutusest algav tegelik Siiruse heli, live-esitluskoht, baitvahemikud,
 vaigistus, allika pausi järgimine, kerimisel peatumine, päris täisekraan ning
 puuduva/keeldunud täisekraani API asendus koos pööramise ja fookusega.
+Ruumiefekti kontroll mõõdab väljundis tegelikku helisignaali, kaamera järgimist,
+konteksti peatumist ning sama ühe ahela kasutamist pärast vaigistust ja kerimist.
 Brauseriaruanne: `output/mall-web/radio-verification.json`.
 Need ei asenda füüsilise telefoni Safari tööriistaribade ja riistvaralise heliväljundi kontrolli.
 

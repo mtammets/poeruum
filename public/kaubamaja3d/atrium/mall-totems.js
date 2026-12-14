@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
-import {TOTEM_SIZE as size,TOTEM_BASE_SIZE as base,TOTEM_SCALE,TOTEM_SECONDS,totemCard,totemCrop} from './totem-data.js';
+import {TOTEM_SIZE as size,TOTEM_BASE_SIZE as base,TOTEM_SCALE,TOTEM_SECONDS} from './totem-data.js';
+import {createTotemCampaigns,TOTEM_ADDRESS} from './totem-campaign.js';
 
 export function buildTotemFrames(layout,{round}){
   for(const t of layout.totems){
@@ -17,22 +18,9 @@ export function buildTotemFrames(layout,{round}){
   }
 }
 
-export async function createTotemScreens(stage,layout,media){
-  // Reuse the images already loaded for public shop galleries. Failed images
-  // are excluded; construction shops never enter the screen catalogue.
-  const shops=layout.shops.filter(s=>s.status==='open').map(shop=>({...shop,products:shop.products.map((p,i)=>({...p,picture:media.get(shop.id)?.products[i]})).filter(p=>p.image&&p.picture)}));
-  const width=512,height=Math.round(width*size.screenHeight/size.screenWidth),thumbnails=new Map();
-  // Resize catalogue originals once, before revealing the new scene. Canvas
-  // redraws during playback then copy small bitmaps instead of resampling
-  // multi-megapixel photographs on the Pi's animation thread.
-  await Promise.all([...new Set(shops.flatMap(s=>s.products.map(p=>p.picture)))].map(async img=>{
-    const crop=totemCrop(img.width,img.height);
-    try{thumbnails.set(img,await createImageBitmap(img,crop.x,crop.y,crop.width,crop.height,{resizeWidth:width,resizeHeight:height,resizeQuality:'high'}));}catch{thumbnails.set(img,img);}
-  }));
-  for(const shop of shops)for(const product of shop.products)product.picture=thumbnails.get(product.picture);
-  // Only the resized display images are needed during playback. Keeping the
-  // originals as Map keys retained every decoded catalogue photograph.
-  const displayImages=[...new Set(thumbnails.values())];thumbnails.clear();
+export async function createTotemScreens(stage,layout){
+  // Two small posters are drawn once; changing an advert only copies a bitmap.
+  const campaigns=await createTotemCampaigns(),{width,height}=campaigns[0].canvas;
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;
   let currentRound=0,transitions=0,disposed=false;
@@ -47,21 +35,17 @@ export async function createTotemScreens(stage,layout,media){
   const material=new T.MeshBasicMaterial({map:texture,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   const mesh=new T.Mesh(geometry,material);mesh.name='LED totem screens';mesh.frustumCulled=false;stage.life.add(mesh);
   function draw(round){
-    const card=totemCard(shops,round);ctx.fillStyle='#10241e';ctx.fillRect(0,0,width,height);
-    if(card){
-      const img=card.product.picture,crop=totemCrop(img.width,img.height);
-      ctx.drawImage(img,crop.x,crop.y,crop.width,crop.height,0,0,width,height);
-    }
+    const card=campaigns[round%campaigns.length];ctx.drawImage(card.canvas,0,0);
     texture.needsUpdate=true;return card;
   }
   let card=draw(0);
   // All eight faces sample the same full image. One texture upload changes
-  // every screen on the same frame, with no fade or blank frame between photos.
+  // every screen on the same frame, with no fade or blank frame between adverts.
   function update(seconds=0){
     if(disposed)return;
     const round=Math.max(0,Math.floor(seconds/TOTEM_SECONDS));
     if(round!==currentRound){card=draw(round);currentRound=round;transitions++;}
   }
-  return{update,get state(){return{count:layout.totems.length,faces:layout.totems.length*2,drawCalls:1,scale:TOTEM_SCALE,height:size.height,screenArea:size.screenWidth*size.screenHeight,round:currentRound,transitions,transitioning:false,texture:[width,height],screens:layout.totems.map(t=>({id:t.id,x:t.x,z:t.z,angle:t.angle,outside:!!t.outside,storeId:card?.shop.id||null,productId:card?.product.id||null}))};},
-    dispose(){disposed=true;stage.life.remove(mesh);geometry.dispose();material.dispose();texture.dispose();for(const image of displayImages)image.close?.();displayImages.length=0;}};
+  return{update,get state(){return{count:layout.totems.length,faces:layout.totems.length*2,drawCalls:1,scale:TOTEM_SCALE,height:size.height,screenArea:size.screenWidth*size.screenHeight,round:currentRound,transitions,transitioning:false,texture:[width,height],campaign:card.id,message:card.lines.join(' '),address:TOTEM_ADDRESS,screens:layout.totems.map(t=>({id:t.id,x:t.x,z:t.z,angle:t.angle,outside:!!t.outside,storeId:null,productId:null}))};},
+    dispose(){disposed=true;stage.life.remove(mesh);geometry.dispose();material.dispose();texture.dispose();for(const card of campaigns)card.canvas.width=card.canvas.height=0;canvas.width=canvas.height=0;}};
 }

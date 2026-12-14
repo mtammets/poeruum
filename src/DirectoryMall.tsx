@@ -98,6 +98,7 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return
       if (event.data?.type === 'mall:request-catalog') send()
+      if (event.data?.type === 'mall:acoustics') radio.current?.setEnvironment(event.data.acoustics)
       if (event.data?.type === 'mall:ready') setState('ready')
       if (event.data?.type === 'mall:error') setState('error')
     }
