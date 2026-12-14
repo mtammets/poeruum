@@ -7,6 +7,27 @@ let journey: { id: string; touched: number } | null = null
 let consumed = false
 let listeners = 0
 const historyKey = '__poeruumMallJourney'
+let supportUsers = 0
+const presenceReports = new Set<() => void>()
+let supportFallback: { stop: () => void } | null = null
+
+// Reuse the anonymous journey and current page; no conversation data is sent.
+export function startMallSupportPresence() {
+  supportUsers++
+  if (!presenceReports.size && !supportFallback) supportFallback = startMallPresence()
+  else if (supportUsers === 1) presenceReports.forEach(send => send())
+  let stopped = false
+  return () => {
+    if (stopped) return
+    stopped = true
+    if (--supportUsers === 0) {
+      const fallback = supportFallback
+      supportFallback = null
+      fallback?.stop()
+      presenceReports.forEach(send => send())
+    }
+  }
+}
 
 export function readJourneyFragment(hash: string, now: number): string | null {
   const params = new URLSearchParams(hash.replace(/^#/, ''))
@@ -75,7 +96,7 @@ export function startMallPresence(storeId?: string) {
   let viewStarted = Date.now()
   let stopped = false, inFlight = false, again = false, product: string | undefined, previous = 0
   const payload = (leaving = false) => JSON.stringify({ session_id: getMallJourneyId(), store_id: storeId ?? null, product_id: product ?? null,
-    view_id: viewId, view_started: viewStarted, leaving })
+    view_id: viewId, view_started: viewStarted, leaving, ...(supportUsers > 0 ? { support_active: true } : {}) })
   const send = async () => {
     if (stopped || document.visibilityState !== 'visible') return
     if (inFlight) { again = true; return }
@@ -97,6 +118,8 @@ export function startMallPresence(storeId?: string) {
   const restored = (event: PageTransitionEvent) => {
     if (event.persisted) { viewStarted = Date.now(); previous = 0; void send() }
   }
+  const supportChanged = () => { previous = 0; void send() }
+  presenceReports.add(supportChanged)
   const timer = window.setInterval(visible, 20_000)
   document.addEventListener('visibilitychange', visible)
   window.addEventListener('pagehide', leave)
@@ -104,6 +127,11 @@ export function startMallPresence(storeId?: string) {
   void send()
   return {
     activity(nextProduct?: string) { if (nextProduct !== product) { product = nextProduct; previous = 0; void send() } },
-    stop() { leave(); stopped = true; clearInterval(timer); stopLinks(); document.removeEventListener('visibilitychange', visible); window.removeEventListener('pagehide', leave); window.removeEventListener('pageshow', restored) },
+    stop() {
+      if (stopped) return
+      leave(); stopped = true; clearInterval(timer); stopLinks(); presenceReports.delete(supportChanged)
+      document.removeEventListener('visibilitychange', visible); window.removeEventListener('pagehide', leave); window.removeEventListener('pageshow', restored)
+      queueMicrotask(() => { if (supportUsers > 0 && !presenceReports.size && !supportFallback) supportFallback = startMallPresence() })
+    },
   }
 }

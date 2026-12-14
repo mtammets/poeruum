@@ -56,3 +56,63 @@ test('hidden and stopped views do not send presence; product activity has no acc
   await page.clock.runFor(60_000)
   expect(visits).toHaveLength(3)
 })
+
+test('support reuses the current product visitor and closing it restores the same page',async({page})=>{
+  const visits:Record<string,unknown>[]=[]
+  await page.route('https://**/*',async route=>{
+    if(route.request().url().startsWith('https://presence.invalid/')){visits.push(route.request().postDataJSON());await route.fulfill({status:202,headers:{'Access-Control-Allow-Origin':'*'},body:'{}'});return}
+    await route.fulfill({contentType:'text/html',body:`<button id="open">Support</button><button id="close">Close</button><script type="module">${module}\nwindow.presence=startMallPresence('a-store');window.presence.activity('a-product');let close;document.querySelector('#open').onclick=()=>{close=startMallSupportPresence()};document.querySelector('#close').onclick=()=>close?.();</script>`})
+  })
+  await page.goto(shop)
+  await expect.poll(()=>visits.at(-1)?.product_id).toBe('a-product')
+  const initial=visits.at(-1)!
+  await page.getByRole('button',{name:'Support',exact:true}).click()
+  await expect.poll(()=>visits.at(-1)?.support_active).toBe(true)
+  expect(visits.at(-1)).toMatchObject({session_id:initial.session_id,view_id:initial.view_id,store_id:'a-store',product_id:'a-product',leaving:false})
+  expect(Object.keys(visits.at(-1)!).sort()).toEqual(['leaving','product_id','session_id','store_id','support_active','view_id','view_started'])
+  await page.getByRole('button',{name:'Close',exact:true}).click()
+  await expect.poll(()=>visits.at(-1)?.support_active).toBeUndefined()
+  expect(visits.at(-1)).toMatchObject({session_id:initial.session_id,view_id:initial.view_id,store_id:'a-store',product_id:'a-product',leaving:false})
+  expect(new Set(visits.map(v=>v.session_id)).size).toBe(1)
+})
+
+test('a support-only platform visit leaves when the conversation closes and cleanup is idempotent',async({page})=>{
+  const visits:Record<string,unknown>[]=[]
+  await page.clock.install()
+  await page.route('https://**/*',async route=>{
+    if(route.request().url().startsWith('https://presence.invalid/')){visits.push(route.request().postDataJSON());await route.fulfill({status:202,headers:{'Access-Control-Allow-Origin':'*'},body:'{}'});return}
+    await route.fulfill({contentType:'text/html',body:`<button id="open">Support</button><button id="close">Close</button><script type="module">${module}\nlet close;document.querySelector('#open').onclick=()=>{close=startMallSupportPresence()};document.querySelector('#close').onclick=()=>{close?.();close?.()};</script>`})
+  })
+  await page.goto('https://poeruum.ee/')
+  expect(visits).toHaveLength(0)
+  await page.getByRole('button',{name:'Support',exact:true}).click()
+  await expect.poll(()=>visits.at(-1)?.support_active).toBe(true)
+  const first=visits.at(-1)!
+  await page.getByRole('button',{name:'Close',exact:true}).click()
+  await expect.poll(()=>visits.at(-1)?.leaving).toBe(true)
+  const count=visits.length
+  await page.clock.runFor(60_000)
+  expect(visits).toHaveLength(count)
+  await page.getByRole('button',{name:'Support',exact:true}).click()
+  await expect.poll(()=>visits.at(-1)?.support_active).toBe(true)
+  expect(visits.at(-1)?.session_id).toBe(first.session_id)
+  expect(visits.at(-1)?.view_id).not.toBe(first.view_id)
+})
+
+test('an open support conversation keeps the journey when its underlying page reporter stops',async({page})=>{
+  const visits:Record<string,unknown>[]=[]
+  await page.route('https://**/*',async route=>{
+    if(route.request().url().startsWith('https://presence.invalid/')){visits.push(route.request().postDataJSON());await route.fulfill({status:202,headers:{'Access-Control-Allow-Origin':'*'},body:'{}'});return}
+    await route.fulfill({contentType:'text/html',body:`<button id="open">Support</button><button id="stop">Change page</button><button id="close">Close</button><script type="module">${module}\nconst presence=startMallPresence();let close;document.querySelector('#open').onclick=()=>{close=startMallSupportPresence()};document.querySelector('#stop').onclick=()=>presence.stop();document.querySelector('#close').onclick=()=>close?.();</script>`})
+  })
+  await page.goto(directory)
+  await expect.poll(()=>visits.length).toBeGreaterThan(0)
+  const first=visits[0]
+  await page.getByRole('button',{name:'Support',exact:true}).click()
+  await expect.poll(()=>visits.at(-1)?.support_active).toBe(true)
+  await page.getByRole('button',{name:'Change page',exact:true}).click()
+  await expect.poll(()=>visits.at(-1)?.view_id).not.toBe(first.view_id)
+  expect(visits.at(-1)).toMatchObject({session_id:first.session_id,support_active:true,leaving:false})
+  await page.getByRole('button',{name:'Close',exact:true}).click()
+  await expect.poll(()=>visits.at(-1)?.leaving).toBe(true)
+})

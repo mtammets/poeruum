@@ -330,6 +330,9 @@ jobs:
       - name: Test anonymous mall presence and display access
         run: psql postgresql://postgres:postgres@127.0.0.1:54322/postgres --file scripts/test-mall-presence.sql
 
+      - name: Test anonymous mall support activity
+        run: psql postgresql://postgres:postgres@127.0.0.1:54322/postgres --file scripts/test-mall-support.sql
+
       - name: Test merchant analytics aggregation and store isolation
         run: psql postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres --file scripts/test-store-analytics.sql
 
