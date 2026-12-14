@@ -145,7 +145,7 @@ export async function buildInterior(stage,layout){
   const treeLights=holiday.tree(g.x,g.z);
   buildTotemFrames(layout,{round});
   tag='cafe';const cafeGlass=buildCafe(root,layout.cafe,{add,box,round,cyl,ball,picture,texture});tag=null;
-  tag='info';buildInfoDesk(layout.info,layout.shell.walls,{box,round,cyl,picture,texture});tag=null;
+  tag='info';buildInfoDesk(layout.info,layout.shell.walls,{add,box,round,cyl,picture,texture});tag=null;
   for(const x of[-8.5,8.5])tree(x,7.6,3.55,.62);
   // Tall sidelights and a glazed transom share one slender bronze frame.
   // The moving leaves slide behind the fixed glass, on a recessed track.

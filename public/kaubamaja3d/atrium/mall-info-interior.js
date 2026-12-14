@@ -1,4 +1,7 @@
-export function buildInfoDesk(info,walls,{box,round,cyl,picture,texture}){
+import * as T from '../vendor/three.module.min.js';
+import {infoCounterOutline} from './mall-info-layout.js';
+
+export function buildInfoDesk(info,walls,{add,box,round,cyl,picture,texture}){
   if(!info)return;
   // An open public service area: its outside walls close the building, while
   // the atrium and both adjoining passages have no storefront or glazing.
@@ -14,17 +17,35 @@ export function buildInfoDesk(info,walls,{box,round,cyl,picture,texture}){
   for(let x=3.12;x<9;x+=.24)box(x,2.9,-14.97,.055,3.25,.04,'walnut');
   const sign=texture((ctx,w,h)=>{ctx.fillStyle='#f4d8a1';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='650 135px Archivo,Arial';ctx.letterSpacing='12px';ctx.fillText('INFO',w/2,h/2);},1024,256);
   picture(sign,6,3.55,-14.91,3.55,.89);
-  const {counter:r}=info,x=(r.x0+r.x1)/2,z=(r.z0+r.z1)/2,w=r.x1-r.x0,d=r.z1-r.z0;
-  round(x,.21,z,w-.25,.25,d-.18,'ink',.07);
-  round(x,.65,z,w-.12,.78,d-.08,'walnut',.12);
-  round(x,.72,z+.035,w-.08,.68,d-.07,'ink',.12);
-  box(x,.34,r.z1+.006,w-.4,.025,.02,'brass');
-  round(x,1.095,z,w, .15,d,'#b3a78c',.09);
-  // A screen and a small task light leave the service surface mostly clear.
-  round(5.6,1.19,-11.6,.65,.055,.4,'dark',.03);
-  box(5.6,1.43,-11.68,.055,.43,.055,'steel');
-  round(5.6,1.66,-11.71,.78,.49,.055,'ink',.025);
-  box(5.6,1.66,-11.746,.67,.38,.012,'#41594f');
-  cyl(4.05,1.19,-11.35,.17,.045,'brass');cyl(4.05,1.47,-11.35,.025,.55,'brass');cyl(4.05,1.76,-11.35,.24,.14,'cream');
-  round(7.25,1.19,-11.22,.42,.035,.3,'ivory',.015);
+  const r=info.counter;
+  function band(y,height,color,inset=0,bevel=.015){
+    const points=infoCounterOutline(r,inset),shape=new T.Shape();
+    shape.moveTo(points[0].x,-points[0].z);for(const p of points.slice(1))shape.lineTo(p.x,-p.z);shape.closePath();
+    const geometry=new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:2,steps:1});
+    add(geometry,color,0,y,0,1,1,1,-Math.PI/2);geometry.dispose();
+  }
+  // Continuous curved joinery is baked into the existing static scene batches.
+  band(.10,.19,'walnut',.10);
+  band(.30,.025,'brass',.035,.005);
+  band(.34,1.13,'ink',.035,.025);
+  band(1.48,.055,'walnut',.035,.01);
+  band(1.555,.125,'#d4c8ad',0,.02);
+
+  // A closed side gate joins the shorter return to the back wall. It defines
+  // the staff entrance without adding a wall across either public passage.
+  const gateX=r.x1-r.thickness/2,gateZ=(r.back+r.returnEnd)/2;
+  round(gateX,.80,gateZ,.13,1.38,r.returnEnd-r.back-.15,'walnut',.025);
+  round(gateX+.075,.85,gateZ,.035,1.08,r.returnEnd-r.back-.33,'ink',.012);
+  round(gateX,1.51,gateZ,.19,.075,r.returnEnd-r.back-.13,'walnut',.018);
+  round(gateX,.89,r.back+.055,.20,1.66,.15,'ink',.02);
+  box(gateX+.105,1.16,r.returnEnd-.28,.06,.05,.22,'brass');
+
+  // The monitor stays on a lower worktop, leaving the attendant's face clear.
+  round(6,1.29,-12.13,3.4,.12,.7,'walnut',.05);
+  round(6.85,1.38,-12.08,.65,.055,.4,'dark',.03);
+  box(6.85,1.58,-12.16,.055,.35,.055,'steel');
+  round(6.85,1.79,-12.19,.78,.49,.055,'ink',.025);
+  box(6.85,1.79,-12.226,.67,.38,.012,'#41594f');
+  cyl(4.15,1.735,-11.48,.17,.045,'brass');cyl(4.15,1.96,-11.48,.025,.42,'brass');cyl(4.15,2.2,-11.48,.24,.14,'cream');
+  round(7.25,1.735,-11.22,.42,.035,.3,'ivory',.015);
 }

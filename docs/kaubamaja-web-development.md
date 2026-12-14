@@ -7,6 +7,32 @@
 - Kaubamaja live-teema: <http://kaubamaja.localhost:5177/?theme=default&mall=3d>.
 - Tavavaade: <http://kaubamaja.localhost:5177/?theme=default&mall=standard>.
 
+## Kaarjas infolett, 15.12.2026
+
+Infolett on kõrgem, laia kaarja esikülje, heleda kiviplaadi, tumerohelise esipaneeli
+ning puidu- ja messingdetailidega. Leti küljed ulatuvad tagaseina poole;
+paremal on suletud töötajavärav. Teenindaja nägu jääb mõlemas teeninduskaadris nähtavaks.
+Monitor asub madalamal töötasapinnal ja teenindajast paremal.
+
+Sama kaare geomeetria määrab nii leti kuju kui liikumispiiri. Kogu töötaja ala
+on külastajatele, uitajatele ja koristusrobotile suletud. Kahe teeninduskoha,
+järjekorra ning mõlema külgkoridori ligipääs on kontrollitud. Muudatus ei muuda
+hoone ruumiplaani ega kaamerakaadreid. Leti geomeetria salvestatakse olemasolevasse
+staatilise stseeni vahemällu.
+
+`node --test scripts/test-mall-building.mjs`: 7 testi läbisid, sh leti tagant
+läbimise tõkestamine, eest ringimineku teekond ja senise 14 ruumi plaani võrdlus.
+`node scripts/check-mall-building.mjs` ja tootmisbuild läbisid. Pi lähtekoodi
+194 testi ning töölaua ja 390 × 844 telefonivaate eraldi letikontroll läbisid;
+neljast teenindust ootavast külastajast kaks jõudsid leti juurde ja kaks järjekorda.
+Brauseri JavaScripti ja WebGL-i vigu ei olnud. Telefonivaade on kontrollitud
+brauseri emulatsioonis.
+
+Sama leti- ja liikumismoodul on Pi-le paigaldatud. Tegelikul Pi-l mõõdeti
+29–30 FPS, mediaan 30 FPS. Pärisandmetega automaatvaade ja Siiruse ruumiheli
+töötavad; Pi testrežiimi ei kasutatud. Veebisait on endiselt kohalikus
+arendusharus ja seda ei avaldatud.
+
 ## Kaubamaja leht live-teemaga
 
 Live-vaade asub kaubamaja lehe ülaosas, päise all, samas kohas nagu jõuluteema.

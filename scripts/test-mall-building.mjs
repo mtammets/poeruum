@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import plan from '../public/kaubamaja3d/atrium/building-plan.json' with { type: 'json' }
 import bindings from '../shared/mall-building-bindings.json' with { type: 'json' }
 import { makeBuildingLayout, validBuilding } from '../public/kaubamaja3d/atrium/mall-building.js'
-import { route, walkable } from '../public/kaubamaja3d/atrium/mall-layout.js'
+import { clearPath, route, walkable } from '../public/kaubamaja3d/atrium/mall-layout.js'
 import { shopFootprint } from '../public/kaubamaja3d/atrium/mall-shell.js'
 import { upperRoute } from '../public/kaubamaja3d/atrium/mall-upper-layout.js'
 import { UpperTours } from '../public/kaubamaja3d/atrium/mall-upper-simulation.js'
@@ -56,6 +56,23 @@ test('hiding all tenants, reordering and growing the product catalogue do not re
   }
   const hidden = makeBuildingLayout(plan, [])
   assert.ok(hidden.shops.every(s => s.status === 'construction' && !s.name && !s.logo && !s.products.length))
+})
+
+test('the reception staff area is enclosed while service places and both public passages stay reachable', () => {
+  const layout = makeBuildingLayout(plan, publicCatalog()), radius = .64
+  for (const [x, z] of [[4, -13.6], [7.8, -14.5], [8.65, -14.2], [6, -12.1]]) {
+    assert.equal(walkable(layout, x, z, radius), false, `Staff area ${x}, ${z}`)
+    assert.equal(route(layout, { x: 0, z: 7, radius }, { x, z }).length, 0)
+  }
+  for (const point of [...layout.info.places, ...layout.info.queue]) {
+    assert.ok(walkable(layout, point.x, point.z, radius), point.id)
+    assert.ok(route(layout, { x: 0, z: 7, radius }, point).length, point.id)
+  }
+  for (const x of [1.5, 10.5]) for (let z = -9; z >= -14.5; z -= .5) assert.ok(walkable(layout, x, z, radius))
+  const from = { x: 1.5, z: -13.5, radius }, to = { x: 10.5, z: -13.5 }
+  assert.equal(clearPath(layout, from, to, radius), false)
+  const path = route(layout, from, to)
+  assert.ok(path.length && path.some(p => p.z > -10.4), 'The public route passes in front of the desk')
 })
 
 test('a gallery visitor reaches the east balcony instead of waiting at the escalator', () => {
