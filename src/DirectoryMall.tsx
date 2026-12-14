@@ -1,44 +1,81 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { StoreDirectoryEntry } from '../shared/store-directory.mjs'
+import type { MallActivity } from '../shared/mall-live-server.mjs'
 import { publicMallCatalog } from './lib/directoryPresentation'
-import useChristmasFullscreen from './themes/christmas/useChristmasFullscreen'
 import './directoryMall.css'
+
+const unavailable: MallActivity = { version: 1, state: 'unavailable', observedAt: null, hall: 0, stores: [] }
 
 export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[] }) {
   const root = useRef<HTMLElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
-  const [near, setNear] = useState(false)
-  const [visible, setVisible] = useState(false)
+  const [visible, setVisible] = useState(true)
   const [pageVisible, setPageVisible] = useState(!document.hidden)
   const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
+  const [activity, setActivity] = useState<MallActivity | null>(null)
   const catalog = useMemo(() => publicMallCatalog(stores), [stores])
-  const fullscreen = useChristmasFullscreen(root)
-  const mounted = near && catalog.length > 0 && state !== 'error'
+  const mounted = catalog.length > 0
 
   useEffect(() => {
-    if (!root.current) return
-    const preload = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setNear(true) }, { rootMargin: '160px' })
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const viewport = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
-    preload.observe(root.current); viewport.observe(root.current)
+    if (root.current) viewport.observe(root.current)
     const visibility = () => setPageVisible(!document.hidden)
     document.addEventListener('visibilitychange', visibility)
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
     const motion = () => setPaused(preference.matches)
     preference.addEventListener('change', motion)
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.code === 'Space') { event.preventDefault(); setPaused(value => !value) }
+      if (event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+        else void root.current?.requestFullscreen?.().catch(() => {})
+      }
+    }
+    window.addEventListener('keydown', keyboard)
     return () => {
-      preload.disconnect(); viewport.disconnect()
+      document.body.style.overflow = overflow; viewport.disconnect()
       document.removeEventListener('visibilitychange', visibility)
       preference.removeEventListener('change', motion)
+      window.removeEventListener('keydown', keyboard)
     }
   }, [])
 
   useEffect(() => {
+    if (!mounted || !visible || !pageVisible) return
+    let stopped = false, timer = 0
+    let controller: AbortController | null = null
+    async function refresh() {
+      controller = new AbortController()
+      const timeout = window.setTimeout(() => controller?.abort(), 7000)
+      try {
+        const response = await fetch('/api/mall/live', { signal: controller.signal, credentials: 'omit' })
+        if (!response.ok) throw Error('Live unavailable')
+        const value = await response.json() as MallActivity
+        if (!stopped) setActivity(value?.version === 1 && ['live', 'unavailable'].includes(value.state) ? value : unavailable)
+      } catch {
+        if (!stopped) setActivity(unavailable)
+      } finally {
+        window.clearTimeout(timeout); controller = null
+        if (!stopped) timer = window.setTimeout(() => { void refresh() }, 10000 + Math.random() * 1000)
+      }
+    }
+    void refresh()
+    return () => { stopped = true; controller?.abort(); window.clearTimeout(timer) }
+  }, [mounted, visible, pageVisible])
+
+  useEffect(() => {
     if (!mounted) return
     const send = () => {
-      frame.current?.contentWindow?.postMessage({ type: 'mall:catalog', stores: catalog }, window.location.origin)
-      frame.current?.contentWindow?.postMessage({ type: 'mall:playback', active: visible && pageVisible, paused }, window.location.origin)
+      const target = frame.current?.contentWindow
+      target?.postMessage({ type: 'mall:catalog', stores: catalog }, window.location.origin)
+      target?.postMessage({ type: 'mall:playback', active: visible && pageVisible, paused }, window.location.origin)
+      target?.postMessage({ type: 'mall:activity', activity: activity ?? unavailable }, window.location.origin)
     }
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return
@@ -46,42 +83,26 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
       if (event.data?.type === 'mall:ready') setState('ready')
       if (event.data?.type === 'mall:error') setState('error')
     }
-    window.addEventListener('message', receive)
-    send()
+    window.addEventListener('message', receive); send()
     return () => window.removeEventListener('message', receive)
-  }, [catalog, mounted, pageVisible, paused, visible, attempt])
+  }, [activity, catalog, mounted, pageVisible, paused, visible, attempt])
 
   useEffect(() => {
-    if (!mounted || state !== 'loading') return
+    if (!mounted || !pageVisible || state !== 'loading') return
     const timeout = window.setTimeout(() => setState('error'), 45000)
     return () => window.clearTimeout(timeout)
-  }, [mounted, state, attempt])
+  }, [mounted, state, attempt, pageVisible])
 
-  return <section ref={root} className="directory-mall" aria-label="Poeruumi 3D-kaubamaja"
-    data-state={state} data-fullscreen={fullscreen.expanded ? 'true' : undefined}
-    role={fullscreen.fallback ? 'dialog' : undefined} aria-modal={fullscreen.fallback ? true : undefined}>
-    <h1 className="directory-mall__heading">Avasta Poeruumi kaubamaja</h1>
-    <div className="directory-mall__stage">
-      {mounted && <iframe key={attempt} ref={frame} src="/kaubamaja3d/atrium/index.html" title="Jalutuskäik Poeruumi kaubamajas"
-        tabIndex={-1} sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" />}
-      {state !== 'ready' && <div className="directory-mall__placeholder" role="status">
-        <span className="directory-mall__eyebrow">Poeruumi Kaubamaja</span>
-        <h2>Astume sisse.</h2>
-        <p>{state === 'error' ? '3D-vaadet ei saanud avada. Kõik poed ja tooted leiad ka allpool.'
-          : catalog.length ? 'Kaubamaja avab uksed…' : 'Laadin kaubamaja poode…'}</p>
-        {state === 'error' && <button type="button" onClick={() => { setState('loading'); setAttempt(value => value + 1) }}>Proovi uuesti</button>}
-      </div>}
-    </div>
-    <div className="directory-mall__bar">
-      <a href="#store-directory-heading">Avasta poode <span aria-hidden="true">↓</span></a>
-      <div className="directory-mall__controls">
-        <button type="button" disabled={state !== 'ready'} aria-pressed={paused} onClick={() => setPaused(value => !value)}>
-          {paused ? 'Jätka liikumist' : 'Peata liikumine'}
-        </button>
-        <button ref={fullscreen.button} type="button" aria-pressed={fullscreen.expanded} onClick={() => void fullscreen.toggle()}>
-          {fullscreen.expanded ? 'Välju täisekraanilt' : 'Täisekraan'}
-        </button>
-      </div>
-    </div>
-  </section>
+  useEffect(() => {
+    if (state !== 'error' || !pageVisible || attempt >= 3) return
+    const retry = window.setTimeout(() => { setState('loading'); setAttempt(value => value + 1) }, 10000 * 2 ** attempt)
+    return () => window.clearTimeout(retry)
+  }, [state, pageVisible, attempt])
+
+  return <main ref={root} className="directory-mall" aria-label="Poeruumi kaubamaja otsevaade"
+    aria-busy={state === 'loading'} aria-keyshortcuts="Space F" tabIndex={0}
+    data-state={state} data-live-state={activity?.state ?? 'connecting'}>
+    {mounted && <iframe key={attempt} ref={frame} src="/kaubamaja3d/atrium/index.html" title="Poeruumi kaubamaja otsevaade"
+      tabIndex={-1} sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" />}
+  </main>
 }

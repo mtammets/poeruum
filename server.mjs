@@ -5,6 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { normalizeClosedStore, renderClosedStoreDocument } from './shared/closed-storefront.mjs'
+import { configuredMallLiveService, serveMallLive } from './shared/mall-live-server.mjs'
 import { getHoroscopeShareMetadata, getHoroscopeSharePath, getHoroscopeSignFromLocation } from './shared/horoscope-share.mjs'
 import { COMPANY_HOMEPAGE_HOST, COMPANY_HOMEPAGE_URL, COMPANY_HOMEPAGE_IMAGE, COMPANY_HOMEPAGE_PATH, companyHomepageMetadata, getCompanyHomepageStoreSlug, hasCompanyHomepage, isCompanyHomepagePath } from './shared/company-homepage.mjs'
 import { companyCopyDefaults, normalizeCompanyCopy } from './shared/company-homepage-copy.mjs'
@@ -35,6 +36,7 @@ const supabaseUrl = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
 const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
 const port = Number(process.env.PORT || 10000)
 const storeCache = new Map()
+const mallLive = configuredMallLiveService(process.env)
 let storeDirectoryCache = { value: null, expires: 0 }
 
 const securityHeaders = {
@@ -438,6 +440,10 @@ createServer(async (req, res) => {
   try {
     const host = String(req.headers['x-forwarded-host'] || req.headers.host || platformHost).split(',')[0].trim().toLowerCase().split(':')[0]
     const url = new URL(req.url || '/', `https://${host}`)
+    if (url.pathname === '/api/mall/live') {
+      for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
+      return await serveMallLive(req, res, mallLive)
+    }
     const companySlug = getCompanyHomepageStoreSlug(host)
     if (companySlug && host !== COMPANY_HOMEPAGE_HOST) return send(res, 308, null, { Location: `https://${COMPANY_HOMEPAGE_HOST}${url.pathname}${url.search}` })
     if (!companySlug && (url.pathname === '/eelvaade/kruk-kruk' || url.pathname.startsWith('/eelvaade/kruk-kruk/'))) {

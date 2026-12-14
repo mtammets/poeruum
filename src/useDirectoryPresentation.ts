@@ -6,7 +6,7 @@ import { supabase } from './lib/supabase'
 export default function useDirectoryPresentation() {
   const { canPreview } = useDirectoryTheme()
   const preview = directoryPreviewView(window.location.search, canPreview)
-  const [saved, setSaved] = useState<DirectoryView>('standard')
+  const [saved, setSaved] = useState<DirectoryView | null>(() => supabase ? null : 'standard')
   useEffect(() => {
     if (preview || !supabase) return
     let active = true

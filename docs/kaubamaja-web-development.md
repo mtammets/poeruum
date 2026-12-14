@@ -1,73 +1,96 @@
 # Kaubamaja veebivaate arendus
 
 - Haru: `codex/kaubamaja-veebivaade`.
-- Alus: `origin/main`, `b347526` (sisaldab ka infolaua toe ühendust).
+- Alus: `origin/main`, `b347526`.
 - Eraldi töökaust: `../Poeruum-kaubamaja-veebivaade`.
-- Käivitamine: `npm run dev:kaubamaja` (projekt toetab Node 22/24).
-- Eelvaade: <http://kaubamaja.localhost:5177/?theme=default&mall=3d>.
+- Käivitamine: `npm run dev:kaubamaja` (Node 22/24).
+- Puhas live-vaade: <http://kaubamaja.localhost:5177/?theme=default&mall=3d>.
 - Tavavaade: <http://kaubamaja.localhost:5177/?theme=default&mall=standard>.
 
-Lehe ülaosas saab arenduses vahetada tavavaadet, 3D-kaubamaja ja kampaaniate
-kujundusi. 3D-stseen pärineb `appzone/raspberry-pi/poeruum-kaubamaja/public`
-14.12.2026 versioonist; algfailide kontrollsummad on
-`public/kaubamaja3d/source.json`. Veebiversioon on iseseisev koopia, mitte
-ühendus töötava Pi serveriga. Pi failide hilisemad muudatused ei kandu siia
-automaatselt; stseeni edasisel koosarendamisel tasub ühine mootor pakendiks tõsta.
+## Puhas pilt
 
-Kasutusel on ainult veebilehe avalik kataloog. Töötajad ja illustratiivsed
-külastajad liiguvad lokaalselt; päriskülastuste andmevoogu ega Siiruse
-seadmemängijat veebiversiooni lisatud ei ole. Muusika avalik veebikuulamine
-vajab eraldi avalikku Siiruse liidest ning külastaja käivitusnuppu.
+3D-vaade täidab kogu brauseri sisuosa. Lehel pole päiseid, menüüsid, tootekaarte,
+jalust, juhtnuppe ega laadimis- või veatekste. Poodide füüsilised sildid ja logod
+on osa 3D-majast. Abitehnoloogia jaoks on vaatel nimi, nähtavat teksti ei lisata.
+Tühik peatab/jätkab liikumist ning F avab/sulgeb brauseri täisekraani.
+Vähendatud liikumise eelistuse korral jääb algkaader paigale. Kui WebGL ei käivitu,
+tehakse nähtaval lehel kuni kolm automaatset korduskatset ilma tekstikihtideta.
 
-3D-vaade laaditakse eraldi, peatub ekraanilt ära kerides/peidetud vahelehel ning
-toetab pausi, täisekraani ja vähendatud liikumist. Poodide ja toodete nimekiri
-jääb lehele ka renderdamise vea korral. Algne 30 FPS piir ja pikslieelarve on
-säilinud. Tegelikud telefonid vajavad enne avaldamist pikemat koormuskontrolli.
+Stseen pärineb `appzone/raspberry-pi/poeruum-kaubamaja/public` 14.12.2026
+versioonist; algfailide kontrollsummad on `public/kaubamaja3d/source.json`.
+See on iseseisev veebikoopia, mitte töötava Pi lehe raam. Pi hilisemad muudatused
+ei kandu siia automaatselt.
 
-## Admin ja avaldamine
+## Live-andmed ja koormus
 
-Halduses lisandus **Kaubamaja → Veebivaade** (`/admin/kaubamaja?view=presentation`),
-kus saab salvestada `Tavavaade` või `3D-kaubamaja`. Salvestamine nõuab admini
-õigusi ning kontrollib paralleelsete muudatuste revisjoni. Avalikud URL-i
-parameetrid ei muuda salvestatud vaadet; eelvaade on lubatud arenduses või
-kontrollitud administraatorile.
+`GET /api/mall/live` annab avalike poodide külastusaktiivsuse: `version`, `state`,
+`observedAt`, `hall` ja `stores: [{id,count}]`. Vastuses pole külastajate tunnuseid,
+tootevaatamisi, tugitegevust, kontosid ega avaldamata poodide andmeid.
 
-Kampaania on esiplaanil: aktiivse jõulu- või Musta Rähni teema ajal kasutatakse
-olemasolevat kampaania avalehte, kampaania lõppedes taastub salvestatud veebivaade.
-Jõuluküla ja kaubamaja WebGL-stseeni ei käivitata samal ajal.
+`shared/mall-live-server.mjs` kasutab olemasolevat piiratud `mall_display_scene`
+lugemisõigust serveris. Kõik sama serveriprotsessi lugejad jagavad üht hetkeseisu
+ja üht pooleliolevat päringut. Lugemine toimub nõudmisel kuni kord 10 sekundi
+jooksul; lugejateta pole taustapäringuid. Tõrke korral kasvab korduskatse vahe
+kuni minutini. HTTP vastus toetab ETag-i, HEAD-i ning brauseri/CDN-i vahemälu.
+Mitme tootmisprotsessi või serveri korral tuleb koondamise vahemälu nende vahel
+jagada; praegune piirang kehtib ühe protsessi kohta.
 
-Enne avalikku kasutust tuleb tavapärase avaldamise osana rakendada migratsioon
-`202612140002_directory_presentation.sql` ja avaldada selle haru kood. Migratsioon
-säilitab vaikimisi tavavaate. Selle töö käigus ei avaldatud tootmiskoodi ega
-käivitatud tootmisandmebaasi migratsiooni. Admini salvestamine päris andmebaasi
-vajab seega esmalt seda migratsiooni; kohalik 3D-eelvaade töötab juba URL-ist.
+Brauser küsib väikest hetkeseisu umbes iga 10–11 sekundi järel ning peatab nii
+päringud kui joonistamise peidetud vahelehel. Stseen kasutab kuni 24 kohalikku
+tegelast tegeliku koondaktiivsuse kujutamiseks. Need pole avalikud isikutunnused
+ega individuaalsete inimeste täpsed teekonnad. Väikese arvu korral vastab aktiivsete
+tegelaste sihtarv loendusele; suurema hulga korral kasutatakse proportsionaalset
+valikut. Saabumine ja lahkumine toimuvad kõndides.
 
-Node-server teenindab `/kaubamaja3d/` faile õige MIME-tüübiga. Ainult stseeni
-HTML lubab sama päritolu raami; tavalehed säilitavad `X-Frame-Options: DENY`.
-Stseen kasutab väliseid mooduleid, mitte CSP erandit inline-skriptidele.
-Renderi staatilise hostimise päisereeglite skriptis on sama stseeni erand;
-tegeliku hostingu päised tuleb avaldamisel üle kontrollida.
+Null külastajat tähendab null väljamõeldud külastajat; kojamees, infolaua töötaja,
+kohviku töötaja ja muu majaelu jätkavad. Üle 35 sekundi vanune või katkenud
+andmevoog lõpetab külastajate aktiivsuse ning laseb neil väljuda. Liikumine jääb
+brauserisse; server ei renderda videot ega saada iga animatsioonikaadrit võrku.
+Kataloog ja tootepildid tulevad eraldi avalikust kataloogist lehe laadimisel.
+Siiruse muusikamängijat sellesse veebivaatesse lisatud ei ole.
 
-## Kontrollid
+## Seadistus ja avaldamine
 
-- `npx tsc -b`
-- `npx vitest run src/lib/directoryPresentation.test.ts src/lib/directoryCampaign.test.ts`
-- `npx playwright test e2e/directory-presentation.e2e.ts e2e/directory-campaign.e2e.ts --project=chromium --workers=2`
-- `scripts/test-directory-presentation.sql` isoleeritud kohaliku PostgreSQL-i
-  tehingus: avalik lugemine, admini salvestamine, revisjonikonflikt, lubamatu
-  rolli ja otsekirjutamise blokeerimine; test teeb rollback'i.
-- `npm run build:app` ja `node scripts/check-directory-mall.mjs` kontrollivad
-  päris tootmisserverit lokaalselt: CSP, 3D laadimine, paus, ekraaniväline peatus,
-  täisekraan, 390 px paigutus, vähendatud liikumine, veavaruvariant ning avaliku
-  URL-i ülekirjutuse blokeerimine. Skript kasutab ainult `.env.local` avalikke
-  `VITE_*` võtmeid, loeb avalikku kataloogi ja asendab seadete vastused brauseris.
+Server vajab olemasolevate avalike Supabase'i seadete kõrval muutujat
+`MALL_LIVE_DISPLAY_TOKEN`. See on ainult serverile: sellele ei tohi panna
+`VITE_` prefiksit ega lisada seda Git-i. Kohaliku arenduse lugemisluba on
+ignoreeritud `.env.local` failis õigustega 0600. Avaliku keskkonna jaoks tuleb
+seadistada eraldi piiratud ja tühistatav lugemisluba serveri keskkonnamuutujasse.
 
-Täiendav hinnang: [pideva live-vaate analüüs](kaubamaja-live-analysis.md).
+Halduses **Kaubamaja → Veebivaade** (`/admin/kaubamaja?view=presentation`) saab
+valida tavavaate või 3D-vaate. Salvestamine nõuab admini õigusi ning kontrollib
+revisjonikonflikte. URL-i eelvaade on lubatud arenduses või kontrollitud adminile.
+Aktiivse jõulu- või Musta Rähni kampaania ajal kasutatakse endiselt kampaania
+avavaadet; kampaania lõppedes taastub salvestatud veebivaade.
 
-14.12 kontroll läbis 12 ühiktesti, 14 admini/kampaania brauseritesti ja kohaliku
-PostgreSQL-i õiguste testi. Tootmisserveri kohalikus Chrome'i proovis oli kaheksas
-ühesekundilises mõõtepunktis 30 FPS, kaadrivahe 95. protsentiil 33,4 ms;
-stseenis oli siis üks illustratiivne külastaja. Paus, ekraaniväline peatus,
-täisekraan, 390 px paigutus, vähendatud liikumine, veavaruvariant ja kampaania
-eelistamine läbisid. JavaScripti/CSP vigu ega privaatse stseeni päringuid ei olnud.
-See ei ole mobiilseadmete või suure külastajate hulga koormustest.
+Tootmisserverisse pole selle töö käigus koodi avaldatud. Admini valiku jaoks on
+endiselt vaja rakendada `202612140002_directory_presentation.sql` ja avaldada
+selle haru kood. Live lugemine kasutab juba olemasolevat RPC-d ning ei vaja uut
+andmebaasimigratsiooni. Kohalik eelvaade on ühendatud tegeliku aktiivsusvooga.
+
+Node-server teenindab stseenifaile õige MIME-tüübiga. Ainult stseeni HTML lubab
+sama päritolu raami; tavalehed säilitavad `X-Frame-Options: DENY`. Stseen kasutab
+väliseid mooduleid, mitte CSP erandit inline-skriptidele. Renderi staatilise
+hostimise päisereeglite skriptis on sama stseeni erand; tegeliku hostingu päised
+tuleb avaldamisel üle kontrollida.
+
+## Kontrollitud 14.12.2026
+
+- TypeScript, muudetud failide lint ja tootmisbuild läbisid.
+- 12 esitusvaate/kampaania ühiktesti ja 14 admini/kampaania brauseritesti läbisid.
+- `npm run test:mall-live`: kaheksa andmevoo testi läbisid. Kontroll hõlmab
+  privaatsete väljade väljajätmist, aegumist, tõrkeid, HTTP vahemälu, 24 tegelase
+  piiri ning 1000 samaaegse tarbija ühte jagatud lähtepäringut.
+- `node scripts/check-directory-mall.mjs` kontrollis kohalikku tootmisserverit
+  päris CSP-ga. Mõõtmisel oli avalik live-vastus 89 baiti ja aktiivseid külastajaid
+  null. Kuues mõõtepunktis oli 30 FPS, kaadrivahe p95 33,4 ms.
+- Tekstideta täisekraanivaade, klaviatuuripaus, F-täisekraan, 390 px paigutus,
+  vähendatud liikumine, võrgu- ja renderdamistõrke tekstivaba käsitlus läbisid.
+  Peidetud vahelehel peatusid päringud ja joonistamine. Kolm ainult testbrauseris
+  lisatud külastajat saabusid ja alustasid väljaminekut ilma kadumiseta.
+- Lugemisvõti ei ole kliendipakis ega avalikult loetavas failis. JavaScripti/CSP
+  vigu ei olnud. Testkülastusi päris analüütikasse ei kirjutatud.
+
+Aruanne: `output/mall-web/pure-live-verification.json`; pildid
+`output/mall-web/pure-live-desktop.png` ja `pure-live-mobile.png`.
+See ei ole kõigi telefonide ega tootmisserveri suure koormuse garantii.

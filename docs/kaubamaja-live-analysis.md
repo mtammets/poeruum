@@ -1,10 +1,14 @@
 # Kaubamaja veebivaate pidev live — analüüs, 14.12.2026
 
+**Teostatud samas arendusharus.** Puhas live-vaade kasutab nüüd avalike poodide
+koondaktiivsust ja jagatud serverivahemälu. [Praegune teostus ja kontrollid](kaubamaja-web-development.md).
+Allpool on lahenduse valiku aluseks olnud analüüs.
+
 Pidevalt liikuv 3D-kaubamaja on veebis teostatav. Joonistamine ja tegelaste
 liikumine toimuvad külastaja brauseris. Server peab jagama avalikke poode,
 tootepilte ja väikest värsket tegevusinfot, mitte renderdama igale vaatajale videot.
 
-## Kontrollitud praegune lahendus
+## Analüüsi ajal kontrollitud lähteolukord
 
 - Pi Node-server küsib `mall_display_scene` tulemust iga kolme sekundi järel ning
   hoiab viimast vastust mälus. Pi brauser loeb kohalikku `/api/scene` vastust.
@@ -81,9 +85,9 @@ ka ise millisekundilise täpsusega.
 
 Soovitus on hoida kaubamaja nähtaval lehel pidevalt liikuvana ja lisada sellele
 väike ühine live-andmevoog. Serveri seisukohast on see mõistlik; suurem jooksev
-graafikakoormus jääb külastaja seadmele. Live-andmevoogu selle analüüsi käigus
-ei rakendatud: `codex/kaubamaja-veebivaade` jääb praegu avaliku kataloogi ning
-illustratiivse liikumisega arenduseks.
+graafikakoormus jääb külastaja seadmele. Pärast analüüsi rakendati see `codex/kaubamaja-veebivaade` harus: 10-sekundiline
+jagatud vahemälu, avalik koondaktiivsus ning tekstideta täisekraanivaade.
+Tootmisesse pole seda haru avaldatud.
 
 Brauseri jõudlussoovitused:
 [MDN: WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices),

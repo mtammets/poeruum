@@ -21,6 +21,7 @@ import DirectoryCampaignProvider from './DirectoryCampaignProvider'
 import KrukStoreCard from './themes/black-friday/KrukStoreCard'
 import KrukModelAd from './themes/black-friday/KrukModelAd'
 import useDirectoryPresentation from './useDirectoryPresentation'
+import './directoryMall.css'
 
 const DirectoryMall = lazy(() => import('./DirectoryMall'))
 
@@ -231,8 +232,10 @@ function StoreDirectory() {
     }
   }, [stories.published.length])
 
+  if (theme === 'default' && presentation === null) return <main className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />
+  if (showMall) return <Suspense fallback={<main className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />}><DirectoryMall stores={stores} /></Suspense>
+
   return <StoreDirectoryLayout campaignStore={campaignStore}>
-    {showMall && <Suspense fallback={<p role="status">Laadin kaubamajavaadet…</p>}><DirectoryMall stores={stores} /></Suspense>}
     {theme === 'default' && !showMall && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
       : <DirectoryHero products={heroProducts} />)}
 

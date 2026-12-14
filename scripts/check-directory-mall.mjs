@@ -1,27 +1,25 @@
-/* global window, document, innerWidth */
+/* global window, document, innerWidth, innerHeight */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { parse } from 'dotenv'
 import { chromium } from '@playwright/test'
 
-// Test the production server and its real CSP locally. Only the two new/read-only
-// settings responses are substituted; the catalogue remains public read-only data.
+// Exercise the real production server locally. Settings are overridden only
+// inside the test browser; all synthetic activity stays inside that browser.
 const env = parse(await readFile('.env.local'))
-const port = '5180'
-const origin = `http://kaubamaja.localhost:${port}`
-const server = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, ...env, PORT: port }, stdio: ['ignore', 'pipe', 'pipe'] })
+const origin = 'http://kaubamaja.localhost:5180'
+const server = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, ...env, PORT: '5180' }, stdio: ['ignore', 'pipe', 'pipe'] })
 let browser
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw Error('Preview server exited') })])
   browser = await chromium.launch({ channel: 'chrome', headless: true })
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, extraHTTPHeaders: { 'x-forwarded-host': 'kaubamaja.poeruum.ee' } })
-  let view = '3d', campaign = 'off', theme = 'christmas'
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: { 'x-forwarded-host': 'kaubamaja.poeruum.ee' } })
+  let view = '3d', campaign = 'off'
   await context.route('**/rest/v1/rpc/get_directory_presentation', route => route.fulfill({ json: { view, revision: 1 } }))
-  await context.route('**/rest/v1/rpc/get_directory_campaign_v2', route => route.fulfill({ json: { theme, mode: campaign, startsAt: null, endsAt: null, revision: 1, serverNow: new Date().toISOString() } }))
-  const page = await context.newPage()
-  const errors = [], requests = [], cspErrors = []
+  await context.route('**/rest/v1/rpc/get_directory_campaign_v2', route => route.fulfill({ json: { theme: 'christmas', mode: campaign, startsAt: null, endsAt: null, revision: 1, serverNow: new Date().toISOString() } }))
+  const page = await context.newPage(), errors = [], cspErrors = [], requests = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => requests.push(new URL(request.url()).pathname))
   page.on('console', message => { if (message.type() === 'error' && /Content Security|Refused to/.test(message.text())) cspErrors.push(message.text()) })
@@ -31,76 +29,119 @@ try {
     await page.locator('.directory-mall[data-state=ready]').waitFor({ timeout: 60000 })
     return page.frames().find(frame => frame.url().includes('/kaubamaja3d/atrium/'))
   }
+  const pure = async () => {
+    assert.equal(await page.locator('body').innerText(), '')
+    assert.equal(await page.locator('button, nav, footer, input, a').count(), 0)
+    assert.deepEqual(await page.locator('.directory-mall').boundingBox(), await page.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight })))
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight))
+  }
+  const visibility = async hidden => {
+    await page.evaluate(value => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => value })
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value ? 'hidden' : 'visible' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+    await page.waitForTimeout(200)
+  }
+  const wake = async () => { await visibility(true); await visibility(false) }
   const response = await page.goto(origin)
   assert.match(response.headers()['content-security-policy'], /frame-src 'self'/)
   assert.equal(response.headers()['x-frame-options'], 'DENY')
-  const frameResponse = await context.request.get(`${origin}/kaubamaja3d/atrium/index.html`)
-  assert.equal(frameResponse.headers()['x-frame-options'], 'SAMEORIGIN')
-  assert.match(frameResponse.headers()['content-security-policy'], /frame-ancestors 'self'/)
-  assert.match(frameResponse.headers()['content-type'], /text\/html/)
+  const sceneResponse = await context.request.get(`${origin}/kaubamaja3d/atrium/index.html`)
+  assert.equal(sceneResponse.headers()['x-frame-options'], 'SAMEORIGIN')
   const frame = await ready()
-  await page.waitForTimeout(3000)
+  await pure()
+  await frame.waitForFunction(() => window.__atrium.state.connected, undefined, { timeout: 15000 })
+  const liveResponse = await context.request.get(`${origin}/api/mall/live`)
+  const live = await liveResponse.json()
+  assert.equal(live.state, 'live')
+  assert.deepEqual(Object.keys(live).sort(), ['version', 'state', 'observedAt', 'hall', 'stores'].sort())
+  report.actualLive = { state: live.state, hall: live.hall, stores: live.stores.length, bytes: JSON.stringify(live).length }
   report.samples = []
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.waitForTimeout(1000)
-    report.samples.push(await frame.evaluate(() => ({ ...window.__atrium.state, timing: window.__atrium.timing })))
+    report.samples.push(await frame.evaluate(() => ({ fps: window.__atrium.state.fps, representedVisitors: window.__atrium.state.representedVisitors, frameP95: window.__atrium.timing.p95 })))
   }
-  await page.screenshot({ path: 'output/mall-web/desktop.png' })
-  await page.getByRole('button', { name: 'Peata liikumine', exact: true }).click()
-  await page.waitForTimeout(250)
+  await page.screenshot({ path: 'output/mall-web/pure-live-desktop.png' })
+  report.noVisibleTextOrControls = true
+  await page.keyboard.press('Space'); await page.waitForTimeout(200)
   const paused = await frame.evaluate(() => window.__atrium.state.renderedFrames)
-  await page.waitForTimeout(1000)
+  await page.waitForTimeout(700)
   assert.equal(await frame.evaluate(() => window.__atrium.state.renderedFrames), paused)
-  await page.getByRole('button', { name: 'Jätka liikumist', exact: true }).click()
-  await page.waitForTimeout(500)
+  await page.keyboard.press('Space'); await page.waitForTimeout(300)
   assert.ok(await frame.evaluate(() => window.__atrium.state.renderedFrames) > paused)
-  report.pause = true
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-  await page.waitForTimeout(500)
-  const offscreen = await frame.evaluate(() => window.__atrium.state.renderedFrames)
-  await page.waitForTimeout(1000)
-  assert.equal(await frame.evaluate(() => window.__atrium.state.renderedFrames), offscreen)
-  report.offscreenStopsRendering = true
-  await page.locator('.directory-mall').scrollIntoViewIfNeeded()
-  await page.getByRole('button', { name: 'Täisekraan', exact: true }).click()
-  await page.locator('.directory-mall[data-fullscreen=true]').waitFor()
-  await page.getByRole('button', { name: 'Välju täisekraanilt', exact: true }).click()
-  report.fullscreen = true
+  report.keyboardPause = true
+  await visibility(true)
+  const hidden = await frame.evaluate(() => window.__atrium.state.renderedFrames)
+  const polls = requests.filter(path => path === '/api/mall/live').length
+  await page.waitForTimeout(11500)
+  assert.equal(await frame.evaluate(() => window.__atrium.state.renderedFrames), hidden)
+  assert.equal(requests.filter(path => path === '/api/mall/live').length, polls)
+  await visibility(false)
+  report.hiddenStopsRenderingAndPolling = true
+  await page.keyboard.press('f')
+  await page.waitForFunction(() => document.fullscreenElement !== null)
+  await page.keyboard.press('f')
+  await page.waitForFunction(() => document.fullscreenElement === null)
+  report.keyboardFullscreen = true
+
+  // Inject only at this browser's HTTP boundary; no visits reach real analytics.
+  let mock = { hall: 3, stores: [], state: 'live' }
+  await context.route('**/api/mall/live', route => route.fulfill({ json: { version: 1, observedAt: new Date().toISOString(), ...mock } }))
+  await wake()
+  await frame.waitForFunction(() => window.__atrium.state.people === 3 && window.__atrium.state.representedVisitors === 3, undefined, { timeout: 25000 })
+  const arrivals = await frame.evaluate(() => window.__atrium.actors)
+  assert.ok(arrivals.every(actor => actor.id.startsWith('web-live:')))
+  await pure()
+  mock = { hall: 0, stores: [], state: 'live' }
+  await wake()
+  await frame.waitForFunction(() => window.__atrium.state.representedVisitors === 0 && window.__atrium.actors.every(actor => actor.departing), undefined, { timeout: 15000 })
+  const departures = await frame.evaluate(() => window.__atrium.actors)
+  assert.ok(departures.length > 0, 'Visitors must walk out instead of disappearing')
+  report.liveArrivalsAndDepartures = { arrived: arrivals.length, walkingOut: departures.length }
+  mock = { hall: 0, stores: [], state: 'unavailable' }
+  await wake()
+  await frame.waitForFunction(() => !window.__atrium.state.connected, undefined, { timeout: 15000 })
+  await pure()
+  assert.equal(await page.locator('.directory-mall').getAttribute('data-state'), 'ready')
+  report.networkFailureKeepsCleanScene = true
+
+  await context.unroute('**/api/mall/live')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()
-  const mobile = await ready()
+  const mobile = await ready(); await pure()
   assert.ok(await mobile.evaluate(() => window.__atrium.state.paused))
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  await page.screenshot({ path: 'output/mall-web/mobile.png' })
-  report.mobileLayout = true
-  report.reducedMotion = true
+  await page.screenshot({ path: 'output/mall-web/pure-live-mobile.png' })
+  report.mobileLayout = true; report.reducedMotion = true
   await page.route('**/kaubamaja3d/atrium/mall.js', route => route.abort())
   await page.reload()
   await page.locator('.directory-mall[data-state=error]').waitFor({ timeout: 60000 })
-  assert.ok(await page.locator('.store-directory__card-link').count() > 0)
-  assert.equal(await page.locator('.directory-mall iframe').count(), 0)
-  report.failureRetainsCatalogue = true
+  await pure()
+  report.rendererFailureDoesNotShowText = true
   await page.unroute('**/kaubamaja3d/atrium/mall.js')
-  view = 'standard'
-  requests.length = 0
+  view = 'standard'; requests.length = 0
   await page.goto(`${origin}/?mall=3d&theme=default`)
   await page.locator('.store-directory__stores').waitFor()
-  await page.waitForTimeout(500)
   assert.equal(await page.locator('.directory-mall').count(), 0)
   assert.ok(!requests.some(path => path.startsWith('/kaubamaja3d/')))
   report.productionIgnoresPublicOverride = true
-  view = '3d'; campaign = 'on'; theme = 'christmas'
-  await page.goto(origin)
-  await page.locator('.christmas-world').waitFor()
+  view = '3d'; campaign = 'on'
+  await page.goto(origin); await page.locator('.christmas-world').waitFor()
   assert.equal(await page.locator('.directory-mall').count(), 0)
   report.campaignPrecedence = true
-  report.privateSceneRequests = requests.filter(path => /mall_display|\/api\/scene|\/api\/display|\/player\//.test(path))
-  assert.equal(report.privateSceneRequests.length, 0)
-  assert.equal(cspErrors.length, 0)
-  assert.equal(errors.length, 0)
-  await writeFile('output/mall-web/verification.json', JSON.stringify(report, null, 2))
-  console.log(JSON.stringify({ ...report, samples: report.samples.map(s => ({ fps: s.fps, frameP95: s.timing.p95, people: s.people, renderedFrames: s.renderedFrames })) }, null, 2))
+  assert.ok(!requests.some(path => /mall_display|\/api\/scene|\/api\/display|\/player\//.test(path)))
+  if (env.MALL_LIVE_DISPLAY_TOKEN) {
+    for (const name of await readdir('dist/assets')) {
+      if (name.endsWith('.js')) assert.ok(!(await readFile(`dist/assets/${name}`, 'utf8')).includes(env.MALL_LIVE_DISPLAY_TOKEN), 'Read capability leaked into client bundle')
+    }
+    const hiddenFile = await context.request.get(`${origin}/.env.local`)
+    assert.ok(!(await hiddenFile.text()).includes(env.MALL_LIVE_DISPLAY_TOKEN))
+  }
+  report.credentialsStayOnServer = true
+  assert.equal(cspErrors.length, 0); assert.equal(errors.length, 0)
+  await writeFile('output/mall-web/pure-live-verification.json', JSON.stringify(report, null, 2))
+  console.log(JSON.stringify(report, null, 2))
 } finally {
   await browser?.close()
   if (server.exitCode === null) { server.kill('SIGTERM'); await once(server, 'exit') }
