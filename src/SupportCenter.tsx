@@ -5,6 +5,7 @@ import { BrandMark } from './Brand'
 import { createRandomId } from './lib/randomId'
 import { requireActiveSession, SESSION_ENDED_MESSAGE } from './lib/authSession'
 import { SupportContext } from './SupportContext'
+import { startMallSupportPresence } from './lib/mallJourney'
 import './supportCenter.css'
 
 type SupportConversation = {
@@ -91,6 +92,11 @@ export default function SupportCenter({ children }: { children?: ReactNode }) {
   const [error, setError] = useState('')
   const [isLoadingConversations, setIsLoadingConversations] = useState(false)
   const [isLoadingMessages, setIsLoadingMessages] = useState(false)
+  const supportActive = !!user && isOpen && view !== 'list'
+
+  useEffect(() => {
+    if (supportActive) return startMallSupportPresence()
+  }, [supportActive])
 
   useEffect(() => {
     if (!isSupabaseConfigured) return
