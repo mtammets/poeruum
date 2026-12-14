@@ -85,7 +85,8 @@
     "test:company-preview": "node --test scripts/test-company-preview.mjs",
     "test:company-homepage-server": "node scripts/test-company-homepage-server.mjs",
     "dev:kaubamaja": "vite --host 127.0.0.1 --port 5177 --strictPort --open \"http://kaubamaja.localhost:5177/?theme=default&mall=3d\"",
-    "test:mall-live": "node --test scripts/test-mall-live.mjs"
+    "test:mall-live": "node --test scripts/test-mall-live.mjs",
+    "test:mall-radio": "node --test scripts/test-mall-radio.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

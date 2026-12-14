@@ -32,7 +32,8 @@ try {
   const pure = async () => {
     const mall = page.locator('.directory-mall')
     assert.equal(await mall.innerText(), '')
-    assert.equal(await mall.locator('button, nav, footer, input, a').count(), 0)
+    assert.equal(await mall.locator('button').count(), 2)
+    assert.equal(await mall.locator('nav, footer, input, a').count(), 0)
     assert.equal(await page.locator('main').count(), 1)
     assert.ok(await page.locator('.store-directory__nav').isVisible())
     assert.ok(await page.getByRole('searchbox', { name: 'Otsi poode ja tooteid' }).isVisible())
@@ -101,6 +102,7 @@ try {
   // The hero must not capture typing in the directory's search box.
   const search = page.getByRole('searchbox', { name: 'Otsi poode ja tooteid' })
   await search.fill('f')
+  await search.press('ArrowRight')
   await search.press('Space'); await search.press('f')
   assert.equal(await search.inputValue(), 'f f')
   assert.equal(await page.evaluate(() => document.fullscreenElement), null)

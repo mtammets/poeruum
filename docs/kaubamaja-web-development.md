@@ -11,12 +11,18 @@
 
 Live-vaade asub kaubamaja lehe ülaosas, päise all, samas kohas nagu jõuluteema.
 Kaubamaja päis, poed, tooted, otsing ja jalus jäävad alles ning lehte saab tavaliselt
-kerida. Live-pildi peal ei ole tekste, juhtnuppe ega laadimis- või veateateid.
+kerida. Live-pildi peal ei ole tekste ega laadimis- või veateateid.
+Allnurgas on kaks väikest ikooni: heli ja täisekraan. Pildile klõpsamine või
+puudutamine lülitab Siiruse heli sisse/välja; heli ei käivitu automaatselt.
 Poodide füüsilised sildid ja logod on osa 3D-majast. Abitehnoloogia jaoks on
 vaatel nimi, nähtavat teksti ei lisata.
 
 Kui live-pildil on klaviatuurifookus, peatab/jätkab tühik liikumist ning F avab/sulgeb
-brauseri täisekraani. Need klahvid ei sega otsinguväljale kirjutamist ega lehe kerimist.
+brauseri täisekraani. Täisekraani ikoon töötab ka puuteekraanil. Kui brauseri
+Fullscreen API puudub või keeldub, täidab vaade kogu brauseriakna. Brauseri enda
+ribade peitmine jääb sel juhul brauseri otsustada. Sama iframe ja helielement
+jätkavad esitamist; väljumine taastab tavalise lehe ja kerimise. Klahvid ei sega
+otsinguväljale kirjutamist ega lehe kerimist.
 Vähendatud liikumise eelistuse korral jääb algkaader paigale. Kui WebGL ei käivitu,
 tehakse nähtaval lehel kuni kolm automaatset korduskatset ilma tekstikihtideta.
 
@@ -52,7 +58,43 @@ kohviku töötaja ja muu majaelu jätkavad. Üle 35 sekundi vanune või katkenud
 andmevoog lõpetab külastajate aktiivsuse ning laseb neil väljuda. Liikumine jääb
 brauserisse; server ei renderda videot ega saada iga animatsioonikaadrit võrku.
 Kataloog ja tootepildid tulevad eraldi avalikust kataloogist lehe laadimisel.
-Siiruse muusikamängijat sellesse veebivaatesse lisatud ei ole.
+
+## Siiruse live-heli
+
+Veebikuulamine järgib Siiruse kaubamaja Pi mängija parajasti mängivat lugu ja
+esitluskohta. Helibaidid tulevad Siiruse olemasolevast valmis heliversioonist.
+Veebi jaoks ei kopeerita Desktopi salvestisi ega koostata eraldi playlisti.
+Kuulamine ei aktiveeri uut Siiruse seadet, ei saada juhtkäske ega muuda Pi seanssi.
+
+Siiruse eraldi arendusharu `codex/poeruum-web-radio` annab ainult lugemiseks
+`/api/broadcast/poeruum` ja selle helivoo. Veebiserver kasutab serveripoolseid
+`MALL_RADIO_SOURCE_URL` ja `MALL_RADIO_SOURCE_KEY` muutujaid; kumbagi ei panda
+VITE_ prefiksi alla. Siiruse teenusevõtmed ja sisemised esitusload jäävad Siiruse
+serverisse. Kohalik API töötab pordil 5181, selle privaatne ühendus on seadistatud.
+Tootmisühendus vajab Siiruse haru eraldi avaldamist ja HTTPS-allika seadistust.
+
+`GET /api/mall/radio` jagab ühe sekundilise vahemälu kaudu ainult jooksva loo,
+esituskorra, kella ja pausi. Nähtav vaigistatud vaade küsib olekut iga 10 sekundi
+järel, kuulamise ajal iga kahe sekundi järel. Helifaili ei küsita enne vajutust.
+`GET/HEAD /api/mall/radio/audio/:trackId` vahendab ainult käimasoleva või äsjase
+programmi heli koos baitvahemikega, et mobiilne brauser saaks poole loo pealt liituda.
+Heliliiklus kasvab kuulajate arvuga; metaandmete vahemälu seda liiklust ei kaota.
+
+Siiruse paus peatab veebikuulamise. Peidetud vahelehel ja ekraanilt ära kerimisel
+peatuvad heli ning päringud; tagasi tulles liitutakse värske live-kohaga.
+Katkenud või üle 15 sekundi vanune allikas vaikib. Ühendus väljastab ainult Pi-le
+lubatud oma muusikat. Teateid, kõlle, Pi kohalikke ruumiefekte ega kahe loo täpset
+segamist see ühendus ei edasta. Vahetused järgivad Siiruse olekut võrgu- ja
+umbes kahesekundilise päringuviivitusega; veeb ei vali iseseisvalt järgmist lugu.
+
+Ühenduse kolm HTTP/vahemälu testi ja Siiruse neli ligipääsu/oleku testi läbisid.
+`node scripts/check-directory-mall-radio.mjs` kontrollis kohalikku tootmiskoodi
+HTTPS-i kaudu: Chrome arvutivaade ning WebKiti iPhone 13 ja iPad Pro 11 emulatsioon.
+Läbisid vajutusest algav tegelik Siiruse heli, live-esitluskoht, baitvahemikud,
+vaigistus, allika pausi järgimine, kerimisel peatumine, päris täisekraan ning
+puuduva/keeldunud täisekraani API asendus koos pööramise ja fookusega.
+Brauseriaruanne: `output/mall-web/radio-verification.json`.
+Need ei asenda füüsilise telefoni Safari tööriistaribade ja riistvaralise heliväljundi kontrolli.
 
 ## Seadistus ja avaldamine
 
