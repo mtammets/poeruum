@@ -4,15 +4,19 @@
 - Alus: `origin/main`, `b347526`.
 - Eraldi töökaust: `../Poeruum-kaubamaja-veebivaade`.
 - Käivitamine: `npm run dev:kaubamaja` (Node 22/24).
-- Puhas live-vaade: <http://kaubamaja.localhost:5177/?theme=default&mall=3d>.
+- Kaubamaja live-teema: <http://kaubamaja.localhost:5177/?theme=default&mall=3d>.
 - Tavavaade: <http://kaubamaja.localhost:5177/?theme=default&mall=standard>.
 
-## Puhas pilt
+## Kaubamaja leht live-teemaga
 
-3D-vaade täidab kogu brauseri sisuosa. Lehel pole päiseid, menüüsid, tootekaarte,
-jalust, juhtnuppe ega laadimis- või veatekste. Poodide füüsilised sildid ja logod
-on osa 3D-majast. Abitehnoloogia jaoks on vaatel nimi, nähtavat teksti ei lisata.
-Tühik peatab/jätkab liikumist ning F avab/sulgeb brauseri täisekraani.
+Live-vaade asub kaubamaja lehe ülaosas, päise all, samas kohas nagu jõuluteema.
+Kaubamaja päis, poed, tooted, otsing ja jalus jäävad alles ning lehte saab tavaliselt
+kerida. Live-pildi peal ei ole tekste, juhtnuppe ega laadimis- või veateateid.
+Poodide füüsilised sildid ja logod on osa 3D-majast. Abitehnoloogia jaoks on
+vaatel nimi, nähtavat teksti ei lisata.
+
+Kui live-pildil on klaviatuurifookus, peatab/jätkab tühik liikumist ning F avab/sulgeb
+brauseri täisekraani. Need klahvid ei sega otsinguväljale kirjutamist ega lehe kerimist.
 Vähendatud liikumise eelistuse korral jääb algkaader paigale. Kui WebGL ei käivitu,
 tehakse nähtaval lehel kuni kolm automaatset korduskatset ilma tekstikihtideta.
 
@@ -36,7 +40,8 @@ Mitme tootmisprotsessi või serveri korral tuleb koondamise vahemälu nende vahe
 jagada; praegune piirang kehtib ühe protsessi kohta.
 
 Brauser küsib väikest hetkeseisu umbes iga 10–11 sekundi järel ning peatab nii
-päringud kui joonistamise peidetud vahelehel. Stseen kasutab kuni 24 kohalikku
+päringud kui joonistamise peidetud vahelehel ning live-pildi ekraanilt ära kerimisel.
+Stseen laaditakse alles vaate lähedale jõudmisel. Stseen kasutab kuni 24 kohalikku
 tegelast tegeliku koondaktiivsuse kujutamiseks. Need pole avalikud isikutunnused
 ega individuaalsete inimeste täpsed teekonnad. Väikese arvu korral vastab aktiivsete
 tegelaste sihtarv loendusele; suurema hulga korral kasutatakse proportsionaalset
@@ -83,14 +88,16 @@ tuleb avaldamisel üle kontrollida.
   piiri ning 1000 samaaegse tarbija ühte jagatud lähtepäringut.
 - `node scripts/check-directory-mall.mjs` kontrollis kohalikku tootmisserverit
   päris CSP-ga. Mõõtmisel oli avalik live-vastus 89 baiti ja aktiivseid külastajaid
-  null. Kuues mõõtepunktis oli 30 FPS, kaadrivahe p95 33,4 ms.
-- Tekstideta täisekraanivaade, klaviatuuripaus, F-täisekraan, 390 px paigutus,
+  null. Pärast käivitumist oli viies järjestikuses mõõtepunktis 30 FPS,
+  kaadrivahe p95 33,4 ms.
+- Kaubamaja päise ja kataloogi vahel asuv tekstideta live-vaade, klaviatuuripaus, F-täisekraan, 390 px paigutus,
   vähendatud liikumine, võrgu- ja renderdamistõrke tekstivaba käsitlus läbisid.
-  Peidetud vahelehel peatusid päringud ja joonistamine. Kolm ainult testbrauseris
+  Otsingusse kirjutamist live-vaate klahvid ei sega. Peidetud vahelehel ning
+  ekraanilt ära keritud vaates peatusid päringud ja joonistamine. Kolm ainult testbrauseris
   lisatud külastajat saabusid ja alustasid väljaminekut ilma kadumiseta.
 - Lugemisvõti ei ole kliendipakis ega avalikult loetavas failis. JavaScripti/CSP
   vigu ei olnud. Testkülastusi päris analüütikasse ei kirjutatud.
 
-Aruanne: `output/mall-web/pure-live-verification.json`; pildid
-`output/mall-web/pure-live-desktop.png` ja `pure-live-mobile.png`.
+Aruanne: `output/mall-web/live-theme-verification.json`; pildid
+`output/mall-web/live-theme-desktop.png` ja `live-theme-mobile.png`.
 See ei ole kõigi telefonide ega tootmisserveri suure koormuse garantii.

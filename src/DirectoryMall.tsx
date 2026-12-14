@@ -9,27 +9,28 @@ const unavailable: MallActivity = { version: 1, state: 'unavailable', observedAt
 export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[] }) {
   const root = useRef<HTMLElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
-  const [visible, setVisible] = useState(true)
+  const [near, setNear] = useState(false)
+  const [visible, setVisible] = useState(false)
   const [pageVisible, setPageVisible] = useState(!document.hidden)
   const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [activity, setActivity] = useState<MallActivity | null>(null)
   const catalog = useMemo(() => publicMallCatalog(stores), [stores])
-  const mounted = catalog.length > 0
+  const mounted = near && catalog.length > 0
 
   useEffect(() => {
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const element = root.current
+    const preload = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setNear(true) }, { rootMargin: '160px' })
     const viewport = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
-    if (root.current) viewport.observe(root.current)
+    if (element) { preload.observe(element); viewport.observe(element) }
     const visibility = () => setPageVisible(!document.hidden)
     document.addEventListener('visibilitychange', visibility)
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
     const motion = () => setPaused(preference.matches)
     preference.addEventListener('change', motion)
     const keyboard = (event: KeyboardEvent) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.target !== element || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.code === 'Space') { event.preventDefault(); setPaused(value => !value) }
       if (event.key.toLowerCase() === 'f') {
         event.preventDefault()
@@ -37,12 +38,12 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
         else void root.current?.requestFullscreen?.().catch(() => {})
       }
     }
-    window.addEventListener('keydown', keyboard)
+    element?.addEventListener('keydown', keyboard)
     return () => {
-      document.body.style.overflow = overflow; viewport.disconnect()
+      preload.disconnect(); viewport.disconnect()
       document.removeEventListener('visibilitychange', visibility)
       preference.removeEventListener('change', motion)
-      window.removeEventListener('keydown', keyboard)
+      element?.removeEventListener('keydown', keyboard)
     }
   }, [])
 
@@ -88,21 +89,21 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
   }, [activity, catalog, mounted, pageVisible, paused, visible, attempt])
 
   useEffect(() => {
-    if (!mounted || !pageVisible || state !== 'loading') return
+    if (!mounted || !visible || !pageVisible || state !== 'loading') return
     const timeout = window.setTimeout(() => setState('error'), 45000)
     return () => window.clearTimeout(timeout)
-  }, [mounted, state, attempt, pageVisible])
+  }, [mounted, state, attempt, pageVisible, visible])
 
   useEffect(() => {
-    if (state !== 'error' || !pageVisible || attempt >= 3) return
+    if (state !== 'error' || !visible || !pageVisible || attempt >= 3) return
     const retry = window.setTimeout(() => { setState('loading'); setAttempt(value => value + 1) }, 10000 * 2 ** attempt)
     return () => window.clearTimeout(retry)
-  }, [state, pageVisible, attempt])
+  }, [state, pageVisible, attempt, visible])
 
-  return <main ref={root} className="directory-mall" aria-label="Poeruumi kaubamaja otsevaade"
+  return <section ref={root} className="directory-mall" aria-label="Poeruumi kaubamaja otsevaade"
     aria-busy={state === 'loading'} aria-keyshortcuts="Space F" tabIndex={0}
     data-state={state} data-live-state={activity?.state ?? 'connecting'}>
     {mounted && <iframe key={attempt} ref={frame} src="/kaubamaja3d/atrium/index.html" title="Poeruumi kaubamaja otsevaade"
       tabIndex={-1} sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" />}
-  </main>
+  </section>
 }

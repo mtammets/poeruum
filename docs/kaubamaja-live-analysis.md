@@ -86,7 +86,7 @@ ka ise millisekundilise täpsusega.
 Soovitus on hoida kaubamaja nähtaval lehel pidevalt liikuvana ja lisada sellele
 väike ühine live-andmevoog. Serveri seisukohast on see mõistlik; suurem jooksev
 graafikakoormus jääb külastaja seadmele. Pärast analüüsi rakendati see `codex/kaubamaja-veebivaade` harus: 10-sekundiline
-jagatud vahemälu, avalik koondaktiivsus ning tekstideta täisekraanivaade.
+jagatud vahemälu, avalik koondaktiivsus ning tekstideta live-pilt kaubamaja lehe ülaosas.
 Tootmisesse pole seda haru avaldatud.
 
 Brauseri jõudlussoovitused:

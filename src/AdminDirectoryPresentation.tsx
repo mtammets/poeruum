@@ -51,7 +51,7 @@ export default function AdminDirectoryPresentation() {
 
   return <section className="admin-directory directory-campaign" aria-labelledby="directory-presentation-heading" aria-busy={busy}>
     <header className="admin-directory__header"><div><h2 id="directory-presentation-heading">Kaubamaja veebivaade</h2>
-      <p>Vali tavapärane kaubamaja leht või kogu ekraani täitev otsevaade.</p></div>
+      <p>Vali kaubamaja avalehe kujundus. Päis, poed, tooted ja otsing jäävad mõlemas vaates alles.</p></div>
       <a href={preview.href} target="_blank" rel="noopener noreferrer">Ava vaate eelvaade ↗</a>
     </header>
     <form onSubmit={event => { event.preventDefault(); void save() }}>
@@ -59,7 +59,7 @@ export default function AdminDirectoryPresentation() {
         <legend>Kaubamaja vaade</legend>
         {([
           ['standard', 'Tavavaade', 'Senine avaleht lugude ja tootevalikuga.'],
-          ['3d', '3D-kaubamaja', 'Puhas live-pilt kogu ekraanil. Päiseid, tekste ega juhtnuppe ei kuvata.'],
+          ['3d', '3D-kaubamaja', 'Live-vaade lehe ülaosas, nagu jõuluteema. Pildi peal ei kuvata tekste ega juhtnuppe.'],
         ] as const).map(([value, title, hint]) => <label key={value}>
           <input type="radio" name="directory-presentation" value={value} checked={view === value}
             onChange={() => { setView(value); setError(''); setNotice('') }} />

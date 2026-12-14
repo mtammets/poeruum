@@ -1,4 +1,4 @@
-/* global window, document, innerWidth, innerHeight */
+/* global window, document, innerWidth, innerHeight, getComputedStyle */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -30,10 +30,22 @@ try {
     return page.frames().find(frame => frame.url().includes('/kaubamaja3d/atrium/'))
   }
   const pure = async () => {
-    assert.equal(await page.locator('body').innerText(), '')
-    assert.equal(await page.locator('button, nav, footer, input, a').count(), 0)
-    assert.deepEqual(await page.locator('.directory-mall').boundingBox(), await page.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight })))
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight))
+    const mall = page.locator('.directory-mall')
+    assert.equal(await mall.innerText(), '')
+    assert.equal(await mall.locator('button, nav, footer, input, a').count(), 0)
+    assert.equal(await page.locator('main').count(), 1)
+    assert.ok(await page.locator('.store-directory__nav').isVisible())
+    assert.ok(await page.getByRole('searchbox', { name: 'Otsi poode ja tooteid' }).isVisible())
+    assert.ok(await page.locator('.store-directory__card').count() > 0)
+    assert.equal(await page.locator('.store-directory__footer').count(), 1)
+    const bounds = await mall.boundingBox()
+    const nav = await page.locator('.store-directory__nav').boundingBox()
+    const stores = await page.locator('.store-directory__stores').boundingBox()
+    assert.ok(Math.abs(bounds.x) < 1)
+    assert.ok(Math.abs(bounds.width - await page.evaluate(() => innerWidth)) < 1)
+    assert.ok(bounds.y >= nav.y + nav.height - 1)
+    assert.ok(stores.y >= bounds.y + bounds.height - 1)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight > innerHeight && getComputedStyle(document.body).overflowY !== 'hidden'))
   }
   const visibility = async hidden => {
     await page.evaluate(value => {
@@ -62,8 +74,9 @@ try {
     await page.waitForTimeout(1000)
     report.samples.push(await frame.evaluate(() => ({ fps: window.__atrium.state.fps, representedVisitors: window.__atrium.state.representedVisitors, frameP95: window.__atrium.timing.p95 })))
   }
-  await page.screenshot({ path: 'output/mall-web/pure-live-desktop.png' })
-  report.noVisibleTextOrControls = true
+  await page.screenshot({ path: 'output/mall-web/live-theme-desktop.png' })
+  report.directoryWithCleanLiveHero = true
+  await page.locator('.directory-mall').focus()
   await page.keyboard.press('Space'); await page.waitForTimeout(200)
   const paused = await frame.evaluate(() => window.__atrium.state.renderedFrames)
   await page.waitForTimeout(700)
@@ -84,6 +97,27 @@ try {
   await page.keyboard.press('f')
   await page.waitForFunction(() => document.fullscreenElement === null)
   report.keyboardFullscreen = true
+
+  // The hero must not capture typing in the directory's search box.
+  const search = page.getByRole('searchbox', { name: 'Otsi poode ja tooteid' })
+  await search.fill('f')
+  await search.press('Space'); await search.press('f')
+  assert.equal(await search.inputValue(), 'f f')
+  assert.equal(await page.evaluate(() => document.fullscreenElement), null)
+  assert.equal(await frame.evaluate(() => window.__atrium.state.paused), false)
+  await search.fill('')
+  report.searchKeyboardUnaffected = true
+
+  await page.locator('.store-directory__footer').scrollIntoViewIfNeeded()
+  await frame.waitForFunction(() => !window.__atrium.state.active)
+  const outside = await frame.evaluate(() => window.__atrium.state.renderedFrames)
+  const outsidePolls = requests.filter(path => path === '/api/mall/live').length
+  await page.waitForTimeout(11500)
+  assert.equal(await frame.evaluate(() => window.__atrium.state.renderedFrames), outside)
+  assert.equal(requests.filter(path => path === '/api/mall/live').length, outsidePolls)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await frame.waitForFunction(() => window.__atrium.state.active)
+  report.scrolledOutStopsRenderingAndPolling = true
 
   // Inject only at this browser's HTTP boundary; no visits reach real analytics.
   let mock = { hall: 3, stores: [], state: 'live' }
@@ -112,7 +146,7 @@ try {
   await page.reload()
   const mobile = await ready(); await pure()
   assert.ok(await mobile.evaluate(() => window.__atrium.state.paused))
-  await page.screenshot({ path: 'output/mall-web/pure-live-mobile.png' })
+  await page.screenshot({ path: 'output/mall-web/live-theme-mobile.png' })
   report.mobileLayout = true; report.reducedMotion = true
   await page.route('**/kaubamaja3d/atrium/mall.js', route => route.abort())
   await page.reload()
@@ -140,7 +174,7 @@ try {
   }
   report.credentialsStayOnServer = true
   assert.equal(cspErrors.length, 0); assert.equal(errors.length, 0)
-  await writeFile('output/mall-web/pure-live-verification.json', JSON.stringify(report, null, 2))
+  await writeFile('output/mall-web/live-theme-verification.json', JSON.stringify(report, null, 2))
   console.log(JSON.stringify(report, null, 2))
 } finally {
   await browser?.close()

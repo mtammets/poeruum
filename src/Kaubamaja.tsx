@@ -232,14 +232,13 @@ function StoreDirectory() {
     }
   }, [stories.published.length])
 
-  if (theme === 'default' && presentation === null) return <main className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />
-  if (showMall) return <Suspense fallback={<main className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />}><DirectoryMall stores={stores} /></Suspense>
-
   return <StoreDirectoryLayout campaignStore={campaignStore}>
-    {theme === 'default' && !showMall && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
+    {theme === 'default' && presentation === null && <section className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />}
+    {showMall && <Suspense fallback={<section className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />}><DirectoryMall stores={stores} /></Suspense>}
+    {theme === 'default' && presentation === 'standard' && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
       : <DirectoryHero products={heroProducts} />)}
 
-    {theme === 'default' && !showMall && <div className="store-directory__marquee" aria-hidden="true">
+    {theme === 'default' && presentation === 'standard' && <div className="store-directory__marquee" aria-hidden="true">
       <div className="store-directory__marquee-track">
         {[0, 1].map((group) => <div className="store-directory__marquee-group" key={group}>
           {marqueeLoop.map((message, index) => <span key={`${group}-${index}`}>{message}<i>✦</i></span>)}

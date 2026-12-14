@@ -1,2 +1,32 @@
-.directory-mall{position:fixed;inset:0;z-index:100;background:#081321;width:100%;height:100%;height:100dvh;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;isolation:isolate;outline:none}
-.directory-mall iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;pointer-events:none}
+.directory-mall {
+  --mall-gutter: clamp(1.25rem, 3.5vw, 3.75rem);
+  position: relative;
+  width: calc(100% + var(--mall-gutter) * 2);
+  height: clamp(28rem, 42vw, 42rem);
+  margin: 0 calc(-1 * var(--mall-gutter));
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #081321;
+}
+
+.directory-mall iframe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+
+.directory-mall:focus-visible { outline: 2px solid #e5f25a; outline-offset: -4px; }
+.directory-mall:fullscreen { width: 100%; height: 100dvh; margin: 0; }
+.directory-mall::backdrop { background: #081321; }
+
+@media (max-width: 40rem) {
+  .directory-mall { --mall-gutter: .85rem; height: clamp(25rem, 64svh, 32rem); }
+  .directory-mall:fullscreen { height: 100dvh; }
+}
