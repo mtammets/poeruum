@@ -1,5 +1,7 @@
 # Poeruum
 
+3D-kaubamaja veebiversiooni arendus: [käivitamine ja admini valik](docs/kaubamaja-web-development.md).
+
 Poeruum on Eesti väikeettevõtjale mõeldud e-poeplatvorm. Rakendus ühendab
 poe loomise ja halduse, avaliku storefront'i, Stripe'i maksed, tarne,
 tellimused, klienditoe ning administraatori tööriistad.

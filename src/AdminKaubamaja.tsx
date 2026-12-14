@@ -4,9 +4,10 @@ import AdminDirectoryAnalytics from './AdminDirectoryAnalytics'
 import AdminHomepageShowcase from './AdminHomepageShowcase'
 import AdminStories from './AdminStories'
 import AdminDirectoryCampaign from './AdminDirectoryCampaign'
+import AdminDirectoryPresentation from './AdminDirectoryPresentation'
 import './directoryAnalytics.css'
 
-const tabs = [['stats', 'Statistika'], ['order', 'Poodide järjekord'], ['homepage', 'Avalehe eelvaade'], ['stories', 'Poeruumi lood'], ['campaign', 'Kampaania']] as const
+const tabs = [['stats', 'Statistika'], ['order', 'Poodide järjekord'], ['homepage', 'Avalehe eelvaade'], ['stories', 'Poeruumi lood'], ['campaign', 'Kampaania'], ['presentation', 'Veebivaade']] as const
 
 export default function AdminKaubamaja() {
   const requested = new URLSearchParams(window.location.search).get('view')
@@ -50,6 +51,9 @@ export default function AdminKaubamaja() {
     </div>
     <div id="directory-panel-campaign" role="tabpanel" aria-labelledby="directory-tab-campaign" hidden={tab !== 'campaign'}>
       {visited.has('campaign') && <AdminDirectoryCampaign />}
+    </div>
+    <div id="directory-panel-presentation" role="tabpanel" aria-labelledby="directory-tab-presentation" hidden={tab !== 'presentation'}>
+      {visited.has('presentation') && <AdminDirectoryPresentation />}
     </div>
   </div>
 }

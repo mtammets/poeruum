@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { StoreDirectoryEntry } from '../shared/store-directory.mjs'
 import { formatStoreDirectoryPrice, getStoreDirectoryHighlights, getStoreDirectoryVisitUrl, normalizeStoreDirectoryCatalog, storeDirectoryExamples } from '../shared/store-directory.mjs'
 import { getHoroscopeShareMetadata, getHoroscopeSignFromLocation } from '../shared/horoscope-share.mjs'
@@ -20,6 +20,9 @@ import { useDirectoryTheme } from './lib/directoryTheme'
 import DirectoryCampaignProvider from './DirectoryCampaignProvider'
 import KrukStoreCard from './themes/black-friday/KrukStoreCard'
 import KrukModelAd from './themes/black-friday/KrukModelAd'
+import useDirectoryPresentation from './useDirectoryPresentation'
+
+const DirectoryMall = lazy(() => import('./DirectoryMall'))
 
 const directoryUrl = 'https://kaubamaja.poeruum.ee/'
 const directoryName = 'Poeruumi Kaubamaja'
@@ -104,6 +107,8 @@ export default function Kaubamaja() {
 function StoreDirectory() {
   const stories = useDirectoryStories()
   const { theme } = useDirectoryTheme()
+  const presentation = useDirectoryPresentation()
+  const showMall = presentation === '3d' && theme === 'default'
   const isBlackFriday = theme === 'black-friday'
   const featuredStory = theme === 'default' ? stories.published[0] : undefined
   const storyAnchorHandled = useRef(false)
@@ -227,10 +232,11 @@ function StoreDirectory() {
   }, [stories.published.length])
 
   return <StoreDirectoryLayout campaignStore={campaignStore}>
-    {theme === 'default' && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
+    {showMall && <Suspense fallback={<p role="status">Laadin kaubamajavaadet…</p>}><DirectoryMall stores={stores} /></Suspense>}
+    {theme === 'default' && !showMall && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
       : <DirectoryHero products={heroProducts} />)}
 
-    {theme === 'default' && <div className="store-directory__marquee" aria-hidden="true">
+    {theme === 'default' && !showMall && <div className="store-directory__marquee" aria-hidden="true">
       <div className="store-directory__marquee-track">
         {[0, 1].map((group) => <div className="store-directory__marquee-group" key={group}>
           {marqueeLoop.map((message, index) => <span key={`${group}-${index}`}>{message}<i>✦</i></span>)}

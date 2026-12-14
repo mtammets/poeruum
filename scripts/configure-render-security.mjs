@@ -28,7 +28,7 @@ const CSP = [
     'https://aks.geoportaal.ee',
     'https://www.omniva.ee',
   ].join(' '),
-  'frame-src https://challenges.cloudflare.com https://connect-js.stripe.com https://js.stripe.com https://*.stripe.com',
+  "frame-src 'self' https://challenges.cloudflare.com https://connect-js.stripe.com https://js.stripe.com https://*.stripe.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   'upgrade-insecure-requests',
@@ -41,6 +41,8 @@ export const SECURITY_HEADERS = [
   { path: '/*', name: 'X-Content-Type-Options', value: 'nosniff' },
   { path: '/*', name: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { path: '/*', name: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  { path: '/kaubamaja3d/atrium/index.html', name: 'Content-Security-Policy', value: CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") },
+  { path: '/kaubamaja3d/atrium/index.html', name: 'X-Frame-Options', value: 'SAMEORIGIN' },
 ]
 
 const required = (name) => {

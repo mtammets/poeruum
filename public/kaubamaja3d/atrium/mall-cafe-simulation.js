@@ -1,0 +1,165 @@
+import {route} from './mall-layout.js';
+import {cafeRoute, cafeWalkable, escalatorSurface, ESCALATOR_SPEED, CAFE_FLOOR, sameLevel} from './mall-cafe-layout.js';
+import {smooth, visualPosition} from './mall-leisure.js';
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// Cafe chairs already block their footprint. A seated guest occupies the
+// chair, not the standing approach point in the narrow aisle behind it.
+const occupied = a => a.cafeVisit && a.seat ? {...visualPosition(a), radius:a.radius} : a;
+
+// Upstairs activities belong to the existing visitor, never to invented traffic.
+export class CafeVisits {
+  constructor(simulation) {this.sim = simulation; this.ticket = 0;}
+  visit(a, {tour=false}={}) {
+    const sim = this.sim, cafe = sim.layout.cafe;
+    if (!cafe || a.cafeVisit || a.upperVisit || a.builder || a.inside || a.sit || a.intent.storeId) return false;
+    if(sim.people.filter(b=>b.cafeVisit||b.upperVisit).length>=6)return false;
+    const seats = cafe.seats.filter(s => !sim.people.some(b => b.cafeVisit?.seat.id === s.id));
+    const seat = tour?{id:'gallery:'+a.id,...sim.layout.upper.handoff}:seats[a.seed % Math.max(1, seats.length)];
+    if (!seat) return false;
+    const entry = cafe.escalators[0].lower;
+    const path=route(sim.layout,a,entry);if(!path.length)return false;
+    sim.send(a,entry,'to_cafe',path);
+    a.cafeVisit = {seat, tour, mode: 'seat', after: null, blocked: 0, ticket: null};
+    a.targetShop = null; a.focusProduct = null;
+    return true;
+  }
+  prepare() {
+    const sim = this.sim, lane = sim.layout.cafe.escalators[0], actors = sim.people;
+    const queue = actors.filter(a => a.cafeVisit && (a.phase === 'to_cafe' || a.phase === 'route_wait' && a.resumePhase === 'to_cafe'));
+    // Simultaneous requests join in physical approach order. An actor across
+    // the atrium must not reserve the head while closer visitors fence it in.
+    for(const a of queue.filter(a=>a.cafeVisit.ticket===null).sort((a,b)=>distance(a,lane.lower)-distance(b,lane.lower)))a.cafeVisit.ticket=this.ticket++;
+    queue.sort((a,b)=>a.cafeVisit.ticket-b.cafeVisit.ticket);
+    const busy = actors.some(a => a.transport === 'up' && distance(a, lane.lower) < 2.2);
+    queue.forEach((a, i) => {
+      const boarding = i === 0 && !busy, position = i - (busy ? 0 : 1);
+      const goal = boarding ? lane.lower : {x: lane.x - Math.floor(position / 3) * 1.6, z: lane.lower.z + 1.6 + position % 3 * 1.45};
+      const key = goal.x + ':' + goal.z;
+      a.cafeVisit.boardNow = boarding;
+      if (a.cafeVisit.queueKey !== key) {a.cafeVisit.queueKey = key; sim.send(a, goal, 'to_cafe');}
+    });
+    // Keep a line on the open side of the cafe. Several departures aiming
+    // at the same landing otherwise surround each other and cannot board.
+    const down = sim.layout.cafe.escalators[1];
+    const leaving = actors.filter(a => a.phase === 'cafe_walk' && a.cafeVisit?.mode === 'exit')
+      .sort((a, b) => a.cafeVisit.exitTicket - b.cafeVisit.exitTicket);
+    const downBusy = actors.some(a => a.transport === 'down' && distance(a, down.upper) < 1.8);
+    const waiting = sim.layout.cafe.downWaiting;
+    leaving.forEach((a, i) => {
+      const boarding = i === 0 && !downBusy, position = i - (downBusy ? 0 : 1);
+      const [x,z] = boarding ? [down.upper.x,down.upper.z] : waiting[position];
+      a.cafeVisit.downBoardNow = boarding;
+      if (a.goal?.x !== x || a.goal?.z !== z) this.walk(a, {x,z});
+    });
+  }
+  redirect(a, goal, phase) {
+    if(this.sim.upper.redirect(a,goal,phase))return true;
+    const visit = a.cafeVisit;
+    if (!visit || phase === 'to_cafe' || phase === 'route_wait' && a.resumePhase === 'to_cafe') return false;
+    if (a.phase === 'to_cafe' || a.phase === 'route_wait' && a.resumePhase === 'to_cafe') {a.cafeVisit = null; return false;}
+    visit.after = {goal, phase};
+    if (a.transport || visit.mode === 'exit') return true;
+    this.leave(a);
+    return true;
+  }
+  leave(a) {
+    const visit = a.cafeVisit;
+    visit.mode = 'exit';
+    visit.exitTicket ??= this.ticket++;
+    if (a.sit > 0) {a.phase = 'cafe_rising'; a.transitionAt = this.sim.time; a.sitFrom = a.sit; a.path = [];}
+    else {a.seat = null; a.leisure = null; this.walk(a, this.sim.layout.cafe.escalators[1].upper);}
+  }
+  walk(a, goal) {
+    a.goal = goal; a.phase = 'cafe_walk'; a.moving = false;
+    a.path = cafeRoute(this.sim.layout.cafe, a, goal);
+    a.cafeVisit.blocked = 0;
+  }
+  board(a, lane, actors) {
+    const entry = lane.direction === 1 ? lane.lower : lane.upper;
+    if (actors.some(b => b !== a && b.transport === lane.id && distance(b, entry) < 1.8)) return;
+    a.phase = lane.direction === 1 ? 'escalator_up' : 'escalator_down';
+    a.transport = lane.id; a.moving = false; a.path = []; a.angle = lane.direction === 1 ? Math.PI : 0;
+    a.floorHeight = lane.direction === 1 ? .065 : CAFE_FLOOR;
+  }
+  step(a, dt, actors) {
+    const v = a.cafeVisit;
+    if (!v) return false;
+    const sim = this.sim, cafe = sim.layout.cafe;
+    if (a.phase === 'route_wait') return false;
+    if (a.phase === 'to_cafe') {
+      if (a.path.length) return false;
+      if (v.boardNow) this.board(a, cafe.escalators[0], actors);
+      return true;
+    }
+    a.moving = false;
+    if (a.transport) {
+      const lane = cafe.escalators.find(e => e.id === a.transport), end = lane.direction === 1 ? lane.upper : lane.lower;
+      const z = a.z - lane.direction * Math.min(Math.abs(end.z - a.z), ESCALATOR_SPEED * dt);
+      const candidate = {...a, x: lane.x, z, floorHeight: escalatorSurface(z, sim.time, lane.direction)};
+      if (actors.some(b => b !== a && sameLevel(candidate, b) && distance(candidate, occupied(b)) < a.radius + b.radius + .045)) return true;
+      a.x = candidate.x; a.z = z; a.floorHeight = candidate.floorHeight;
+      if (Math.abs(z - end.z) < .001) {
+        a.transport = null;
+        if (lane.direction === 1) {
+          a.floorHeight = CAFE_FLOOR;
+          if (v.after) this.leave(a); else if(v.tour) sim.upper.arrive(a,v); else this.walk(a, v.seat);
+        } else {
+          const after = v.after;
+          a.cafeVisit = null; a.floorHeight = undefined; a.seat = null; a.sit = 0; a.leisure = null; a.lastCafe = sim.time;
+          if (after && !['to_shop','waiting_shop','to_info','waiting_info'].includes(after.phase)) sim.send(a, after.goal, after.phase); else sim.sendToIntent(a);
+        }
+      }
+      return true;
+    }
+    if (a.phase === 'cafe_settling') {
+      a.sit = smooth((sim.time - a.transitionAt) / 1.2);
+      if (a.sit === 1) {a.phase = 'cafe_seated'; a.leisure = 'rest'; a.waitUntil = sim.time + 24 + a.seed % 13; sim.onMoment({type: 'leisure', actor: a});}
+      return true;
+    }
+    if (a.phase === 'cafe_seated') {
+      if (sim.time >= a.waitUntil) this.leave(a);
+      return true;
+    }
+    if (a.phase === 'cafe_rising') {
+      const sit = a.sitFrom * (1 - smooth((sim.time - a.transitionAt) / 1.5)), next = visualPosition({...a, sit});
+      if(actors.some(b=>b!==a&&sameLevel(a,b)&&distance(next,occupied(b))<a.radius+b.radius+.045)){a.transitionAt+=dt;return true;}
+      a.sit = sit;
+      if (a.sit === 0) {a.seat = null; a.leisure = null; this.walk(a, cafe.escalators[1].upper);}
+      return true;
+    }
+    if (a.phase !== 'cafe_walk') return false;
+    if (!a.path.length) {
+      if (distance(a, a.goal) > .08) {
+        v.blocked += dt;
+        if (v.blocked > 1) {a.path = cafeRoute(cafe, a, a.goal, actors.filter(b => b !== a && sameLevel(a, b)).map(occupied)); v.blocked = 0;}
+      } else if (v.mode === 'exit') {if (v.downBoardNow) this.board(a, cafe.escalators[1], actors);}
+      else {a.seat = v.seat; a.sit = 0; a.angle = v.seat.angle; a.phase = 'cafe_settling'; a.transitionAt = sim.time;}
+      return true;
+    }
+    const next = a.path[0], d = distance(a, next);
+    if (d < .025) {a.path.shift(); return true;}
+    const heading = Math.atan2(next.x - a.x, next.z - a.z), length = Math.min(d, dt * 1.25);
+    for (const offset of [0, .35, -.35, .7, -.7, 1.1, -1.1]) {
+      const angle = heading + offset, x = a.x + Math.sin(angle) * length, z = a.z + Math.cos(angle) * length;
+      if (!cafeWalkable(cafe, x, z, a.radius)) continue;
+      if (actors.some(b => b !== a && sameLevel(a, b) && distance({x,z},occupied(b)) < a.radius + b.radius + .045)) continue;
+      a.x = x; a.z = z; a.walked += length; a.moving = true;
+      a.angle += Math.atan2(Math.sin(angle - a.angle), Math.cos(angle - a.angle)) * Math.min(1, dt * 7);
+      v.blocked = 0; return true;
+    }
+    v.blocked += dt;
+    if (v.blocked > 1.5) {
+      const path = cafeRoute(cafe, a, a.goal, actors.filter(b => b !== a && sameLevel(a, b)).map(occupied));
+      if (path.length) a.path = path;
+      v.blocked = 0;
+    }
+    return true;
+  }
+  setLayout() {
+    for (const a of this.sim.people) if (a.cafeVisit) {
+      if(!a.cafeVisit.tour)a.cafeVisit.seat = this.sim.layout.cafe.seats.find(s => s.id === a.cafeVisit.seat.id);
+      if (a.seat) a.seat = a.cafeVisit.seat;
+      if (a.phase === 'cafe_walk') this.walk(a, a.cafeVisit.mode === 'exit' ? this.sim.layout.cafe.escalators[1].upper : a.cafeVisit.seat);
+    }
+  }
+}

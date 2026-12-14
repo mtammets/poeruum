@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   {
-    ignores: ['.local-backups/**', 'test-results/**', 'playwright-report/**', 'coverage/**', 'dist/**', 'dist-company-preview/**', 'node_modules/**', 'output/**', 'vite.config.d.ts', 'vite.config.js'],
+    ignores: ['.local-backups/**', 'test-results/**', 'playwright-report/**', 'coverage/**', 'dist/**', 'dist-company-preview/**', 'node_modules/**', 'output/**', 'vite.config.d.ts', 'vite.config.js', 'public/kaubamaja3d/vendor/**', 'public/kaubamaja3d/atrium/**'],
   },
   {
     ...js.configs.recommended,

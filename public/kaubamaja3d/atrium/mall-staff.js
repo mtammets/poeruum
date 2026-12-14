@@ -1,0 +1,117 @@
+import {route,clearPath} from './mall-layout.js';
+import {browsingWalkable,smooth,visualPosition} from './mall-leisure.js';
+import {browsingRoute} from './mall-browsing.js';
+import {upperWalkable,upperRoute,upperClear} from './mall-upper-layout.js';
+import {CAFE_FLOOR,sameLevel} from './mall-cafe-layout.js';
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const job=(id,x,z,look,task='check')=>({id,x,z,look,task});
+
+export function staffJobs(layout,role){
+  if(role==='barista')return[
+    job('coffee',-11.2,-17.05,{x:-11.2,z:-18.5},'serve'),
+    job('west-table',-11.2,-14,{x:-13,z:-14},'collect'),
+    job('counter-end',-6,-17.05,{x:-7.1,z:-18.3},'serve'),
+    job('east-table',-6.9,-14,{x:-8.5,z:-14},'collect')
+  ];
+  if(role==='gallery')return[
+    job('west-window',-14.3,7.7,{x:-14.3,z:11}),
+    job('west-gallery',-14.3,-8.1,{x:-12.5,z:-7}),
+    job('rear-gallery',0,-18.2,{x:0,z:-17}),
+    job('east-window',14.3,7.7,{x:14.3,z:11}),
+    job('east-gallery',14.3,3,{x:12.5,z:3}),
+    job('rear-return',0,-18.2,{x:0,z:-17})
+  ];
+  return[
+    job('front-west',-7.1,7.2,{x:-8.5,z:7.6}),
+    job('west-aisle',-10.2,2.4,{x:-12.5,z:2.4}),
+    job('west-display',-5.3,6.5,{x:-8.5,z:7.6}),
+    job('front-east',3.4,7.4,{x:8.5,z:7.6}),
+    job('east-display',10.3,7.2,{x:8.5,z:7.6}),
+    job('entrance-check',3.4,6.4,{x:0,z:10.6})
+  ];
+}
+
+// Permanent house staff has no visitor session, heartbeat or analytics event.
+// Its actors share physical clearance with guests, but not their camera focus.
+export class MallStaff{
+  constructor({canRelocate=()=>true}={}){
+    this.time=0;this.canRelocate=canRelocate;
+    this.workers=['barista','floor','gallery'].map((role,i)=>({id:'ambient:'+role,staff:role,seed:[263,318,477][i],scale:1.4,radius:.56,
+      floorHeight:role==='floor'?.065:CAFE_FLOOR,angle:0,walked:0,moving:false,phase:'staff_task',path:[],jobIndex:0,completed:0,blocked:0,progressAt:0,speed:[1.08,1.12,1.02][i]}));
+  }
+  free(a,x,z){return a.staff==='floor'?browsingWalkable(this.layout,x,z,a.radius):upperWalkable(this.layout.upper,x,z,a.radius);}
+  plan(a,goal,obstacles=[]){
+    if(a.staff!=='floor')return upperRoute(this.layout.upper,a,goal,obstacles);
+    return browsingRoute(this.layout,a,goal,route(this.layout,a,goal,obstacles,browsingWalkable),false);
+  }
+  clear(a,p,q){return a.staff==='floor'?clearPath(this.layout,p,q,a.radius):upperClear(this.layout.upper,p,q,a.radius);}
+  setLayout(layout){
+    this.layout=layout;
+    for(const a of this.workers){
+      a.jobs=staffJobs(layout,a.staff).filter(p=>this.free(a,p.x,p.z));
+      if(!a.jobs.length)continue;
+      if(a.x===undefined||!this.free(a,a.x,a.z)&&this.canRelocate(a)){
+        Object.assign(a,{x:a.jobs[0].x,z:a.jobs[0].z,jobIndex:0,path:[],phase:'staff_task',task:a.jobs[0].task,goal:a.jobs[0],started:this.time,waitUntil:this.time+4+(a.seed%5)});
+        a.progressPosition={x:a.x,z:a.z};
+      }else if(a.path.length){const goal=a.jobs.find(p=>p.id===a.goal?.id)||a.jobs[0];a.goal=goal;a.path=this.plan(a,goal);}
+    }
+  }
+  next(a,others){
+    for(let i=0;i<a.jobs.length;i++){
+      a.jobIndex=(a.jobIndex+1)%a.jobs.length;const goal=a.jobs[a.jobIndex];
+      if(others.some(b=>distance(goal,visualPosition(b))<a.radius+b.radius+.3))continue;
+      const path=this.plan(a,goal,others.map(b=>({...visualPosition(b),radius:b.radius})));if(!path.length)continue;
+      a.goal=goal;a.path=path;a.phase='staff_walk';a.blocked=0;a.progressAt=this.time;a.progressPosition={x:a.x,z:a.z};return;
+    }
+    a.phase='staff_wait';a.path=[];a.waitUntil=this.time+2.5;
+  }
+  advance(dt,visitors=[],obstacles=[]){
+    let remaining=Math.min(Math.max(0,dt),.2);
+    while(remaining>0){const step=Math.min(remaining,.025);this.step(step,visitors,obstacles);remaining-=step;}
+  }
+  step(dt,visitors,obstacles){
+    this.time+=dt;if(!this.layout)return;
+    for(const a of this.actors){
+      a.moving=false;
+      const others=[...visitors,...this.actors,...obstacles].filter(b=>b!==a&&sameLevel(a,b));
+      const turn=heading=>{a.angle+=Math.atan2(Math.sin(heading-a.angle),Math.cos(heading-a.angle))*Math.min(1,dt*5);};
+      if(!a.path.length){
+        if(a.phase==='staff_walk'){
+          a.phase='staff_task';a.task=a.goal.task;a.started=this.time;a.waitUntil=this.time+(a.staff==='barista'?7:4)+((a.seed+a.completed*7)%7);a.completed++;
+        }
+        if(a.goal?.look)turn(Math.atan2(a.goal.look.x-a.x,a.goal.look.z-a.z));
+        if(this.time>=a.waitUntil)this.next(a,others);
+        continue;
+      }
+      let next=a.path[0],d=distance(a,next);
+      if(d<.035&&(a.path.length===1||this.clear(a,a,a.path[1]))){a.path.shift();if(!a.path.length)continue;next=a.path[0];d=distance(a,next);}
+      const heading=Math.atan2(next.x-a.x,next.z-a.z),length=Math.min(d,a.speed*dt);
+      let moved=false;
+      for(const offset of[0,.4,-.4,.8,-.8,1.15,-1.15]){
+        const angle=heading+offset,p={x:a.x+Math.sin(angle)*length,z:a.z+Math.cos(angle)*length};
+        if(!this.free(a,p.x,p.z)||others.some(b=>distance(p,b)<a.radius+b.radius+.045||distance(p,visualPosition(b))<a.radius+b.radius+.045))continue;
+        a.x=p.x;a.z=p.z;a.walked+=length;a.moving=true;a.blocked=0;turn(angle);moved=true;break;
+      }
+      if(!moved)a.blocked+=dt;
+      if(this.time-a.progressAt>1.8){
+        if(distance(a,a.progressPosition)<.3){
+          const path=this.plan(a,a.goal,others.map(b=>({...visualPosition(b),radius:b.radius})));
+          if(path.length)a.path=path;else this.next(a,others);
+        }
+        a.progressAt=this.time;a.progressPosition={x:a.x,z:a.z};
+      }
+      if(a.blocked>3)this.next(a,others);
+    }
+  }
+  get actors(){return this.workers.filter(a=>a.x!==undefined&&a.jobs?.length);}
+  get state(){return this.actors.map(a=>({id:a.id,role:a.staff,x:a.x,z:a.z,floorHeight:a.floorHeight,phase:a.phase,task:a.task,moving:a.moving,completed:a.completed,goal:a.goal?.id}));}
+}
+
+export function staffPose(a,time){
+  if(!a.staff)return null;
+  const age=time-(a.started??time),duration=(a.waitUntil??time)-(a.started??time),working=a.phase==='staff_task';
+  const amount=working?smooth(age/.8)*smooth((duration-age)/.8):0;
+  if(a.staff==='barista')return{amount,pitch:amount*.15,
+    left:{x:-.23,y:1.1,z:.48},right:{x:.23+Math.sin(age*2)*.07*amount,y:1.1+Math.sin(age*1.6)*.04*amount,z:.48+amount*.1},tray:true};
+  return{amount,pitch:amount*.18,left:{x:-.13,y:1.02,z:.35},right:{x:.13+Math.sin(age*2.7)*.035*amount,y:1.07,z:.38},clipboard:true};
+}

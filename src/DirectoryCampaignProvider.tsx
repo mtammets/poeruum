@@ -18,7 +18,8 @@ export default function DirectoryCampaignProvider({ children }: { children: Reac
   const preview = directoryPreviewTheme(window.location.search, import.meta.env.DEV, verifiedAdmin)
 
   useEffect(() => {
-    if (import.meta.env.DEV || !supabase || !new URLSearchParams(window.location.search).has('theme')) return
+    const parameters = new URLSearchParams(window.location.search)
+    if (import.meta.env.DEV || !supabase || (!parameters.has('theme') && !parameters.has('mall'))) return
     const client = supabase
     let active = true
     let generation = 0
