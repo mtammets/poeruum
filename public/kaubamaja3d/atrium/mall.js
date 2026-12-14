@@ -1,4 +1,5 @@
 import {LivePopulation} from './live-population.js';
+import {makeBuildingLayout,validBuilding} from './mall-building.js';
 import {browsingWalkable} from './mall-leisure.js';
 import {sceneSignature,refreshCatalogMetadata} from './mall-catalog.js';
 import {upperWalkingShots} from './mall-upper-shots.js';
@@ -27,6 +28,9 @@ const stage=createMallRenderer(document.getElementById('screen')),people=createP
 // Public website views do not connect to a provisioned Siirus/Pi device.
 const audio={activate:async()=>{},toggle(){},moment(){},update(){},state:{enabled:false}};
 const params=new URLSearchParams(location.search),testMode=false,preview=false;
+// The reviewed Pi building remains available even when the live API is offline.
+let buildingPlan=await fetch('./building-plan.json').then(r=>{if(!r.ok)throw Error('Building unavailable');return r.json();});
+if(!validBuilding(buildingPlan))throw Error('Invalid building plan');
 let hostActive=true,renderCount=0;
 const livePopulation=new LivePopulation();let liveActivity=null,lastLiveTick=-1;
 const notify=(type,detail={})=>{if(window.parent!==window)window.parent.postMessage({type,...detail},location.origin);};
@@ -68,11 +72,11 @@ const cleaningRobot=new MallCleaningRobot(),robotView=createCleaningRobot(stage.
 simulation.ambientObstacles=[cleaningRobot.actor];
 async function apply(data){
   latest=data;
-  const next=sceneSignature(data.stores);
-  if(next!==signature&&data.stores.length&&!rebuilding){
+  const next=JSON.stringify(buildingPlan)+sceneSignature(data.stores.toSorted((a,b)=>a.id.localeCompare(b.id)));
+  if(next!==signature&&!rebuilding){
     rebuilding=true;
     try{
-      const previous=layout.shops,nextLayout=makeLayout(data.stores,previous),nextDoors=await buildInterior(stage,nextLayout);
+      const nextLayout=makeBuildingLayout(buildingPlan,data.stores),nextDoors=await buildInterior(stage,nextLayout);
       prepareNavigation(nextLayout);prepareNavigation(nextLayout,browsingWalkable,[.56]);
       doors?.dispose();doors=nextDoors;layout=nextLayout;counters=createCounterReadings(layout);counters.refresh(counts);cleaningRobot.setLayout(layout);houseStaff.setLayout(layout);simulation.ambientObstacles=[cleaningRobot.actor,...houseStaff.actors];simulation.setLayout(layout);caretaker.setLayout(layout);robotView.draw(cleaningRobot.actor);signature=next;
       if(!ready){
@@ -85,7 +89,7 @@ async function apply(data){
     }finally{rebuilding=false;}
   }
   refreshCatalogMetadata(layout,data.stores);
-  if(liveActivity)livePopulation.update(liveActivity,Date.now(),new Set(layout.shops.map(s=>s.id)));
+  if(liveActivity)livePopulation.update(liveActivity,Date.now(),new Set(layout.shops.filter(s=>s.status==='open').map(s=>s.id)));
   if(externalTest)simulation.observe(data);
 }
 // The parent supplies only its public catalogue. No analytics, support messages,
@@ -99,12 +103,15 @@ async function drainCatalog(){
 window.addEventListener('message',event=>{
   if(event.source!==window.parent||event.origin!==location.origin)return;
   const data=event.data;
+  if(data?.type==='mall:building'&&validBuilding(data.building)&&JSON.stringify(data.building)!==JSON.stringify(buildingPlan)){
+    buildingPlan=data.building;pendingCatalog=pendingCatalog||latest?.stores||[];void drainCatalog();
+  }
   if(data?.type==='mall:catalog'&&Array.isArray(data.stores)){
     pendingCatalog=data.stores.filter(s=>s&&typeof s.id==='string'&&typeof s.name==='string'&&s.status==='open'&&Array.isArray(s.products)).slice(0,100);
     void drainCatalog();
   }
   if(data?.type==='mall:activity'){
-    liveActivity=data.activity;livePopulation.update(liveActivity,Date.now(),new Set(layout.shops.map(s=>s.id)));lastLiveTick=-1;
+    liveActivity=data.activity;livePopulation.update(liveActivity,Date.now(),new Set(layout.shops.filter(s=>s.status==='open').map(s=>s.id)));lastLiveTick=-1;
   }
   if(data?.type==='mall:playback'){
     hostActive=data.active===true;paused=data.paused===true;

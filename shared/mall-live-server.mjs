@@ -1,9 +1,46 @@
 import { createHash } from 'node:crypto'
+import initialBuilding from '../public/kaubamaja3d/atrium/building-plan.json' with { type: 'json' }
+import roomBindings from './mall-building-bindings.json' with { type: 'json' }
+import { makeLayout } from '../public/kaubamaja3d/atrium/mall-layout.js'
+import { cornerRole } from '../public/kaubamaja3d/atrium/mall-corner-layout.js'
+import { isArgentum } from '../public/kaubamaja3d/atrium/mall-info-layout.js'
 
 const MAX_SOURCE_AGE = 35000
 const MAX_PEOPLE = 10000
 const publicId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(value)
 const empty = () => ({ version: 1, state: 'unavailable', observedAt: null, hall: 0, stores: [] })
+
+// Reuse the Pi layout generator with the complete room list. Only geometry and
+// published tenant IDs leave the server; draft names, IDs and products do not.
+export function createMallBuildingProjector() {
+  // These server-only bindings keep the reviewed rooms stable after a restart,
+  // even when publishing a shop changes the order of the source catalogue.
+  let previous = initialBuilding.rooms.map(room => ({ ...room, id: roomBindings[room.id], roomId: room.id, slug: room.role || '',
+    status: 'construction', product_count: 0, products: [] }))
+  return stores => {
+    if (!Array.isArray(stores) || !stores.length || stores.length > 200) return null
+    const seen = new Set(), rooms = [], existing = new Map(previous.map(room => [room.id, room]))
+    for (const store of stores) {
+      if (!publicId(store?.id) || seen.has(store.id) || !['open', 'construction'].includes(store.status)) return null
+      seen.add(store.id)
+      const count = Math.max(Number(store.product_count) || 0, Array.isArray(store.products) ? store.products.length : 0)
+      rooms.push({ id: store.id, roomId: existing.get(store.id)?.roomId, slug: cornerRole(store) || (isArgentum(store) ? 'argentum-estonicum' : ''),
+        status: store.status, product_count: Math.max(0, Math.min(80, count)), products: [] })
+    }
+    // Removing a tenant does not demolish its room or connecting corridors.
+    rooms.push(...previous.filter(room => !seen.has(room.id)).map(room => ({ ...room, status: 'construction' })))
+    if (rooms.length > 200) return null
+    const fixed = { rooms: previous.map(room => ({ ...room, id: room.roomId })) }
+    const layout = makeLayout(rooms, previous, fixed)
+    for (const room of layout.shops) room.roomId ||= `room-${room.slot}`
+    previous = layout.shops
+    return { version: 1, rooms: layout.shops.toSorted((a, b) => a.slot - b.slot).map(room => ({
+      id: `room-${room.slot}`, storeId: room.status === 'open' ? room.id : null,
+      role: cornerRole(room) || (isArgentum(room) ? 'argentum-estonicum' : null),
+      slot: room.slot, x: room.x, z: room.z, angle: room.angle, width: room.width, depth: room.depth, wing: room.wing,
+    })) }
+  }
+}
 
 // Only counts for published shops leave this server. In particular, never
 // forward visitor IDs, product views, support activity or device credentials.
@@ -35,13 +72,17 @@ export function aggregateMallActivity(scene, now = Date.now()) {
 
 export function createMallLiveService({ readScene, now = Date.now, ttl = 10000 }) {
   let cached = empty(), pending = null, refreshAt = 0, failures = 0, reads = 0
+  let building = initialBuilding
+  const projectBuilding = createMallBuildingProjector()
   async function get() {
     if (pending) return pending
     if (now() < refreshAt) return cached
     pending = (async () => {
       try {
         reads++
-        cached = aggregateMallActivity(await readScene(), now())
+        const scene = await readScene()
+        cached = aggregateMallActivity(scene, now())
+        if (cached.state === 'live') building = projectBuilding(scene.stores) || building
         failures = cached.state === 'live' ? 0 : failures + 1
       } catch {
         // Never expose backend exceptions or keep presenting an old visit as live.
@@ -52,7 +93,7 @@ export function createMallLiveService({ readScene, now = Date.now, ttl = 10000 }
     })()
     try { return await pending } finally { pending = null }
   }
-  return { get, get diagnostics() { return { reads, refreshAt, failures } } }
+  return { get, async getBuilding() { await get(); return building }, get diagnostics() { return { reads, refreshAt, failures } } }
 }
 
 export function configuredMallLiveService(env) {
@@ -70,11 +111,11 @@ export function configuredMallLiveService(env) {
   } })
 }
 
-export async function serveMallLive(req, res, service) {
+async function serveSnapshot(req, res, read) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' }); res.end(); return
   }
-  const value = await service.get(), body = JSON.stringify(value)
+  const value = await read(), body = JSON.stringify(value)
   const etag = `"${createHash('sha256').update(body).digest('hex').slice(0, 24)}"`
   const headers = {
     'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=5, s-maxage=10',
@@ -83,3 +124,6 @@ export async function serveMallLive(req, res, service) {
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); res.end(); return }
   res.writeHead(200, headers); res.end(req.method === 'HEAD' ? null : body)
 }
+
+export const serveMallLive = (req, res, service) => serveSnapshot(req, res, () => service.get())
+export const serveMallBuilding = (req, res, service) => serveSnapshot(req, res, () => service.getBuilding())

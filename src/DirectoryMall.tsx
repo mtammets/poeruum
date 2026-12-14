@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { StoreDirectoryEntry } from '../shared/store-directory.mjs'
-import type { MallActivity } from '../shared/mall-live-server.mjs'
+import type { MallActivity, MallBuilding } from '../shared/mall-live-server.mjs'
 import { publicMallCatalog } from './lib/directoryPresentation'
 import { DirectoryMallRadio } from './lib/directoryMallRadio'
 import useSceneFullscreen from './themes/christmas/useChristmasFullscreen'
@@ -23,8 +23,9 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [activity, setActivity] = useState<MallActivity | null>(null)
+  const [building, setBuilding] = useState<MallBuilding | null>(null)
   const catalog = useMemo(() => publicMallCatalog(stores), [stores])
-  const mounted = near && catalog.length > 0
+  const mounted = near
 
   useEffect(() => {
     if (!media.current) return
@@ -64,10 +65,16 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
       controller = new AbortController()
       const timeout = window.setTimeout(() => controller?.abort(), 7000)
       try {
-        const response = await fetch('/api/mall/live', { signal: controller.signal, credentials: 'omit' })
-        if (!response.ok) throw Error('Live unavailable')
-        const value = await response.json() as MallActivity
-        if (!stopped) setActivity(value?.version === 1 && ['live', 'unavailable'].includes(value.state) ? value : unavailable)
+        const [live, plan] = await Promise.allSettled(['/api/mall/live', '/api/mall/building'].map(async url => {
+          const response = await fetch(url, { signal: controller!.signal, credentials: 'omit' })
+          if (!response.ok) throw Error('Mall source unavailable')
+          return response.json()
+        }))
+        if (!stopped) {
+          const value = live.status === 'fulfilled' ? live.value as MallActivity : unavailable
+          setActivity(value?.version === 1 && ['live', 'unavailable'].includes(value.state) ? value : unavailable)
+          if (plan.status === 'fulfilled' && plan.value?.version === 1 && Array.isArray(plan.value.rooms)) setBuilding(plan.value as MallBuilding)
+        }
       } catch {
         if (!stopped) setActivity(unavailable)
       } finally {
@@ -83,6 +90,7 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
     if (!mounted) return
     const send = () => {
       const target = frame.current?.contentWindow
+      if (building) target?.postMessage({ type: 'mall:building', building }, window.location.origin)
       target?.postMessage({ type: 'mall:catalog', stores: catalog }, window.location.origin)
       target?.postMessage({ type: 'mall:playback', active: visible && pageVisible, paused }, window.location.origin)
       target?.postMessage({ type: 'mall:activity', activity: activity ?? unavailable }, window.location.origin)
@@ -95,7 +103,7 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
     }
     window.addEventListener('message', receive); send()
     return () => window.removeEventListener('message', receive)
-  }, [activity, catalog, mounted, pageVisible, paused, visible, attempt])
+  }, [activity, building, catalog, mounted, pageVisible, paused, visible, attempt])
 
   useEffect(() => {
     if (!mounted || !visible || !pageVisible || state !== 'loading') return

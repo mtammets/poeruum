@@ -5,7 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { normalizeClosedStore, renderClosedStoreDocument } from './shared/closed-storefront.mjs'
-import { configuredMallLiveService, serveMallLive } from './shared/mall-live-server.mjs'
+import { configuredMallLiveService, serveMallLive, serveMallBuilding } from './shared/mall-live-server.mjs'
 import { configuredMallRadioService, serveMallRadio } from './shared/mall-radio-server.mjs'
 import { getHoroscopeShareMetadata, getHoroscopeSharePath, getHoroscopeSignFromLocation } from './shared/horoscope-share.mjs'
 import { COMPANY_HOMEPAGE_HOST, COMPANY_HOMEPAGE_URL, COMPANY_HOMEPAGE_IMAGE, COMPANY_HOMEPAGE_PATH, companyHomepageMetadata, getCompanyHomepageStoreSlug, hasCompanyHomepage, isCompanyHomepagePath } from './shared/company-homepage.mjs'
@@ -446,9 +446,9 @@ createServer(async (req, res) => {
       for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
       return await serveMallRadio(req, res, mallRadio)
     }
-    if (url.pathname === '/api/mall/live') {
+    if (url.pathname === '/api/mall/live' || url.pathname === '/api/mall/building') {
       for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
-      return await serveMallLive(req, res, mallLive)
+      return await (url.pathname.endsWith('/building') ? serveMallBuilding : serveMallLive)(req, res, mallLive)
     }
     const companySlug = getCompanyHomepageStoreSlug(host)
     if (companySlug && host !== COMPANY_HOMEPAGE_HOST) return send(res, 308, null, { Location: `https://${COMPANY_HOMEPAGE_HOST}${url.pathname}${url.search}` })

@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "rooms": [
+    {
+      "id": "room-0",
+      "storeId": "9c3f64f4-d8aa-4262-bda8-b2f198b2e01f",
+      "role": "urgits",
+      "slot": 0,
+      "x": 16.25,
+      "z": -11.8,
+      "angle": 0,
+      "width": 6.6,
+      "depth": 5.18,
+      "wing": "atrium"
+    },
+    {
+      "id": "room-1",
+      "storeId": "181cd1c7-b31e-4371-a96c-1d9cc157faf3",
+      "role": "argentum-estonicum",
+      "slot": 1,
+      "x": -21.6,
+      "z": -5,
+      "angle": 0,
+      "width": 6.6,
+      "depth": 5.18,
+      "wing": "west"
+    },
+    {
+      "id": "room-2",
+      "storeId": "f3b1c1ac-af66-49c0-9f05-98f874eba71a",
+      "role": "kruk-kruk",
+      "slot": 2,
+      "x": 23.45,
+      "z": -11.8,
+      "angle": 0,
+      "width": 6.6,
+      "depth": 5.18,
+      "wing": "atrium"
+    },
+    {
+      "id": "room-3",
+      "storeId": "fea6f0e9-f7e8-430f-b6fd-3211d7ff8dc7",
+      "role": "moreamoreceramics",
+      "slot": 3,
+      "x": -8.5,
+      "z": -10,
+      "angle": 0,
+      "width": 9.8,
+      "depth": 5.6,
+      "wing": "atrium"
+    },
+    {
+      "id": "room-4",
+      "storeId": "6d22e3a5-2d75-43c3-9950-be6ab8d07a90",
+      "role": null,
+      "slot": 4,
+      "x": -12.5,
+      "z": 5.5,
+      "angle": 1.5707963267948966,
+      "width": 6.6,
+      "depth": 5.26,
+      "wing": "atrium"
+    },
+    {
+      "id": "room-5",
+      "storeId": "e46ca7db-956c-4a2d-a8c6-43fcb1454a88",
+      "role": null,
+      "slot": 5,
+      "x": 12.5,
+      "z": 5.5,
+      "angle": -1.5707963267948966,
+      "width": 6.6,
+      "depth": 5.18,
+      "wing": "atrium"
+    },
+    {
+      "id": "room-6",
+      "storeId": null,
+      "role": null,
+      "slot": 6,
+      "x": -5,
+      "z": -24.5,
+      "angle": 1.5707963267948966,
+      "width": 6.6,
+      "depth": 5.1,
+      "wing": "north"
+    },
+    {
+      "id": "room-7",
+      "storeId": null,
+      "role": null,
+      "slot": 7,
+      "x": 5,
+      "z": -24.5,
+      "angle": -1.5707963267948966,
+      "width": 6.6,
+      "depth": 5.18,
+      "wing": "north"
+    },
+    {
+      "id": "room-8",
+      "storeId": null,
+      "role": null,
+      "slot": 8,
+      "x": 28.8,
+      "z": -5,
+      "angle": 0,
+      "width": 6.6,
+      "depth": 5.1,
+      "wing": "east"
+    },
+    {
+      "id": "room-9",
+      "storeId": null,
+      "role": null,
+      "slot": 9,
+      "x": 28.8,
+      "z": 5,
+      "angle": 3.141592653589793,
+      "width": 6.6,
+      "depth": 5.1,
+      "wing": "east"
+    },
+    {
+      "id": "room-10",
+      "storeId": null,
+      "role": null,
+      "slot": 10,
+      "x": -28.8,
+      "z": -5,
+      "angle": 0,
+      "width": 6.6,
+      "depth": 5.1,
+      "wing": "west"
+    },
+    {
+      "id": "room-11",
+      "storeId": null,
+      "role": null,
+      "slot": 11,
+      "x": -28.8,
+      "z": 5,
+      "angle": 3.141592653589793,
+      "width": 6.6,
+      "depth": 5.18,
+      "wing": "west"
+    },
+    {
+      "id": "room-12",
+      "storeId": null,
+      "role": null,
+      "slot": 12,
+      "x": -5,
+      "z": -34.7,
+      "angle": 1.5707963267948966,
+      "width": 6.6,
+      "depth": 5.18,
+      "wing": "north"
+    },
+    {
+      "id": "room-13",
+      "storeId": null,
+      "role": null,
+      "slot": 13,
+      "x": 5,
+      "z": -34.7,
+      "angle": -1.5707963267948966,
+      "width": 6.6,
+      "depth": 5.1,
+      "wing": "north"
+    }
+  ]
+}

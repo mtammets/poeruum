@@ -31,6 +31,49 @@ versioonist; algfailide kontrollsummad on `public/kaubamaja3d/source.json`.
 See on iseseisev veebikoopia, mitte töötava Pi lehe raam. Pi hilisemad muudatused
 ei kandu siia automaatselt.
 
+## Hoone plaan ja avalik kataloog
+
+15.12.2026 parandati viga, kus ainult kuue avaliku poe kasutamine hoone sisendina
+eemaldas kaheksa ehitusjärgus ruumi ning sulges põhjatiiva, idatiiva ja ülakorruse
+ühenduse. Veebis on taastatud auditeeritud Pi 14 ruumiga plaan.
+
+`GET /api/mall/building` annab eraldi ruumiplaani: püsiv ruumi tunnus ja pesa,
+asukoht, pöördenurk, mõõtmed, tiib ja eripaigutuse roll. Ainult avaldatud poe puhul
+lisandub poe tunnus. Avaldamata poodide tunnused, nimed, tooted ega ehitustegevus
+ei lahku serverist. Avalik kataloog lisab ruumidele nime, logo ja tootepildid;
+puuduv või peidetud poe kirje jätab ruumi neutraalse ehitusjärgus pinnana alles.
+Kataloogi järjekord ega tootepiltide arv ei määra enam hoone plaani. Tootepildid
+mahutatakse olemasoleva ruumi seintele.
+
+Server kasutab sama täielikku `mall_display_scene` ruumiloendit ning plaani
+koostamise koodi nagu Pi lähteversioon, säilitades auditeeritud ruumide mõõdud ja
+asukohad eraldi kinnitatud plaanist. Ka allika tootekoguse muutus ei laienda neid.
+`shared/mall-building-bindings.json`
+seob auditeeritud ruumid serveris nende poodidega, et avaldamisoleku või
+allikajärjekorra muutus ei tõstaks neid serveri taaskäivitamisel ümber.
+Fail ei kuulu kliendipakki; ka Vite otsepääs failile on keelatud.
+Uued allikast lisanduvad poed saavad olemasolevate järel ruumi; puuduv üürnik
+jätab protsessi senises plaanis ruumi alles. Auditeeritud püsiplaani laiendamisel
+tuleb uuendada koos avalikku plaanifaili ja serveri ruumiseoseid, et lisandunud
+ruumide kohad säiliksid ka kõigi hilisemate allikamuutuste ja taaskäivituste järel.
+
+`public/kaubamaja3d/atrium/building-plan.json` on üle vaadatud plaani avalik
+varuvariant. Allika esialgne tõrge kasutab seda; hilisem tõrge säilitab viimase
+korrektse plaani. Ruumiplaan ja live-loendus jagavad sama lähtepäringut ning
+10-sekundilist serverivahemälu. Uut Pi ühendust ega andmebaasimigratsiooni ei lisata.
+Praegune plaanivastus on 2075 baiti ja toetab ETag-i, HEAD-i ning HTTP vahemälu.
+
+`npm run test:mall-building` võrdleb seinu, põrandaid ja ruume enne parandust Pi-st
+salvestatud kontrollandmetega. Kontrollitakse ka kõiki tiibu, infolauda,
+ülemisi sihtkohti, kataloogi peitmist/järjestamist, 80 tootega väljapanekut,
+allikatõrkeid, avaldamist, serveri taaskäivitust ja 1000 lugeja ühist lähtepäringut.
+Ülakorruse liikumiskatse kinnitab, et külastaja jõuab idapoolsele rõdule.
+`node scripts/check-mall-building.mjs` kontrollib tegelikku veebistseeni,
+telefonivaadet, võrguühenduseta varuplaani ja andmete püsimist serveris.
+Arvutivaate mõõtmisel oli pärast käivitumist 30 FPS ja kaadrivahe p95 33,4 ms;
+see mõõtmine tehti kohalikus Chrome'is, mitte Pi riistvaral.
+Tulemused ja pildid: `output/mall-layout-repair/verification.json`.
+
 ## Live-andmed ja koormus
 
 `GET /api/mall/live` annab avalike poodide külastusaktiivsuse: `version`, `state`,

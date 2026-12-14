@@ -11,12 +11,15 @@ export const toWorld=(s,x,z)=>({x:s.x+Math.cos(s.angle)*x+Math.sin(s.angle)*z,z:
 export const toLocal=(s,x,z)=>({x:Math.cos(s.angle)*(x-s.x)-Math.sin(s.angle)*(z-s.z),z:Math.sin(s.angle)*(x-s.x)+Math.cos(s.angle)*(z-s.z)});
 export function galleryFor(shop){
   const products=shop.products||[],rear=Math.min(products.length,6),frames=[],rows=products.length>54?4:products.length>30?3:2;
+  const columns=Math.ceil(Math.max(0,products.length-rear)/(rows*2));
+  // Catalogue growth changes the display density, never the fixed room walls.
+  const spacing=columns>1?Math.min(1.95,(shop.depth-2.85)/(columns-1)):1.95;
   for(let i=0;i<products.length;i++){
     let x,y,z,rotation;
     if(i<rear){const columns=Math.min(rear,3);x=((i%3)-(columns-1)/2)*1.85;y=rear>3?1.55+Math.floor(i/3)*1.95:2.45;z=-shop.depth+.16;rotation=0;}
-    else{const j=i-rear,side=j%2?1:-1,column=Math.floor(j/(2*rows)),row=Math.floor(j/2)%rows;x=side*2.99;y=rows===2?1.55+row*1.95:1.05+row*(3.3/(rows-1));z=-2.05-column*1.95;rotation=-side*Math.PI/2;}
+    else{const j=i-rear,side=j%2?1:-1,column=Math.floor(j/(2*rows)),row=Math.floor(j/2)%rows;x=side*2.99;y=rows===2?1.55+row*1.95:1.05+row*(3.3/(rows-1));z=-2.05-column*spacing;rotation=-side*Math.PI/2;}
     const normal={x:Math.sin(rotation),z:Math.cos(rotation)},spot=toWorld(shop,x+normal.x*1.4,z+normal.z*1.4);
-    frames.push({product:products[i],...toWorld(shop,x,z),localX:x,localZ:z,y,rotation:rotation+shop.angle,localRotation:rotation,width:1.55,height:i<rear||rows===2?1.65:rows===3?1.25:.85,spot:{...spot,angle:rotation+shop.angle+Math.PI}});
+    frames.push({product:products[i],...toWorld(shop,x,z),localX:x,localZ:z,y,rotation:rotation+shop.angle,localRotation:rotation,width:i<rear?1.55:Math.min(1.55,spacing*.85),height:i<rear||rows===2?1.65:rows===3?1.25:.85,spot:{...spot,angle:rotation+shop.angle+Math.PI}});
   }return frames;
 }
 function placement(slot,starts={north:24.5,east:28.8,west:28.8}){
@@ -27,12 +30,13 @@ function placement(slot,starts={north:24.5,east:28.8,west:28.8}){
   const wing=branch===1?'east':'west';
   return{x:(branch===1?1:-1)*(starts[wing]+level*10.2),z:side*5,angle:side<0?0:Math.PI,wing};
 }
-export function makeLayout(stores,previous=[]){
+export function makeLayout(stores,previous=[],building=null){
+  const rooms=new Map((building?.rooms||[]).map(r=>[r.id,r]));
   const old=new Map(previous.map(s=>[s.id,s]));let next=previous.reduce((max,s)=>Math.max(max,s.slot+1),0);
-  const shops=stores.map((s,i)=>({...s,slot:old.get(s.id)?.slot??(previous.length?next++:i)}));
+  const shops=stores.map((s,i)=>({...s,slot:rooms.get(s.roomId)?.slot??old.get(s.id)?.slot??(previous.length?next++:i)}));
   for(const s of shops){s.width=SHOP_WIDTH;
     const count=Math.max(s.product_count||0,s.products?.length||0),rows=count>54?4:count>30?3:2,columns=Math.ceil(Math.max(0,Math.min(80,count)-6)/(rows*2));
-    s.depth=Math.max(5.1+Math.min(count,6)*.08,2.7+columns*1.95,old.get(s.id)?.depth||0);
+    s.depth=rooms.get(s.roomId)?.depth??Math.max(5.1+Math.min(count,6)*.08,2.7+columns*1.95,old.get(s.id)?.depth||0);
   }
   const starts={north:24.5,east:28.8,west:28.8};
   for(const s of shops.filter(s=>s.slot>=2&&s.slot<6&&!cornerRole(s))){
@@ -41,6 +45,7 @@ export function makeLayout(stores,previous=[]){
   for(const s of shops){Object.assign(s,placement(s.slot,starts));
     configureCornerShop(s);
     configureArgentum(s);
+    const room=rooms.get(s.roomId);if(room)for(const key of['x','z','angle','width','depth','wing'])s[key]=room[key];
     s.door={x:s.x,z:s.z};s.inside=toWorld(s,0,-s.depth/2);s.gallery=s.corner?cornerGallery(s):galleryFor(s);
   }
   const floors=[{x:0,z:0,w:25.8,d:21.2,kind:'atrium'}],wings=[];
