@@ -2,6 +2,7 @@
 import {chromium,webkit,devices} from '@playwright/test';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import {checkCeilingGlass} from './check-mall-ceiling-glass.mjs';
 const profile=process.env.CEILING_PROFILE||'desktop',origin=process.env.MALL_ORIGIN||'http://kaubamaja.localhost:5177';
 const out=process.env.CEILING_OUTPUT||`output/led-ceiling-atmospheres/${profile}`;await mkdir(out,{recursive:true});
 const profiles={desktop:{engine:chromium,launch:{channel:'chrome'},options:{viewport:{width:1680,height:1050}}},phone:{engine:webkit,launch:{},options:devices['iPhone 13']},tablet:{engine:webkit,launch:{},options:devices['iPad Pro 11']}};
@@ -25,7 +26,7 @@ try{
  const show=async kind=>{const id=await frame.evaluate(kind=>__ceilingCheck.shot(kind),kind);await frame.waitForFunction(id=>__atrium.state.shot===id&&!__atrium.state.preparingShot&&!__atrium.state.quality.replacingView,id,{timeout:60000});await page.waitForTimeout(300);};
  const state=()=>frame.evaluate(()=>({ceiling:__atrium.ceiling,scene:__atrium.state,panorama:__atrium.panorama,facade:__atrium.facade,geometry:__ceilingCheck.inspect()}));
  await show('cafe');await page.waitForTimeout(3000);report.initial=await state();
- assert.equal(report.initial.geometry.count,1);assert.equal(report.initial.geometry.triangles,report.initial.ceiling.rectangles*2);assert.equal(report.initial.ceiling.videoDecoders,0);assert.equal(report.initial.geometry.transparent,true);assert.equal(report.initial.geometry.depthWrite,false);assert.equal(report.initial.geometry.usesMovie,false);assert.ok(report.initial.geometry.weather.overhead>0);assert.ok(report.initial.geometry.overheadSample.y>report.initial.ceiling.height);
+ assert.equal(report.initial.geometry.count,1);assert.equal(report.initial.geometry.triangles,report.initial.ceiling.panes*2);assert.equal(report.initial.ceiling.videoDecoders,0);assert.equal(report.initial.geometry.transparent,true);assert.equal(report.initial.geometry.depthWrite,false);assert.equal(report.initial.geometry.usesMovie,false);assert.ok(report.initial.geometry.weather.overhead>0);assert.ok(report.initial.geometry.overheadSample.y>report.initial.ceiling.height);
  for(const mode of ['wood','coffers','sky','sunset','off']){
   const before=await state();await frame.evaluate(mode=>__atrium.setCeiling(mode),mode);await frame.waitForFunction(mode=>__atrium.ceiling.scene===mode,mode);await page.waitForTimeout(300);
   const sample=await state();assert.equal(sample.scene.bakeCount,before.scene.bakeCount);assert.equal(sample.ceiling.visible,mode!=='off');assert.equal(sample.ceiling.level,mode==='off'?0:1);report.scenes.push(sample);
@@ -44,6 +45,6 @@ try{
  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await frame.waitForFunction(()=>!__atrium.state.active&&!__atrium.ceiling.active);const offscreen=await frame.evaluate(()=>__atrium.ceiling.seconds);await page.waitForTimeout(500);assert.equal(await frame.evaluate(()=>__atrium.ceiling.seconds),offscreen);
  await page.locator('.directory-mall').scrollIntoViewIfNeeded();
  for(const kind of ['overview','outside']){await show(kind);report[kind]=await state();if(kind==='outside'){assert.equal(report[kind].ceiling.visible,false);assert.equal(report[kind].panorama.playing,false);}await page.locator('.directory-mall').screenshot({path:out+'/ceiling-'+kind+'.png'});}
- assert.deepEqual(report.errors,[]);report.passed=true;
+ assert.deepEqual(report.errors,[]);report.optics=await checkCeilingGlass(context,origin);report.passed=true;
  console.log(JSON.stringify({profile,passed:true,geometry:report.initial.geometry,ceiling:report.initial.ceiling,independentCeiling:true}));
 }finally{await writeFile(out+'/ceiling-verification.json',JSON.stringify(report,null,2));await browser.close();}

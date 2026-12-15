@@ -6,7 +6,12 @@ import {UPPER_TOP} from './mall-upper-level.js';
 export const roofCutaway=shot=>shot.space!=='exterior'&&shot.height+shot.offset[1]>UPPER_TOP;
 export function roofLayout(layout){
   const skylights=joinedRectangles(layout.upper.shell.rectangles);
-  return{height:UPPER_TOP,skylights,opaque:[]};
+  const panes=[];
+  for(const s of skylights){
+    const nx=Math.max(1,Math.ceil((s.x1-s.x0)/4.8)),nz=Math.max(1,Math.ceil((s.z1-s.z0)/4.8)),dx=(s.x1-s.x0)/nx,dz=(s.z1-s.z0)/nz;
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)panes.push({x0:s.x0+i*dx+.025,x1:s.x0+(i+1)*dx-.025,z0:s.z0+j*dz+.025,z1:s.z0+(j+1)*dz-.025});
+  }
+  return{height:UPPER_TOP,glassHeight:UPPER_TOP+.13,frameBottom:UPPER_TOP+.055,skylights,panes,opaque:[]};
 }
 export function buildShopCeilings(layout,{box}){
   const ceilings=joinedRectangles(layout.shops.flatMap(shopFootprint));
@@ -48,9 +53,9 @@ export function buildMallRoof(layout,{box,glassPanel}){
   const roof=roofLayout(layout),y=roof.height;
   // The roof is glass throughout, just like the upper curtain wall.
   // No opaque backing or pale suspended panels sit behind the LED.
+  for(const p of roof.panes)glassPanel((p.x0+p.x1)/2,roof.glassHeight,(p.z0+p.z1)/2,p.x1-p.x0,p.z1-p.z0,0,'upper',Math.PI/2);
   for(const s of roof.skylights){
     const nx=Math.max(1,Math.ceil((s.x1-s.x0)/4.8)),nz=Math.max(1,Math.ceil((s.z1-s.z0)/4.8)),dx=(s.x1-s.x0)/nx,dz=(s.z1-s.z0)/nz;
-    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)glassPanel(s.x0+(i+.5)*dx,y+.13,s.z0+(j+.5)*dz,Math.max(.01,dx-.05),Math.max(.01,dz-.05),0,'upper',Math.PI/2);
     for(let i=0;i<=nx;i++)box(s.x0+i*dx,y+.12,(s.z0+s.z1)/2,.05,.13,s.z1-s.z0,'ink');
     for(let j=0;j<=nz;j++)box((s.x0+s.x1)/2,y+.12,s.z0+j*dz,s.x1-s.x0,.13,.05,'ink');
   }

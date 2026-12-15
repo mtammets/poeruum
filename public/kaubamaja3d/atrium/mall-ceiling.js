@@ -9,7 +9,8 @@ import {LED_COVERAGE_GLSL} from './led-sampling.js';
 // material textures never start another video decoder or copy a window ad.
 export function createCeiling(stage,layout){
   const plan=ceilingLayout(layout),positions=[];
-  for(const r of plan.rectangles){const p=[[r.x0,plan.height,r.z0],[r.x1,plan.height,r.z0],[r.x1,plan.height,r.z1],[r.x0,plan.height,r.z1]];for(const i of[0,1,2,0,2,3])positions.push(...p[i]);}
+  // Match each glass pane; mullions stay in front of the LED, never under it.
+  for(const r of plan.panes){const p=[[r.x0,plan.height,r.z0],[r.x1,plan.height,r.z0],[r.x1,plan.height,r.z1],[r.x0,plan.height,r.z1]];for(const i of[0,1,2,0,2,3])positions.push(...p[i]);}
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.computeBoundingSphere();
   const maps=ceilingTextures(),uniforms={wood:{value:maps.wood},coffers:{value:maps.coffers},clouds:{value:maps.clouds},time:{value:0},roofHeight:{value:plan.height},style:{value:0},progress:{value:0},leaving:{value:0},bounds:{value:new T.Vector4(plan.bounds.x0,plan.bounds.z0,plan.bounds.x1-plan.bounds.x0,plan.bounds.z1-plan.bounds.z0)}};
   const material=new T.ShaderMaterial({uniforms,transparent:true,side:T.FrontSide,depthWrite:false,toneMapped:false,
@@ -48,7 +49,10 @@ export function createCeiling(stage,layout){
         if(progress<=.001)discard;
         if(progress>=.999)reveal=1.;
         float dots=ledCoverage(world,vec2(120.));
-        gl_FragColor=vec4(linearColor(color)*light,min(.97,dots*2.12)*reveal);
+        // Same optical coverage as the windows' architectural scenes: LED
+        // gaps always reveal the real sky, including while a scene is held.
+        float strength=smoothstep(.035,.48,dot(color,vec3(.2126,.7152,.0722)));
+        gl_FragColor=vec4(linearColor(color)*light,dots*(.26+.70*strength)*reveal);
         #include <colorspace_fragment>
       }`});
   const mesh=new T.Mesh(geometry,material);mesh.name='Architectural LED ceiling';mesh.renderOrder=4;mesh.visible=false;stage.life.add(mesh);
@@ -65,5 +69,5 @@ export function createCeiling(stage,layout){
     visible=interior&&current.level>0&&stage.camera.position.y<plan.height-.02&&frustum.intersectsObject(mesh);mesh.visible=visible;
     tint.copy(tones[Math.max(0,current.index)]);stage.setAtmosphere?.(tint,interior?current.level*.65:0);
   }
-  return{update,setPlayback(value){active=value;},setMode(value){if(value==='auto'||CEILING_SCENES.includes(value))mode=value;},seek(seconds){if(Number.isFinite(seconds))elapsed=Math.max(0,seconds);},get state(){return{...current,mode,seconds:elapsed,cycle:CEILING_CYCLE,visible,active,transparent:true,depthWrite:false,sharedVideo:false,source:'architectural-ceiling',area:plan.area,rectangles:plan.rectangles.length,height:plan.height,drawCalls:visible?1:0,videoDecoders:0,reducedMotion:reduced.matches};},dispose(){stage.setAtmosphere?.(tint,0);stage.life.remove(mesh);material.dispose();geometry.dispose();maps.dispose();}};
+  return{update,setPlayback(value){active=value;},setMode(value){if(value==='auto'||CEILING_SCENES.includes(value))mode=value;},seek(seconds){if(Number.isFinite(seconds))elapsed=Math.max(0,seconds);},get state(){return{...current,mode,seconds:elapsed,cycle:CEILING_CYCLE,visible,active,transparent:true,depthWrite:false,sharedVideo:false,source:'architectural-ceiling',area:plan.area,rectangles:plan.rectangles.length,panes:plan.panes.length,height:plan.height,drawCalls:visible?1:0,videoDecoders:0,reducedMotion:reduced.matches};},dispose(){stage.setAtmosphere?.(tint,0);stage.life.remove(mesh);material.dispose();geometry.dispose();maps.dispose();}};
 }

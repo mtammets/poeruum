@@ -22,11 +22,20 @@ function check(layout){
   const roof=buildMallRoof(layout,{box(...args){solids.push(args);},glassPanel(...args){panels.push(args);}});
   assert.equal(roof.opaque.length,0,'No opaque backing may block the transparent LED');
   assert.deepEqual(roof.skylights,plan.rectangles,'Every LED area has a glazed roof');
-  assert.ok(panels.length>0);
-  for(const [x,y,z,w,h,angle,kind,rotation] of panels){
+  assert.equal(panels.length,plan.panes.length,'LED and glass use exactly the same panes');
+  assert.ok(plan.height>roof.frameBottom+.01,'Roof frames must sit below the LED and occlude it');
+  for(const [index,[x,y,z,w,h,angle,kind,rotation]] of panels.entries()){
     assert.ok(y>plan.height,'Glass must sit above the LED, without coplanar faces');
     assert.ok(plan.rectangles.some(r=>contains(r,x,z)));
     assert.ok(w>0&&h>0);assert.equal(angle,0);assert.equal(kind,'upper');assert.equal(rotation,Math.PI/2);
+    const pane=plan.panes[index];
+    assert.ok(Math.abs((pane.x1-pane.x0)-w)<1e-8&&Math.abs((pane.z1-pane.z0)-h)<1e-8);
+    for(const [bx,by,bz,bw,bh,bd] of solids){
+      if(plan.height<=by-bh/2||plan.height>=by+bh/2)continue;
+      const overlapX=Math.min(pane.x1,bx+bw/2)-Math.max(pane.x0,bx-bw/2);
+      const overlapZ=Math.min(pane.z1,bz+bd/2)-Math.max(pane.z0,bz-bd/2);
+      assert.ok(overlapX<1e-8||overlapZ<1e-8,'An LED pane must never cover a roof mullion');
+    }
   }
   assert.ok(solids.every(b=>b[6]==='ink'),'Only the existing dark roof frame remains');
 }
@@ -50,7 +59,8 @@ test('ceiling programme includes architectural surfaces, skies and real transpar
 });
 test('overhead snow remains above the glass through its entire falling cycle',async()=>{
   const {makeNordicLandscape,snowPosition}=await import('../public/kaubamaja3d/atrium/mall-landscape-layout.js');
-  const layout=makeBuildingLayout(fixedPlan,[]),ceiling=ceilingLayout(layout),{snow}=makeNordicLandscape(layout);
+  const layout=makeBuildingLayout(fixedPlan,[]),{snow}=makeNordicLandscape(layout);
+  const {UPPER_TOP}=await import('../public/kaubamaja3d/atrium/mall-upper-level.js');
   assert.ok(snow.overhead.length>100&&snow.overhead.length<=600);
-  for(const flake of snow.overhead)for(let time=0;time<240;time+=5){const p=snowPosition(snow,flake,time);assert.ok(p.y>ceiling.height+.25&&p.y<=snow.top,'Outdoor flakes never fall into the mall');}
+  for(const flake of snow.overhead)for(let time=0;time<240;time+=5){const p=snowPosition(snow,flake,time);assert.ok(p.y>UPPER_TOP+.34&&p.y<=snow.top,'Outdoor flakes stay above the glass and the highest perimeter frame');}
 });
