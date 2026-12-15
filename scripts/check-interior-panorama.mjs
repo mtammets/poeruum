@@ -2,6 +2,7 @@
 import {chromium,webkit,devices} from '@playwright/test';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import {INTERIOR_PANORAMA_MEDIA as media} from '../public/kaubamaja3d/atrium/interior-panorama-media.js';
 const profile=process.env.PANORAMA_PROFILE||'desktop',origin=process.env.MALL_ORIGIN||'http://kaubamaja.localhost:5177';
 const out=process.env.PANORAMA_OUTPUT||`output/interior-panorama/${profile}`;await mkdir(out,{recursive:true});
 const profiles={desktop:{engine:chromium,launch:{channel:'chrome'},options:{viewport:{width:1680,height:1050}}},phone:{engine:webkit,launch:{},options:devices['iPhone 13']},tablet:{engine:webkit,launch:{},options:devices['iPad Pro 11']}};
@@ -13,6 +14,8 @@ const hook=`window.__panoramaCheck={
 };`;
 try{
  const context=await browser.newContext(config.options);
+ const panoramaSource=await readFile('public/kaubamaja3d/atrium/mall-interior-panorama.js','utf8');
+ await context.route('**/kaubamaja3d/atrium/mall-interior-panorama.js',r=>r.fulfill({contentType:'text/javascript',body:panoramaSource.replace('const source=new URL','window.__panoramaVideo=video;const source=new URL')}));
  if(process.env.PANORAMA_FORWARDED_HOST)await context.route(origin+'/**',r=>r.continue({headers:{...r.request().headers(),'x-forwarded-host':process.env.PANORAMA_FORWARDED_HOST}}));
  await context.route('**/rest/v1/rpc/get_directory_presentation',r=>r.fulfill({json:{view:'3d',revision:0}}));
  await context.route('**/rest/v1/rpc/get_directory_campaign_v2',r=>r.fulfill({json:{theme:'christmas',mode:'off',revision:2,serverNow:new Date().toISOString()}}));
@@ -26,8 +29,18 @@ try{
  const shot=await frame.evaluate(()=>__panoramaCheck.shot());await frame.waitForFunction(id=>__atrium.state.shot===id&&!__atrium.state.preparingShot&&!__atrium.state.quality.replacingView,shot,{timeout:60000});
  await frame.waitForFunction(()=>__atrium.panorama.ready&&__atrium.panorama.time>3,{timeout:30000});
  report.initial=await frame.evaluate(()=>({panorama:__atrium.panorama,state:__atrium.state,count:__panoramaCheck.count()}));assert.equal(report.initial.count,1);assert.equal(report.initial.panorama.muted,true);assert.equal(report.initial.panorama.failed,false);assert.equal(report.initial.panorama.panes,72);
+ assert.equal(report.initial.panorama.source,media.version);assert.equal(report.initial.panorama.duration,media.seconds);assert.deepEqual(report.initial.panorama.resolution,[media.atlasWidth,media.atlasHeight]);
  await page.locator('.directory-mall').screenshot({path:out+'/cafe.png'});
  await page.waitForTimeout(6000);report.playing=await frame.evaluate(()=>__atrium.panorama);assert.ok(report.playing.time>report.initial.panorama.time);assert.ok(report.playing.textureVersion>report.initial.panorama.textureVersion);await page.locator('.directory-mall').screenshot({path:out+'/cafe-moving.png'});
+ if(media.seconds>=72){
+  report.stories=[];
+  for(const [name,time] of [['shops',33],['invitation',39.5],['city',58]]){
+   await frame.waitForFunction(()=>window.__panoramaVideo?.readyState>=2&&!__atrium.state.quality.replacingView);
+   await frame.evaluate(time=>{window.__panoramaVideo.currentTime=time;},time);
+   await frame.waitForFunction(time=>{const v=window.__panoramaVideo;return !v.seeking&&v.readyState>=2&&v.currentTime>time;},time);await page.waitForTimeout(300);
+   report.stories.push({name,state:await frame.evaluate(()=>__atrium.panorama)});await page.locator('.directory-mall').screenshot({path:out+'/'+name+'.png'});
+  }
+ }
  await page.locator('.directory-mall').press('Space');await frame.waitForFunction(()=>__atrium.state.paused&&!__atrium.panorama.playing);const frozen=await frame.evaluate(()=>__atrium.panorama.time);await page.waitForTimeout(700);assert.ok(Math.abs((await frame.evaluate(()=>__atrium.panorama.time))-frozen)<.1);
  await page.locator('.directory-mall').press('Space');await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(300);report.reduced=await frame.evaluate(()=>__atrium.panorama);assert.equal(report.reduced.playing,false);assert.equal(report.reduced.reducedMotion,true);
  await page.emulateMedia({reducedMotion:'no-preference'});await frame.waitForFunction(()=>__atrium.panorama.playing);

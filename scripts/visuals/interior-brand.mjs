@@ -1,4 +1,5 @@
 /* global Path2D */
+import {createInteriorStories} from './interior-stories.mjs';
 const clamp=n=>Math.max(0,Math.min(1,n));
 const out=n=>1-(1-clamp(n))**4;
 const back=n=>{n=clamp(n)-1;return 1+2.25*n*n*n+1.25*n*n;};
@@ -26,7 +27,7 @@ export function createInteriorBrand(canvas,{perimeter,segments,brand,paths}){
     c.setLineDash([150*clamp(progress),150]);for(const p of marks)c.stroke(p);c.restore();
   }
   function type(text,x,y,width,height,{progress=1,leave=0,mode='rise',color=brand.paper,outline=false}={}){
-    c.save();c.font=`900 140px Archivo`;c.textBaseline='alphabetic';
+    c.save();const opacity=c.globalAlpha;c.font=`900 140px Archivo`;c.textBaseline='alphabetic';
     const letters=[...text],metrics=letters.map(s=>c.measureText(s)),tracking=-3;
     const natural=metrics.reduce((sum,m)=>sum+m.width,0)+tracking*(letters.length-1);
     const cap=c.measureText('H').actualBoundingBoxAscent;
@@ -38,7 +39,7 @@ export function createInteriorBrand(canvas,{perimeter,segments,brand,paths}){
       const spread=mode==='split'?(i<(letters.length/2)?-1:1)*(1-out(local))*natural*.48:0;
       c.save();c.translate(pen+spread,cap+(1-reveal)*cap*1.6-exit*cap*1.65);
       if(mode==='fold'){c.translate(metrics[i].width/2,-cap/2);c.scale(.65+.35*out(local),Math.max(.03,reveal));c.transform(1,0,(1-out(local))*.28,1,0,0);c.translate(-metrics[i].width/2,cap/2);}
-      c.globalAlpha=clamp(local*4)*(1-exit);
+      c.globalAlpha=opacity*clamp(local*4)*(1-exit);
       if(outline){c.strokeStyle=color;c.lineWidth=1.6;c.strokeText(letters[i],0,0);}
       else{
         // The moving extruded edge collapses as the letters settle into place.
@@ -107,9 +108,12 @@ export function createInteriorBrand(canvas,{perimeter,segments,brand,paths}){
     }
     c.restore();
   }
+  const stories=createInteriorStories(canvas,{brand,perimeter,zones,draw:{rect,frame,type,address,logo}});
   return{zones,frame(seconds,{poster=false}={}){
-    const time=((seconds%24)+24)%24;
+    const cycle=((seconds%72)+72)%72,time=cycle%24;
     rect(0,0,W,H,palette.black);
+    if(!poster&&cycle>=48){stories.city(time);return;}
+    if(!poster&&cycle>=24){stories.street(time);return;}
     // A common sweep crosses real building corners between the main acts.
     const sweepWindows=[[0,1.3],[5.0,1.2],[11.3,.8],[17.6,1.3],[23.3,.7]];
     for(const[start,duration]of sweepWindows){
