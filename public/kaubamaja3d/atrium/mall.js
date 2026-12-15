@@ -19,6 +19,7 @@ import {MallCaretaker} from './mall-caretaker.js';
 import {nearInfoDesk,infoDeskShot} from './mall-info-shots.js';
 import {MallCleaningRobot} from './mall-cleaning-robot.js';
 import {createCleaningRobot} from './mall-cleaning-robot-view.js';
+import {liftShot,liftActivityShots} from './mall-lift-shots.js';
 import {cafeShot,escalatorShot,cafeActivityShots,cafeLandingShot,cafeWideShots,escalatorRideShot} from './mall-cafe-shots.js';
 import {SceneryDirector,sceneryShots,overviewShot} from './mall-scenery.js';
 import {actorIntersectsFrame} from './mall-entrance-framing.js';
@@ -134,6 +135,7 @@ function shopSides(shop){
   const shot=stage.shot,p=toLocal(shop,shot.x+shot.offset[0],shot.z+shot.offset[2]),side=p.x<0?-1:1;return[side,-side];
 }
 function actionShots(a){
+  if(a.liftTrip&&Math.hypot(a.x-layout.lift.x,a.z-layout.lift.z)<8)return liftActivityShots(layout.lift,compact());
   if(nearInfoDesk(layout,a))return[infoDeskShot(layout,a,a.phase==='at_info'&&stage.shot.role==='info'&&(stage.shot.coverage===1||editor.age>=7.5)?1:0,compact())];
   if(a.upperVisit)return [...upperWalkingShots(layout,forecast(a,3.4),compact()),...upperWalkingShots(layout,a,compact())];
   if(a.cafeVisit&&(a.phase!=='to_cafe'||Math.hypot(a.x-6.1,a.z-5.1)<4))return cafeActivityShots(a,compact(),stage.shot.id==='activity:escalators:ride'?10:editor.age);
@@ -177,6 +179,7 @@ function activityShots(a){
 function anticipate(a){
   if(nearInfoDesk(layout,a))return infoDeskShot(layout,a,a.phase==='at_info'&&stage.shot.role==='info'?1:0,compact());
   if(a.upperVisit)return upperWalkingShots(layout,forecast(a,4),compact()).find(s=>assessShot(stage,s,forecast(a,3.4)).safe);
+  if(a.liftTrip)return liftActivityShots(layout.lift,compact())[0];
   if(a.transport){
     const ride=escalatorRideShot(compact());if(!stage.hasShot(ride))return ride;
     if(a.transport==='up'){if(!stage.hasShot(cafeLandingShot(compact())))return cafeLandingShot(compact());return [...cafeWideShots(compact())].reverse().find(s=>!stage.hasShot(s))||cafeWideShots(compact())[0];}
@@ -333,10 +336,11 @@ window.addEventListener('resize',()=>{
   if(held)stage.setShot(held);else directCamera(true);
 });
 await document.fonts.load('600 40px Archivo');await document.fonts.ready;requestAnimationFrame(frame);notify('mall:request-catalog');
-window.__atrium={get state(){const focus=simulation.actors.get(editor.subjectId),assessment=focus?assessShot(stage,stage.shot,focus,stage.diagnostics.framing):null,p=focus?stage.project(focus.x,(focus.floorHeight??0)+1.5,focus.z):null;return{connected,ready:ready&&presented,renderedFrames:renderCount,active:hostActive,mode:'live',representedVisitors:livePopulation.count,people:simulation.actors.size,queued:simulation.waiting.size,shops:layout.shops.length,openShops:layout.shops.filter(s=>s.status==='open').length,fps,shot:stage.shot.id,paused,manual,director:{...director.state,subjectId:editor.subjectId,proposedSubjectId:director.subjectId,cuts:editor.sequence,unobstructed:assessment?.clear??false,visibilityFraction:assessment?.visibleFraction??0,safe:assessment?.safe??false,fullBody:assessment?.fullBody??false,framed:assessment?.fits??false,shotSize:stage.shot.shotSize||'wide',visible:p?Math.abs(p.x)<.95&&Math.abs(p.y)<.95&&p.z>=-1&&p.z<=1:false},acoustics:roomSound(),audio:audio.state,...stage.diagnostics};},get editing(){return{...editor.state,history:editor.history};},get timing(){const t=[...frameTimes].sort((a,b)=>a-b);return{frames:t.length,median:t[Math.floor(t.length*.5)],p95:t[Math.floor(t.length*.95)],max:t.at(-1)};},get counters(){return counters?.values;},get actors(){return simulation.people.map(a=>({id:a.id,x:a.x,z:a.z,floorHeight:a.floorHeight??0,cafe:!!a.cafeVisit,upper:!!a.upperVisit,transport:a.transport,phase:a.phase,departing:a.departed===true,moving:a.moving,builder:a.builder,work:workPose(a,time)?.task,workAge:a.workStarted===undefined?undefined:time-a.workStarted,radius:a.radius,product:a.focusProduct?.product.id,inside:a.inside,device:a.device,leisure:a.leisure,sit:a.sit,seat:a.seat?.id,browseStep:a.browseStep,stops:Object.keys(a.visitedStops||{})}));},get catalog(){return layout.shops.map(s=>({id:s.id,name:s.name,status:s.status,slot:s.slot,x:s.x,z:s.z,angle:s.angle,wing:s.wing,depth:s.depth,products:s.gallery.length,logo:!!s.logo}));}};
+window.__atrium={get state(){const focus=simulation.actors.get(editor.subjectId),assessment=focus?assessShot(stage,stage.shot,focus,stage.diagnostics.framing):null,p=focus?stage.project(focus.x,(focus.floorHeight??0)+1.5,focus.z):null;return{connected,ready:ready&&presented,renderedFrames:renderCount,active:hostActive,mode:'live',representedVisitors:livePopulation.count,people:simulation.actors.size,queued:simulation.waiting.size,shops:layout.shops.length,openShops:layout.shops.filter(s=>s.status==='open').length,fps,shot:stage.shot.id,paused,manual,director:{...director.state,subjectId:editor.subjectId,proposedSubjectId:director.subjectId,cuts:editor.sequence,unobstructed:assessment?.clear??false,visibilityFraction:assessment?.visibleFraction??0,safe:assessment?.safe??false,fullBody:assessment?.fullBody??false,framed:assessment?.fits??false,shotSize:stage.shot.shotSize||'wide',visible:p?Math.abs(p.x)<.95&&Math.abs(p.y)<.95&&p.z>=-1&&p.z<=1:false},acoustics:roomSound(),audio:audio.state,...stage.diagnostics};},get editing(){return{...editor.state,history:editor.history};},get timing(){const t=[...frameTimes].sort((a,b)=>a-b);return{frames:t.length,median:t[Math.floor(t.length*.5)],p95:t[Math.floor(t.length*.95)],max:t.at(-1)};},get counters(){return counters?.values;},get actors(){return simulation.people.map(a=>({id:a.id,x:a.x,z:a.z,floorHeight:a.floorHeight??0,cafe:!!a.cafeVisit,upper:!!a.upperVisit,transport:a.transport,lift:a.liftTrip?.mode,phase:a.phase,departing:a.departed===true,moving:a.moving,builder:a.builder,work:workPose(a,time)?.task,workAge:a.workStarted===undefined?undefined:time-a.workStarted,radius:a.radius,product:a.focusProduct?.product.id,inside:a.inside,device:a.device,leisure:a.leisure,sit:a.sit,seat:a.seat?.id,browseStep:a.browseStep,stops:Object.keys(a.visitedStops||{})}));},get catalog(){return layout.shops.map(s=>({id:s.id,name:s.name,status:s.status,slot:s.slot,x:s.x,z:s.z,angle:s.angle,wing:s.wing,depth:s.depth,products:s.gallery.length,logo:!!s.logo}));}};
 window.__mallV2=window.__atrium;
 Object.defineProperty(window.__atrium,'caretaker',{get:()=>caretaker.state});
 Object.defineProperty(window.__atrium,'cleaningRobot',{get:()=>cleaningRobot.state});
+Object.defineProperty(window.__atrium,'lift',{get:()=>layout.lift?{...simulation.lift.state}:null});
 Object.defineProperty(window.__atrium,'cafe',{get:()=>doors?.cafe});
 Object.defineProperty(window.__atrium,'holiday',{get:()=>doors?.holiday});
 Object.defineProperty(window.__atrium,'totems',{get:()=>doors?.totems});

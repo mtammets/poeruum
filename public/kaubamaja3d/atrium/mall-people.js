@@ -58,7 +58,7 @@ export function createPeople(scene,max=256){
           const hand=side===1?work.right:work.left,elbow={x:side*.35,y:1.04,z:hand.z*.4};
           link(side*.29,1.22,0,elbow.x,elbow.y,elbow.z,.59,coat);link(elbow.x,elbow.y,elbow.z,hand.x,hand.y,hand.z,.52,coat);
           piece('ball',hand.x,hand.y,hand.z,.075,.075,.075,skin);
-        }else if(a.transport&&side===1){
+        }else if((a.transport==='up'||a.transport==='down')&&side===1){
           // A steady stance and one hand on the moving handrail during the ride.
           const hx=.79/a.scale,hy=(1.34+.1075*a.scale)/a.scale;
           link(.29,1.22,0,.43,1.13,.06,.6,coat);link(.43,1.13,.06,hx,hy,.1,.52,coat);

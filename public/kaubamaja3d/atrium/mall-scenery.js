@@ -1,3 +1,4 @@
+import {liftShot} from './mall-lift-shots.js';
 import {cafeShot,escalatorShot} from './mall-cafe-shots.js';
 const quietSeconds=12,prepareSeconds=5;
 const scenic=(shot,duration=24,zoom=1.07)=>({...shot,role:'scenery',duration,motion:{zoom,seconds:duration-2}});
@@ -53,7 +54,7 @@ export function sceneryShots(layout,aspect=16/9){
   // Low planting leads into the frame while the bench and bin stay to the edge;
   // the entrance has breathing room through the complete push.
   const frontage=exteriorShot(layout,aspect,{id:'frontage',eye:[-8,1.55,16.4],aim:[1,2.9],focalLength:35,overscan:1.25,motion:{name:'low-diagonal',startZoom:1.14,zoom:1.38,pan:[[.05,-.03],[.01,-.006],[-.045,.028]]}});
-  return[tree,cafeShot(aspect<1.5),buildingOverview(layout,aspect),forecourt,atrium,escalatorShot(aspect<1.5),frontage,reverse,entrance];
+  return[tree,cafeShot(aspect<1.5),buildingOverview(layout,aspect),forecourt,atrium,escalatorShot(aspect<1.5),frontage,reverse,...(layout.lift?[liftShot(layout.lift,aspect<1.5)]:[]),entrance];
 }
 
 // A scenic shot starts its hold only when its background is ready and visible.

@@ -1,3 +1,4 @@
+import {MallLift} from './mall-lift-simulation.js';
 import {UpperTours} from './mall-upper-simulation.js';
 import {route,walkable,clearPath,toWorld,toLocal} from './mall-layout.js';
 import {deviceType,loungeSeats,browsingWalkable,smooth,visualPosition} from './mall-leisure.js';
@@ -18,7 +19,7 @@ function overlapsPerson(x,z,radius,b){
   return px*px+pz*pz<reach*reach;
 }
 export class MallSimulation{
-  constructor(layout,onMoment=()=>{},{cafe=false,canAppear=()=>true,canRetire=()=>true}={}){this.canAppear=canAppear;this.canRetire=canRetire;this.cafeEnabled=cafe;this.cafe=new CafeVisits(this);this.upper=new UpperTours(this);this.info=new InfoVisits(this);this.layout=layout;this.onMoment=onMoment;this.actors=new Map();this.waiting=new Map();this.retired=new Map();this.ambientObstacles=[];this.time=0;this.nextArrival=0;this.nextDeparture=0;this.minDistance=Infinity;}
+  constructor(layout,onMoment=()=>{},{cafe=false,canAppear=()=>true,canRetire=()=>true}={}){this.canAppear=canAppear;this.canRetire=canRetire;this.cafeEnabled=cafe;this.cafe=new CafeVisits(this);this.upper=new UpperTours(this);this.info=new InfoVisits(this);this.layout=layout;this.onMoment=onMoment;this.actors=new Map();this.waiting=new Map();this.retired=new Map();this.ambientObstacles=[];this.time=0;this.nextArrival=0;this.nextDeparture=0;this.minDistance=Infinity;this.lift=new MallLift(this);}
   setLayout(layout){this.layout=layout;this.cafe.setLayout();this.upper.setLayout();for(const a of this.actors.values()){
     if(a.upperVisit||a.cafeVisit&&a.phase!=='to_cafe')continue;
     if(a.seat)a.seat=loungeSeats(layout).find(s=>s.id===a.seat.id)||null;
@@ -159,11 +160,11 @@ export class MallSimulation{
         .sort((a,b)=>Math.hypot(a.x,a.z-this.layout.entrance.z)-Math.hypot(b.x,b.z-this.layout.entrance.z))[0];
       if(departing){this.send(departing,{...this.layout.exit},'leaving');this.nextDeparture=this.time+1.1+browseRandom(departing)*1.8;}
     }
-    this.cafe.prepare();
+    this.lift.prepare();this.lift.advance(dt);this.cafe.prepare();
     const collisionActors=[...actors,...this.ambientObstacles];
     for(const a of actors){
       a.moving=false;
-      if(this.upper.step(a,dt,collisionActors)||this.cafe.step(a,dt,collisionActors))continue;
+      if(this.lift.step(a,dt,collisionActors)||this.upper.step(a,dt,collisionActors)||this.cafe.step(a,dt,collisionActors))continue;
       if(this.info.step(a))continue;
       if(a.phase==='settling'){
         const sit=smooth((this.time-a.transitionAt)/1.2),next=visualPosition({...a,sit});

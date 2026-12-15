@@ -100,5 +100,33 @@
       "atrium/mall-quality.js",
       "atrium/mall-frame-cache.js"
     ]
+  },
+  "lift": {
+    "updated": "2026-12-15",
+    "documentation": "docs/kaubamaja-lift.md",
+    "sourceFiles": {
+      "mall-lift-layout.js": "eed9741e059a3a4cf1ac90acfa5e572b8a704eded42616aad4f40489924aa0e9",
+      "mall-lift-simulation.js": "28d8dd68b48aa5af5888a9c3b1d19fbacf1a21dce2f0679f80cd21a5e2145881",
+      "mall-lift-shots.js": "08df2318b15c38d113210c9c172949d66ec675778ffabb6d071f3b962c347dd4",
+      "mall-lift.js": "bd7c40f64e873034c8bc27df0f114f000f8e1a909865dcc7767e81d1f20f00ea",
+      "mall-upper-layout.js": "0b4eb4edf8a202d9f58116d7f7b38161f0aca8dbf6254244d19526f877b3134b",
+      "mall-layout.js": "8e70116b5445a02ef984da3dab61f5fdb455c3eea0ad55d3937f38671a1c3cdf",
+      "mall-cafe-simulation.js": "017ab2ba44cde1af725d9553469c5daba199b4deae9fcdf92be6418681e70836",
+      "mall-simulation.js": "8622b1487dd2d8f0bf4d7b5df41d8da86e0b5171d4575ee8d5cd611db5472750",
+      "mall-people.js": "f6040170c39f069e65f06c62d30023ea7de7a0c83bc2cf200694db86210ef954",
+      "mall-editing.js": "2c67cecd823f6bc9e8b7e5ddfa40c9d5acd875e1fbadb8c800ff95d98768d78b",
+      "mall-context-shots.js": "24e72d09ae4472477bc19ba27bb9b54847e2bc67042550dfa54001e61ef278be",
+      "mall-director.js": "127138f036df8208f16c0b07009057587ed00b28f2b9809a4ec240c7e55a8fbd",
+      "mall-scenery.js": "e5d1582d07cdd3a8935fed484cba9e5888929d27644898eb845c03997ecb8e7b",
+      "mall-interior.js": "b2e56888305efde85fc0ce5eb00078c8ed5973193f26aa6829af4dbc2b37f014",
+      "mall.js": "651cc807122839700ad05424ec155a62398f9f58aaf3d8208c076f5cdd318d21"
+    },
+    "webAdaptersPreserved": [
+      "mall-layout.js",
+      "mall.js",
+      "mall-interior.js",
+      "mall-people.js",
+      "mall-lift.js"
+    ]
   }
 }

@@ -1,3 +1,4 @@
+import {liftHeight} from './mall-lift-layout.js';
 import {escalatorHeight,ESCALATOR_SPEED} from './mall-cafe-layout.js';
 import {PerspectiveCamera,OrthographicCamera,Vector3} from '../vendor/three.module.min.js';
 import {motionFraming} from './mall-framing.js';
@@ -6,6 +7,7 @@ import {walkingSpeed} from './mall-walking.js';
 const cameras=new Map(),point=new Vector3();
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 export function forecast(actor,seconds){
+  if(actor.transport==='lift')return{...actor,floorHeight:actor.liftMotion?liftHeight(actor.liftMotion.from,actor.liftMotion.to,actor.liftMotion.elapsed+seconds):actor.floorHeight};
   if(actor.transport){const direction=actor.transport==='up'?1:-1,z=Math.max(-9.1,Math.min(5.1,actor.z-direction*seconds*ESCALATOR_SPEED));return{...actor,z,floorHeight:escalatorHeight(z)};}
   if(!actor.moving)return actor;
   const speed=walkingSpeed(actor);
@@ -108,7 +110,8 @@ export function belongsToScene(shot,actor){
   if(shot.role==='entry-outside')return actor.z>9&&Math.abs(actor.x)<4;
   if(shot.role==='entry-inside')return actor.z>4&&Math.abs(actor.x)<6;
   if(shot.role==='cafe')return (actor.floorHeight||0)>5;
-  if(shot.role==='escalator')return !!actor.cafeVisit;
+  if(shot.role==='lift')return !!actor.liftTrip;
+  if(shot.role==='escalator')return !!actor.cafeVisit&&!actor.liftTrip;
   return (actor.floorHeight||0)<4&&!actor.transport;
 }
 export function scaleContrast(before,after){
@@ -152,7 +155,7 @@ export class ContinuityEditor{
     const preview=this.preview?.subjectId===actor.id&&this.preview.shot.role===desired?.role&&this.preview.shot.coverage===desired?.coverage?this.preview.shot:null;
     if(preview){candidates=[preview,...candidates];if(!this.plan&&assessShot(stage,preview,forecast(actor,2.8)).safe&&!reversesDirection(before,measureShot(preview,actor,stage.aspect),actor))this.plan={shot:preview,subjectId:actor.id,beat};}
     if(this.plan)stage.preload(this.plan.shot);
-    const roleChanged=desired&&(desired.role!==current.role||desired.productId!==current.productId),coverageChanged=['building','product','cafe','escalator','info'].includes(current.role)&&desired?.coverage!==current.coverage;
+    const roleChanged=desired&&(desired.role!==current.role||desired.productId!==current.productId),coverageChanged=['building','product','cafe','escalator','lift','info'].includes(current.role)&&desired?.coverage!==current.coverage;
     const edgeDeparture=actor.phase==='leaving'&&actor.z>11.1&&desired?.role==='entry-outside';
     // Hold a readable piece of action. A walking station is replaced because
     // the visitor is leaving it, never merely because a grid coordinate changed.

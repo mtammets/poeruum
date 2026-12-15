@@ -58,7 +58,7 @@ export function makeUpperLayout(layout){
   // endpoints also keeps the established riding and doorway compositions.
   // Street openings stop at the actual shop walls. A wing's rectangular
   // opening can otherwise cut through the shops beside its connection.
-  voids=joinedRectangles(voids,[cafe.landing,...layout.shops.flatMap(shopFootprint)]);
+  voids=joinedRectangles(voids,[cafe.landing,...(layout.lift?[layout.lift.landing]:[]),...layout.shops.flatMap(shopFootprint)]);
   const decks=joinedRectangles(shell.rectangles,voids);
   const bounds={x0:Math.min(...shell.rectangles.map(r=>r.x0)),x1:Math.max(...shell.rectangles.map(r=>r.x1)),z0:Math.min(...shell.rectangles.map(r=>r.z0)),z1:Math.max(...shell.rectangles.map(r=>r.z1))};
   const stops=[{id:'east-balcony',x:14.3,z:7.7,look:{x:0,z:-1.3}},
@@ -75,10 +75,15 @@ export function makeUpperLayout(layout){
       plants.push(wing.id==='north'?{x:side*8.4,z:end+6}:layout.corner&&wing.id==='east'&&side===-1?{x:end-1,z:-9.4}:{x:end-(wing.id==='east'?6:-6),z:side*8.4});
     }
   }
-  const rectangles=[cafe.counter,...cafe.fixtures,...cafe.seats.map(s=>({x0:s.hip.x-s.halfWidth,x1:s.hip.x+s.halfWidth,z0:s.hip.z-s.halfDepth,z1:s.hip.z+s.halfDepth})),
+  const rectangles=[...(layout.lift?[layout.lift.footprint]:[]),cafe.counter,...cafe.fixtures,...cafe.seats.map(s=>({x0:s.hip.x-s.halfWidth,x1:s.hip.x+s.halfWidth,z0:s.hip.z-s.halfDepth,z1:s.hip.z+s.halfDepth})),
     ...benches.map(b=>({x0:b.x-(b.angle?b.d:b.w)/2,x1:b.x+(b.angle?b.d:b.w)/2,z0:b.z-(b.angle?b.w:b.d)/2,z1:b.z+(b.angle?b.w:b.d)/2}))];
   const circles=[...cafe.tables,...cafe.plants.map(p=>({...p,radius:.43})),...plants.map(p=>({...p,radius:.43}))];
-  const railings=galleryEdges(shell.rectangles,voids).filter(r=>!(r.z0===cafe.opening.z0&&r.z1===cafe.opening.z0&&r.x0>=cafe.opening.x0&&r.x1<=cafe.opening.x1));
+  const railings=galleryEdges(shell.rectangles,voids).filter(r=>!(r.z0===cafe.opening.z0&&r.z1===cafe.opening.z0&&r.x0>=cafe.opening.x0&&r.x1<=cafe.opening.x1)).flatMap(r=>{
+    const lift=layout.lift;
+    if(!lift||Math.abs(r.z0-lift.footprint.z0)>1e-8||r.z0!==r.z1)return[r];
+    const left=lift.x-lift.doorWidth/2,right=lift.x+lift.doorWidth/2;
+    return[{...r,x1:Math.min(r.x1,left)},{...r,x0:Math.max(r.x0,right)}].filter(e=>e.x1>e.x0+1e-8);
+  });
   return{floor:CAFE_FLOOR,shell,voids,decks,bounds,rectangles,circles,stops,benches,plants,railings,
     handoff:{x:11.1,z:-13.5},waiting:cafe.downWaiting.map(([x,z])=>({x,z}))};
 }

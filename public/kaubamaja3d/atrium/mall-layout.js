@@ -3,6 +3,7 @@ import {prepareGrid,searchGrid} from './mall-navigation.js';
 import {buildingShell,touchesShell} from './mall-shell.js';
 import {totemPlacements,touchesTotem} from './totem-data.js';
 import {makeCafeLayout,blocksCafeGround,clearCafeGround,connectCafeCirculation} from './mall-cafe-layout.js';
+import {makeLiftLayout,blocksLift} from './mall-lift-layout.js';
 import {makeUpperLayout,upperWalkable,upperRoute} from './mall-upper-layout.js';
 import {cornerRole,configureCornerShop,cornerGallery,cornerDevelopment,cornerContains,cornerWalkable,inRectangle,blocksBoutiqueThreshold} from './mall-corner-layout.js';
 import {configureArgentum,makeInfoDesk,blocksInfoDesk} from './mall-info-layout.js';
@@ -72,7 +73,7 @@ export function makeLayout(stores,previous=[],building=null){
     return{side,x:side*12.55,z0:open?1.64:-10.75,z1:10.75,posts:open?[1.85,9.35]:[-9.35,-1.85,1.85,9.35]};
   });
   if(corner){const east=layout.totems.find(t=>t.x>10&&t.z<0);if(east)Object.assign(east,{x:26.55,z:-8.8});}
-  layout.cafe=makeCafeLayout();layout.shell=buildingShell(layout);layout.upper=makeUpperLayout(layout);
+  layout.cafe=makeCafeLayout();layout.lift=makeLiftLayout(layout);layout.shell=buildingShell(layout);layout.upper=makeUpperLayout(layout);
   connectCafeCirculation(layout.cafe,{walkable:(x,z,r)=>upperWalkable(layout.upper,x,z,r),route:(a,b,obstacles)=>upperRoute(layout.upper,a,b,obstacles)});
   return layout;
 }
@@ -88,7 +89,7 @@ export function nearbyShops(layout,x,z,radius=.56){
 }
 export function walkable(layout,x,z,r=.56){
   if(x<layout.left+r||x>layout.right-r||z<layout.back+r||z>Math.max(layout.front,layout.approach.z1)-r)return false;
-  if(layout.cafe&&blocksCafeGround(layout.cafe,x,z,r))return false;
+  if(layout.cafe&&blocksCafeGround(layout.cafe,x,z,r)||blocksLift(layout.lift,x,z,r))return false;
   if(blocksInfoDesk(layout.info,x,z,r))return false;
   if(touchesShell(layout.shell.walls,x,z,r))return false;
   if(layout.totems.some(t=>touchesTotem(t,x,z,r)))return false;

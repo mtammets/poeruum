@@ -87,6 +87,7 @@
     "dev:kaubamaja": "vite --host 127.0.0.1 --port 5177 --strictPort --open \"http://kaubamaja.localhost:5177/?theme=default&mall=3d\"",
     "test:mall-live": "node --test scripts/test-mall-live.mjs",
     "test:mall-building": "node --test scripts/test-mall-building.mjs",
+    "test:mall-lift": "node --test scripts/test-mall-lift.mjs",
     "test:mall-quality": "node --test scripts/test-mall-quality.mjs",
     "test:mall-radio": "node --test scripts/test-mall-radio.mjs scripts/test-mall-radio-cache.mjs",
     "test:mall-radio-db": "node scripts/test-mall-radio-db.mjs",

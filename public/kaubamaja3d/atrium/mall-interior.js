@@ -10,6 +10,7 @@ import {buildFacade,corridorGlassSides} from './mall-facade.js';
 import {buildCommonFloor,buildStoneFloor} from './mall-floor.js';
 import {buildShopSign} from './mall-signs.js';
 import {buildTotemFrames,createTotemScreens} from './mall-totems.js';
+import {buildLiftShaft,createLiftMotion} from './mall-lift.js';
 import {buildCafe,createCafeMotion} from './mall-cafe.js';
 import {buildShopCeilings,buildUpperGallery,buildMallRoof} from './mall-upper-architecture.js';
 import {buildUpperLevel} from './mall-upper-level.js';
@@ -144,6 +145,7 @@ export async function buildInterior(stage,layout){
   cyl(g.x,.87,g.z,1,.025,'#283d30',g.rx-.73,g.rz-.73);
   const treeLights=holiday.tree(g.x,g.z);
   buildTotemFrames(layout,{round});
+  tag='lift';buildLiftShaft(layout.lift,{box,glassPanel,picture,texture});
   tag='cafe';const cafeGlass=buildCafe(root,layout.cafe,{add,box,round,cyl,ball,picture,texture});tag=null;
   tag='info';buildInfoDesk(layout.info,layout.shell.walls,{add,box,round,cyl,picture,texture});tag=null;
   for(const x of[-8.5,8.5])tree(x,7.6,3.55,.62);
@@ -290,12 +292,12 @@ export async function buildInterior(stage,layout){
   const grounds=layout.exterior;
   const landscape=buildNordicLandscape(stage,layout),weather=createSnowfall(stage,landscape.config);stage.landscape=landscape;
   stage.setBounds(grounds.left,grounds.right,grounds.back,grounds.front);stage.invalidate({retain:true});
-  const doors=createDoors(stage,layout,glazing),glow=createHolidayGlow(stage,treeLights),totems=await createTotemScreens(stage,layout),cafe=createCafeMotion(stage,layout.cafe,cafeGlass);
+  const doors=createDoors(stage,layout,glazing),glow=createHolidayGlow(stage,treeLights),totems=await createTotemScreens(stage,layout),cafe=createCafeMotion(stage,layout.cafe,cafeGlass),lift=createLiftMotion(stage,layout.lift);
   // Gallery canvases and screen thumbnails now own the pixels they use.
   // Release full-size source photographs, including products later removed.
   assets.clear();
   stage.prepareArchitecture();
-  return{update(sim,dt,time=0){doors.update(sim,dt);glow.update(time);totems.update(time);cafe.update(sim.time);weather.update(dt);},dispose(){doors.dispose();glow.dispose();totems.dispose();cafe.dispose();weather.dispose();landscape.dispose();},get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;}};
+  return{update(sim,dt,time=0){doors.update(sim,dt);glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);},dispose(){doors.dispose();glow.dispose();totems.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;}};
 }
 
 function createDoors(stage,layout,glazing){

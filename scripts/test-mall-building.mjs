@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { assertMallGeometry } from './assert-mall-geometry.mjs'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -30,7 +31,7 @@ const geometry = l => {
   }
 }
 const assertPiGeometry = layout => {
-  for (const [key, value] of Object.entries(geometry(layout))) assert.deepEqual(value, baseline[key], key)
+  assertMallGeometry(geometry(layout), baseline)
 }
 
 test('website keeps the audited Pi rooms, walls, corridors and upper floors', () => {

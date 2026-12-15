@@ -1,5 +1,6 @@
 /* global window, document, location */
 import assert from 'node:assert/strict'
+import { assertMallGeometry } from './assert-mall-geometry.mjs'
 import { readFile, mkdir, writeFile, readdir } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
 
@@ -32,7 +33,7 @@ try {
   }
   const assertGeometry = async frame => {
     const actual = await frame.evaluate(() => window.__buildingAudit.geometry)
-    for (const [key, value] of Object.entries(actual)) assert.deepEqual(value, baseline[key], key)
+    assertMallGeometry(actual, baseline)
   }
   await mkdir('output/mall-layout-repair', { recursive: true })
   await page.goto(`${origin}/?theme=default&mall=3d`)

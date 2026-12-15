@@ -1,3 +1,4 @@
+import {liftActivityShots} from './mall-lift-shots.js';
 import {toWorld} from './mall-layout.js';
 import {walkingShots,entranceShot,welcomeShot} from './mall-shots.js';
 import {escalatorShot,cafeWideShots} from './mall-cafe-shots.js';
@@ -5,6 +6,7 @@ import {escalatorShot,cafeWideShots} from './mall-cafe-shots.js';
 // Every new person first receives a shot that connects them to a room or path.
 // These also provide broad, reusable coverage while a closer view is prepared.
 export function contextShots(layout,actor,compact=false){
+  if(actor.liftTrip&&Math.hypot(actor.x-layout.lift.x,actor.z-layout.lift.z)<8)return liftActivityShots(layout.lift,compact);
   if(actor.transport)return[{...escalatorShot(compact),id:'activity:escalators',role:'escalator',coverage:0,establishing:true}];
   if((actor.floorHeight||0)>5)return cafeWideShots(compact);
   const shop=layout.shops.find(s=>s.id===actor.inside);

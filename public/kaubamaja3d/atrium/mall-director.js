@@ -1,6 +1,7 @@
 // Attention belongs to a visible activity sequence. New events wait for a
 // readable stopping point; a doorway or escalator is never a hand-off point.
 export function activityOf(actor) {
+  if(actor.liftTrip)return 'lift';
   if(actor.transport)return 'escalator';
   if(actor.cafeVisit&&actor.phase!=='to_cafe')return actor.moving?'walking':'leisure';
   if(actor.phase==='leaving'||actor.resumePhase==='leaving'&&actor.phase==='route_wait')return 'departure';
@@ -22,7 +23,7 @@ export function episodeOf(a){
   const activity=activityOf(a);
   return{kind:activity==='arrival'?'arrival':activity==='leisure'?'rest':'walk',key:activity==='leisure'?'rest:'+(a.seat?.id||a.leisure):activity==='arrival'?'arrival':'walk'};
 }
-const priorities={escalator:58,product:62,inside:54,building:42,leisure:48,departure:60,arrival:62,walking:57,browsing:28};
+const priorities={lift:58,escalator:58,product:62,inside:54,building:42,leisure:48,departure:60,arrival:62,walking:57,browsing:28};
 const eventPriorities={inspect:18,enter_shop:20,exit_shop:20,building:10,arrival:18,leisure:12};
 export class ActivityDirector {
   constructor(){this.subjectId=null;this.started=0;this.selected=new Map();this.events=new Map();this.observed=new Map();this.episodes=new Map();this.activity=null;this.productHold=null;this.reason='arrival';}
