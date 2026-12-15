@@ -50,6 +50,10 @@ windows = [{ url: 'https://poeruum.ee/admin', navigate: async (url) => { navigat
 focused = false
 await dispatch('notificationclick', { notification: directoryNotification })
 assert.equal(navigated, '/admin/kaubamaja'); assert.ok(focused)
+await dispatch('push', { data: { json: () => ({ url: '/admin/kaubamaja?view=radio' }) } })
+assert.equal(notifications.at(-1).options.data.url, '/admin/kaubamaja?view=radio')
+await dispatch('notificationclick', { notification: { close: () => {}, data: notifications.at(-1).options.data } })
+assert.equal(navigated, '/admin/kaubamaja?view=radio')
 await dispatch('push', { data: { json: () => ({ url: '//evil.invalid/admin/kaubamaja' }) } })
 assert.equal(notifications.at(-1).options.data.url, '/admin')
 await dispatch('push', { data: { json: () => ({ url: '//evil.invalid/admin/support' }) } })

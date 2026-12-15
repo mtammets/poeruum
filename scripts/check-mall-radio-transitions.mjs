@@ -90,7 +90,7 @@ for (const profile of [
     await page.waitForFunction(() => window.__contexts[0].state === 'suspended')
     change({ state: 'live' }, position)
     await page.waitForFunction(() => !document.querySelector('audio[data-radio-active=true]').paused)
-    await press(); await page.waitForFunction(() => [...document.querySelectorAll('audio')].every(a => a.paused))
+    await press(); await page.waitForFunction(() => [...document.querySelectorAll('audio')].every(a => a.paused && !a.getAttribute('src')))
     await press(); await page.waitForFunction(() => !document.querySelector('audio[data-radio-active=true]').paused)
     assert.equal(await page.evaluate(() => window.__contexts.length), 1)
     assert.equal(await page.evaluate(() => window.__gains.length), 3)
@@ -101,7 +101,7 @@ for (const profile of [
     change({ playbackId: occurrence(6), trackId: ids[0], media: music(0), duration: 18 })
     await page.waitForFunction(id => { const a = document.querySelector('audio[data-radio-active=true]'); return a.currentSrc.endsWith(id) && !a.paused && a.currentTime < 3 }, ids[0])
     change({ playbackId: occurrence(7), next: { id: ids[3], kind: 'announcement' } }, 17)
-    await page.waitForFunction(() => { const a = document.querySelector('audio[data-radio-active=true]'); return a.currentSrc.startsWith('blob:') && !a.paused })
+    await page.waitForFunction(id => { const a = document.querySelector('audio[data-radio-active=true]'); return (a.currentSrc.startsWith('blob:') || a.currentSrc.endsWith(id)) && !a.paused }, ids[3])
     await page.waitForTimeout(1000)
     const cuedPosition = (await snapshot()).find(d => d.active).time
     change({ playbackId: occurrence(8), trackId: null, media: { id: ids[3], kind: 'announcement' }, duration: 5 }, cuedPosition)

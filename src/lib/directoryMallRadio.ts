@@ -77,6 +77,15 @@ export class DirectoryMallRadio {
     this.graph?.setAudible(false)
     if (this.context) void this.context.suspend().catch(() => {})
   }
+  private releaseDownloads() {
+    this.cued = null
+    for (const deck of this.decks) {
+      this.mixer.cancel(deck.audio); deck.audio.removeAttribute('src'); deck.audio.preload = 'none'; deck.audio.load()
+      deck.asset = ''; deck.playback = ''; deck.media = null; deck.fullClip = false; deck.ended = false
+    }
+    for (const entry of this.clipCache.values()) { entry.request.abort(); if (entry.url) URL.revokeObjectURL(entry.url) }
+    this.clipCache.clear()
+  }
   setEnvironment(value: unknown) {
     if (this.disposed || !value || typeof value !== 'object') return
     const { room, depth } = value as Partial<MallRoomEnvironment>
@@ -91,7 +100,7 @@ export class DirectoryMallRadio {
     if (this.requested) {
       try { this.ensureGraph(); this.mixer.activate() } catch { this.activationFailed(); return }
       void this.sync()
-    } else { this.silence(); this.cued = null; this.decks.forEach(d => { d.playback = ''; d.fullClip = false }) }
+    } else { this.silence(); this.releaseDownloads() }
     this.notify(); void this.refresh()
   }
   private async ready(deck: Deck, asset: string) {
@@ -160,6 +169,11 @@ export class DirectoryMallRadio {
     if (this.mix || this.switching || !this.source?.next) return
     const next = this.source.next, spare = this.decks[1 - this.active]
     const id = next.intro?.id ?? next.id
+    const remaining = this.source.duration - this.position()
+    if (next.kind === 'music' && remaining > 10) {
+      if (spare.asset && spare.asset !== id) { spare.revision++; spare.audio.pause(); spare.audio.removeAttribute('src'); spare.audio.load(); spare.asset = ''; spare.playback = '' }
+      return
+    }
     if (spare.asset !== id) { this.mixer.setVolume(spare.audio, 0); void this.ready(spare, id) }
     if (next.intro) this.cacheClip(next.id)
     if (this.decks[this.active].media?.intro) this.cacheClip(this.decks[this.active].media!.id)
@@ -305,7 +319,7 @@ export class DirectoryMallRadio {
     if (this.visible === visible || this.disposed) return
     this.visible = visible; window.clearTimeout(this.timer)
     if (visible) void this.refresh()
-    else { this.request?.abort(); this.silence(); this.cued = null; this.decks.forEach(d => { d.playback = ''; d.fullClip = false }) }
+    else { this.request?.abort(); this.silence(); this.releaseDownloads() }
   }
   private async refresh() {
     if (this.disposed || !this.visible || this.request) return

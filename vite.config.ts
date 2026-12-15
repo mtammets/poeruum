@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => {
     '**/mall-building-bindings.json',
   ] } }, plugins: [react(), {
     name: 'mall-live',
+    closeBundle() { return radio.close() },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0]

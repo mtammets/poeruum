@@ -1,5 +1,7 @@
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { createMallRadioCache } from './mall-radio-cache.mjs'
+import { configuredMallRadioUsage } from './mall-radio-usage.mjs'
 
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)
 const assetId = value => uuid(value) || typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
@@ -33,14 +35,16 @@ export function publicRadioState(value, now = Date.now()) {
     next: publicMedia(value.next), crossfade, overlay }
 }
 
-export function createMallRadioService({ read, stream, now = Date.now }) {
+export function createMallRadioService({ read, stream, now = Date.now, cache, usage, enabled = true }) {
   let cached = silent(), pending = null, expires = 0
   const recent = new Map()
   async function get() {
+    if (!enabled || usage?.enabled === false) { recent.clear(); cached = silent(); expires = 0; return cached }
     if (pending) return pending
     if (now() < expires) return cached
     pending = (async () => {
       try { cached = publicRadioState(await read(), now()) } catch { cached = publicRadioState(cached, now()) }
+      if (!enabled || usage?.enabled === false) cached = silent()
       for (const media of [cached.media, cached.next, cached.overlay?.media]) if (media) {
         recent.set(media.id, now() + 30000)
         if (media.intro) recent.set(media.intro.id, now() + 30000)
@@ -52,10 +56,10 @@ export function createMallRadioService({ read, stream, now = Date.now }) {
     })()
     try { return await pending } finally { pending = null }
   }
-  return { get, async audio(trackId, request) {
+  return { get, usage, async close() { await cache?.close(); await usage?.close() }, async audio(trackId, request) {
     await get()
     if (!assetId(trackId) || !recent.has(trackId)) return new Response(null, { status: 403 })
-    return stream(trackId, request)
+    return cache ? cache.audio(trackId, request) : stream(trackId, request)
   } }
 }
 
@@ -63,7 +67,10 @@ export function configuredMallRadioService(env) {
   let base
   try {
     base = new URL(env.MALL_RADIO_SOURCE_URL || '')
-    if (base.protocol !== 'https:' && !(base.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(base.hostname))) base = null
+    const privateHost = env.MALL_RADIO_PRIVATE_HOST || ''
+    const internal = privateHost && /^[a-z0-9-]+:10000$/.test(privateHost) && base.host === privateHost
+    if (base.username || base.password || base.search || base.hash || base.protocol !== 'https:'
+      && !(base.protocol === 'http:' && (internal || ['localhost', '127.0.0.1'].includes(base.hostname)))) base = null
   } catch { base = null }
   const key = env.MALL_RADIO_SOURCE_KEY || ''
   const request = async (suffix = '', options = {}) => {
@@ -71,14 +78,26 @@ export function configuredMallRadioService(env) {
     const url = new URL(base); url.pathname = `${url.pathname.replace(/\/$/, '')}${suffix}`; url.search = ''; url.hash = ''
     return fetch(url, { ...options, redirect: 'error', headers: { ...options.headers, Authorization: `Bearer ${key}` } })
   }
-  return createMallRadioService({
+  const usage = configuredMallRadioUsage(env)
+  const stream = async (id, req) => {
+    if (req.method === 'HEAD') usage.add('source_probes')
+    const response = await request(`/audio/${id}`, { method: req.method, headers: req.headers,
+      signal: AbortSignal.any([req.signal, AbortSignal.timeout(60000)].filter(Boolean)) })
+    if (!response.ok) usage.add('source_errors')
+    if (req.method === 'HEAD' || !response.body) return response
+    usage.add('source_downloads')
+    return new Response(response.body.pipeThrough(new TransformStream({ transform(chunk, controller) {
+      usage.add('source_bytes', chunk.length); controller.enqueue(chunk)
+    } })), { status: response.status, headers: response.headers })
+  }
+  const cache = env.MALL_RADIO_CACHE_ENABLED === 'false' ? null : createMallRadioCache({ stream, event: usage.add })
+  return createMallRadioService({ usage, cache, enabled: env.MALL_RADIO_ENABLED !== 'false',
     read: async () => {
       const response = await request('', { signal: AbortSignal.timeout(7000) })
       if (!response.ok) throw Error('Radio source unavailable')
       return response.json()
     },
-    stream: (id, req) => request(`/audio/${id}`, { method: req.method, headers: req.headers,
-      signal: AbortSignal.any([req.signal, AbortSignal.timeout(60000)]) }),
+    stream,
   })
 }
 
@@ -87,13 +106,16 @@ export async function serveMallRadio(req, res, service) {
   if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { ...headers, Allow: 'GET, HEAD' }); res.end(); return }
   const pathname = (req.url || '').split('?')[0]
   if (pathname === '/api/mall/radio') {
+    const body = JSON.stringify(await service.get())
+    service.usage?.add('requests'); if (req.method !== 'HEAD') service.usage?.add('state_bytes', Buffer.byteLength(body))
     res.writeHead(200, { ...headers, 'Content-Type': 'application/json' })
-    res.end(req.method === 'HEAD' ? null : JSON.stringify(await service.get())); return
+    res.end(req.method === 'HEAD' ? null : body); return
   }
   const trackId = /^\/api\/mall\/radio\/audio\/([a-f0-9-]{36}|[a-f0-9]{64})$/i.exec(pathname)?.[1]
   if (!trackId || !assetId(trackId)) { res.writeHead(404, headers); res.end(); return }
   const controller = new AbortController()
-  const disconnect = () => { if (!res.writableFinished) controller.abort() }
+  service.usage?.add('requests')
+  const disconnect = () => { if (!res.writableFinished) { controller.abort(); service.usage?.add('aborted') } }
   res.once('close', disconnect)
   try {
     const forwarded = {}
@@ -110,8 +132,10 @@ export async function serveMallRadio(req, res, service) {
     }
     res.writeHead(response.status, headers)
     if (req.method === 'HEAD' || !response.body) { res.end(); await response.body?.cancel(); return }
-    await pipeline(Readable.fromWeb(response.body), res)
+    if (service.usage) await pipeline(Readable.fromWeb(response.body), service.usage.counter('listener_bytes'), res)
+    else await pipeline(Readable.fromWeb(response.body), res)
   } catch {
+    if (!controller.signal.aborted) service.usage?.add('errors')
     if (!res.headersSent) { res.writeHead(503, headers); res.end() }
     else if (!res.writableEnded) res.destroy()
   } finally { res.removeListener('close', disconnect) }

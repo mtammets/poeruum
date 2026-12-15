@@ -6,7 +6,7 @@ export type MallRadioState = { version: 1; state: 'live' | 'paused' | 'buffering
   crossfade?: { fromPlaybackId: string; duration: number; start: number } | null;
   overlay?: { media: MallRadioMedia; playbackId: string; position: number; duration: number; duckMusic: boolean } | null }
 type AudioRequest = { method: string; headers: Record<string, string>; signal: AbortSignal }
-export type MallRadioService = { get(): Promise<MallRadioState>; audio(id: string, request: AudioRequest): Promise<Response> }
+export type MallRadioService = { get(): Promise<MallRadioState>; audio(id: string, request: AudioRequest): Promise<Response>; close(): Promise<void> }
 export function publicRadioState(value: unknown, now?: number): MallRadioState
 export function createMallRadioService(options: { read(): Promise<unknown>; stream(id: string, request: AudioRequest): Promise<Response>; now?: () => number }): MallRadioService
 export function configuredMallRadioService(env: Record<string, string | undefined>): MallRadioService

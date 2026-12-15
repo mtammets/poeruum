@@ -438,7 +438,7 @@ const send = (res, status, body, headers = {}) => {
 
 const templatePromise = readFile(path.join(dist, 'index.html'), 'utf8')
 let companyReviewHandler
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   try {
     const host = String(req.headers['x-forwarded-host'] || req.headers.host || platformHost).split(',')[0].trim().toLowerCase().split(':')[0]
     const url = new URL(req.url || '/', `https://${host}`)
@@ -714,3 +714,13 @@ createServer(async (req, res) => {
     send(res, 500, 'Lehe laadimine ebaõnnestus.', { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' })
   }
 }).listen(port, '0.0.0.0', () => console.log(`Poeruum server kuulab pordil ${port}.`))
+
+// Flush cumulative telemetry and release private temporary files during a rolling deploy.
+let stopping = false
+for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
+  if (stopping) return
+  stopping = true
+  const deadline = setTimeout(() => process.exit(0), 12000); deadline.unref()
+  server.close(() => { void mallRadio.close().finally(() => process.exit(0)) })
+  server.closeIdleConnections()
+})

@@ -5,7 +5,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 export type PushSubscriptionData = { endpoint: string; keys: { p256dh: string; auth: string } }
 export type PushNotice = { title: string; body: string; tag: string; url: string }
 export type PushOutcome = 'sent' | 'gone' | 'retry'
-export type PushJob = { id: string; lease_token: string; subscription_id: string; endpoint: string; p256dh: string; auth: string; kind: 'visit' | 'directory_visit' | 'account' | 'support' | 'revenue'; amount_cents?: number | null; currency?: string | null; store_name?: string | null }
+export type PushJob = { id: string; lease_token: string; subscription_id: string; endpoint: string; p256dh: string; auth: string; kind: 'visit' | 'directory_visit' | 'account' | 'support' | 'revenue' | 'radio_cost'; amount_cents?: number | null; currency?: string | null; store_name?: string | null }
 
 // Subscriptions are supplied by browsers, but must never turn the sender into an SSRF proxy.
 export function validPushEndpoint(value: unknown): value is string {
@@ -32,6 +32,13 @@ export function pushNotice(kind: PushJob['kind'] | 'test', id: string, revenue?:
     title: 'Uus Kaubamaja külastus',
     body: 'Keegi avas Poeruumi Kaubamaja.',
     tag: `poeruum-${id}`, url: '/admin/kaubamaja',
+  }
+  if (kind === 'radio_cost') {
+    const amount = revenue?.amount_cents
+    if (!Number.isSafeInteger(amount) || (amount ?? 0) <= 0) throw new Error('Invalid cost estimate')
+    const money = new Intl.NumberFormat('et-EE', { style: 'currency', currency: 'USD' }).format(amount! / 100)
+    return { title: 'Live-heli kuluhoiatus', body: `Selle kuu hinnanguline kulu on ${money}. Heli jätkab mängimist.`,
+      tag: `poeruum-${id}`, url: '/admin/kaubamaja?view=radio' }
   }
   if (kind === 'revenue') {
     const amount = revenue?.amount_cents
