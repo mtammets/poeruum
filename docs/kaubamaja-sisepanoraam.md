@@ -32,6 +32,8 @@ Panoraam kasutab ühte ühendatud geomeetriat (144 kolmnurka), ühte videotekstu
 
 `poeruum-panorama-v3.mp4` on 72 sekundit, 30 FPS, H.264 High Level 3.1, ilma helirajata. Faili maht on 10 373 559 baiti; koos posteriga 10,04 MiB. Poeosa renderdatakse Three.js abil nelja eri sisustusega ruumist. Tekste, perspektiivi ja klaasi läbipaistvust kontrollitakse tegelikus 3D-vaates. Loogiline 6144 × 144 panoraam on pakitud kaheksa osana 1544 × 592 atlasfaili. Kahe piksli servavarud väldivad filtreerimise õmblusi. Pildi proportsioonid lähtuvad hoone tegelikust ümbermõõdust ja klaasi kõrgusest.
 
+LED-punktivõrk arvestab pikslisuurust mõlemal teljel. Kui üksikute punktide jaoks jääb alla ligikaudu 2,4 ekraanipiksli, asendub võrk ühtlase 45,4% pindalaga katvusega. Lähivaates ilmuvad lahutatavad punktid sujuvalt tagasi. Sama kuvamisviisi kasutab välisfassaadi LED. Vähendatud videopildi peeni jooni silub nelja ruumilise proovi filter; iga proov kaardistatakse eraldi atlasruutu, mistõttu kõrvuti pakitud pildiosad ei segune.
+
 Ruumilise poeosa ajal kasutatakse väiksemat helendust ja tugevamat LED-punktide katvust, et heledad seinad ei põleks valgeks ning tumedam ruumisügavus säiliks. Punktide vahed on endiselt läbipaistvad.
 
 Video laetakse esimesel nähtaval sisevaatel. Taasesitus peatub väliskaadrites, panoraami puudumisel kaadrist, peidetud lehel, lehelt välja keritud live-vaates ja pausile pandud vaates. Vähendatud liikumise eelistuse või videovea korral kuvatakse tervikliku sõnumiga poster.
@@ -48,4 +50,6 @@ Käivita arendusserver ning `npm run render:mall-panorama`. Vajalikud on Playwri
 
 `node scripts/check-interior-panorama.mjs` kontrollib video ja tekstuuri kaadrite uuenemist, pausi, vähendatud liikumist, ekraanilt välja kerimist ning kohviku-, esi-, külg-, üld- ja välisvaadet. Kontroll seekib eraldi poetänava, kutse ja linnavaate osasse ning salvestab ekraanipildid. Siseüldkaadri kontroll kinnitab, et fassaadifilm ei mängi samal ajal. `PANORAMA_PROFILE=phone` ja `tablet` kasutavad WebKiti seadmeprofiile; need ei asenda katset füüsilise telefoni või tahvliga.
 
-Pi mõõtmised, paigalduse failikontroll ja varukoopia asukoht salvestatakse kohaliku Pi-projekti `output/interior-depth-20261215/` kausta. Test kasutab otse CDP-d, et jätta taustal mängiva raadio nähtavus ja fookus muutmata. Pi tavavaade taastatakse pärast mõõtmist.
+Pi mõõtmised, paigalduse failikontroll ja varukoopia asukoht salvestatakse kohaliku Pi-projekti `output/led-stability-20261215/` kausta. Test kasutab otse CDP-d, et jätta taustal mängiva raadio nähtavus ja fookus muutmata. Pi tavavaade taastatakse pärast mõõtmist.
+
+`node scripts/check-led-stability.mjs` reprodutseerib vana punktivõrgu ajalise väreluse GPU-l nelja eri kauguse ja vaatenurga korral. Test nihutab staatilise sisu ees võrku 60 faasi võrra: vana kuvamisviisi piksliheleduse RMS-kõikumine on 6,8–33,5%, uus kaugvaade jääb samas katses muutumatuks. Lähivaate kontroll kinnitab, et eristatavad LED-punktid ja läbipaistvus säilivad. See mõõdab punktivõrgu värelust eraldi video liikumisest ja seadme kaadrisagedusest.

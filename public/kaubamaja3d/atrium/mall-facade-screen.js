@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {facadeScreenBounds} from './facade-screen-layout.js';
 import {exteriorLedView} from './mall-led-view.js';
+import {LED_SAMPLING_GLSL} from './led-sampling.js';
 
 // One ordinary H.264 film reuses the homepage's moving Christmas story.
 // LED gaps remain transparent; the interior has its own panoramic artwork.
@@ -19,13 +20,11 @@ export async function createFacadeScreen(stage,layout){
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:`uniform sampler2D film;uniform vec2 grid;varying vec2 vUv;
       vec3 linearColor(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
+      vec4 sampleLedFilm(vec2 uv){return texture2D(film,clamp(uv,vec2(.0006),vec2(.9994)));}
+      ${LED_SAMPLING_GLSL}
       void main(){
-        vec2 uv=clamp(vUv,vec2(.0006),vec2(.9994));
-        vec3 color=texture2D(film,uv).rgb;
-        vec2 cell=fract(uv*grid)-.5;float radius=length(cell);
-        float dotMask=1.-smoothstep(.38-fwidth(radius),.38+fwidth(radius),radius);
-        float close=clamp(1.-fwidth(uv.x)*grid.x,0.,1.);
-        float dots=mix(.50,dotMask,close);
+        vec3 color=filteredLedFilm(vUv,vec2(1280.,302.)).rgb;
+        float dots=ledCoverage(vUv,grid);
         float alpha=dots*.94;
         vec3 light=linearColor(color)*3.8;
         gl_FragColor=vec4(light,alpha);

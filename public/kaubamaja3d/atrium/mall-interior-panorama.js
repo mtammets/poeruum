@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import {interiorPanoramaLayout} from './interior-panorama-layout.js';
 import {INTERIOR_PANORAMA_MEDIA as media} from './interior-panorama-media.js';
 import {exteriorLedView} from './mall-led-view.js';
+import {LED_SAMPLING_GLSL} from './led-sampling.js';
 
 export async function createInteriorPanorama(stage,layout){
   const plan=interiorPanoramaLayout(layout.upperLevel),positions=[],uvs=[],views=[];
@@ -25,14 +26,16 @@ export async function createInteriorPanorama(stage,layout){
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:`uniform sampler2D film;uniform vec2 grid;uniform float artworkDepth;varying vec2 vUv;
       vec3 linearColor(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
+      vec4 sampleLedFilm(vec2 uv){
+        float u=fract(uv.x),tile=floor(u*${media.tiles}.);vec2 cell=vec2(mod(tile,${media.columns}.),${media.rows-1}.-floor(tile/${media.columns}.));
+        vec2 atlas=(cell*vec2(${media.tileWidth+media.gutter*2}.,${media.height+media.gutter*2}.)+vec2(${media.gutter}.)+vec2(fract(u*${media.tiles}.)*${media.tileWidth}.,clamp(uv.y,0.,1.)*${media.height}.))/vec2(${media.atlasWidth}.,${media.atlasHeight}.);
+        return texture2D(film,atlas);
+      }
+      ${LED_SAMPLING_GLSL}
       void main(){
-        float u=fract(vUv.x),tile=floor(u*${media.tiles}.);vec2 cell=vec2(mod(tile,${media.columns}.),${media.rows-1}.-floor(tile/${media.columns}.));
-        vec2 atlas=(cell*vec2(${media.tileWidth+media.gutter*2}.,${media.height+media.gutter*2}.)+vec2(${media.gutter}.)+vec2(fract(u*${media.tiles}.)*${media.tileWidth}.,clamp(vUv.y,0.,1.)*${media.height}.))/vec2(${media.atlasWidth}.,${media.atlasHeight}.);
-        vec4 sampleColor=texture2D(film,atlas);vec3 color=sampleColor.rgb;
+        vec4 sampleColor=filteredLedFilm(vUv,vec2(${media.width}.,${media.height}.));vec3 color=sampleColor.rgb;
         float luminance=dot(color,vec3(.2126,.7152,.0722));
-        vec2 dotCell=fract(vUv*grid)-.5;float radius=length(dotCell);
-        float dotMask=1.-smoothstep(.38-fwidth(radius),.38+fwidth(radius),radius);
-        float close=clamp(1.-fwidth(vUv.x)*grid.x,0.,1.);float dots=mix(.50,dotMask,close);
+        float dots=ledCoverage(vUv,grid);
         float strength=smoothstep(.035,.48,luminance);
         float alpha=dots*mix(.015+.76*strength,.26+.70*strength,artworkDepth)*sampleColor.a;
         gl_FragColor=vec4(linearColor(color)*mix(4.4,1.35,artworkDepth),alpha);
