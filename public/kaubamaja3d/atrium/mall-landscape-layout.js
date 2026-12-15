@@ -1,3 +1,4 @@
+import {UPPER_TOP} from './mall-upper-level.js';
 const tau=Math.PI*2;
 export const containsLandscape=(r,x,z,pad=0)=>x>=r.x0-pad&&x<=r.x1+pad&&z>=r.z0-pad&&z<=r.z1+pad;
 const random=(x,z,salt=0)=>{
@@ -40,12 +41,20 @@ export function makeNordicLandscape(layout){
     if(sheltered.some(r=>containsLandscape(r,x,z,clearance)))continue;
     const seed=random(i,29,23);flakes.push({x,z,phase:random(i,31,24)*24,seed,size:.045+random(i,37,25)*.065});
   }
+  // Snow above the glass remains outside: its entire path ends above the roof.
+  const roof=layout.upper.shell.rectangles,overhead=[],roofBounds={x0:Math.min(...roof.map(r=>r.x0)),x1:Math.max(...roof.map(r=>r.x1)),z0:Math.min(...roof.map(r=>r.z0)),z1:Math.max(...roof.map(r=>r.z1))};
+  const roofCount=Math.min(600,Math.round((roofBounds.x1-roofBounds.x0)*(roofBounds.z1-roofBounds.z0)*.16)),bottom=UPPER_TOP+.35;
+  for(let i=0;i<roofCount*4&&overhead.length<roofCount;i++){
+    const x=roofBounds.x0+random(i,41,31)*(roofBounds.x1-roofBounds.x0),z=roofBounds.z0+random(i,43,32)*(roofBounds.z1-roofBounds.z0);
+    if(!roof.some(r=>containsLandscape(r,x,z)))continue;
+    overhead.push({x,z,bottom,phase:random(i,47,33)*(24-bottom),seed:random(i,49,34),size:.045+random(i,53,35)*.065});
+  }
   return{center,site,footprint,paving,plaza,trees,forests,mountains,
-    snow:{flakes,sheltered,bounds:snowBounds,top:24,clearance,wind:{x:1.7,z:-.65},sway:.24}};
+    snow:{flakes,overhead,sheltered,bounds:snowBounds,top:24,clearance,wind:{x:1.7,z:-.65},sway:.24}};
 }
 
 export function snowPosition(snow,flake,time){
-  const y=snow.top-((flake.phase+time*(.55+flake.seed*.5))%snow.top),fall=1-y/snow.top;
+  const bottom=flake.bottom||0,span=snow.top-bottom,y=snow.top-((flake.phase+time*(.55+flake.seed*.5))%span),fall=(snow.top-y)/span;
   return{x:flake.x+snow.wind.x*fall+Math.sin(time*.4+flake.seed*31)*snow.sway,
     y,z:flake.z+snow.wind.z*fall+Math.cos(time*.31+flake.seed*23)*snow.sway};
 }

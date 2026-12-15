@@ -1,3 +1,4 @@
+import {createCeiling} from './mall-ceiling.js';
 import {createFacadeScreen} from './mall-facade-screen.js';
 import {createInteriorPanorama} from './mall-interior-panorama.js';
 import {glassMaterial} from './mall-glass.js';
@@ -299,12 +300,12 @@ export async function buildInterior(stage,layout){
   const grounds=layout.exterior;
   const landscape=buildNordicLandscape(stage,layout),weather=createSnowfall(stage,landscape.config);stage.landscape=landscape;
   stage.setBounds(grounds.left,grounds.right,grounds.back,grounds.front);stage.invalidate({retain:true});
-  const doors=createDoors(stage,layout,glazing),glow=createHolidayGlow(stage,treeLights),totems=await createTotemScreens(stage,layout),facade=await createFacadeScreen(stage,layout),panorama=await createInteriorPanorama(stage,layout),cafe=createCafeMotion(stage,layout.cafe,cafeGlass),lift=createLiftMotion(stage,layout.lift);
+  const doors=createDoors(stage,layout,glazing),glow=createHolidayGlow(stage,treeLights),totems=await createTotemScreens(stage,layout),facade=await createFacadeScreen(stage,layout),panorama=await createInteriorPanorama(stage,layout),ceiling=createCeiling(stage,layout),cafe=createCafeMotion(stage,layout.cafe,cafeGlass),lift=createLiftMotion(stage,layout.lift);
   // Gallery canvases and screen thumbnails now own the pixels they use.
   // Release full-size source photographs, including products later removed.
   assets.clear();
   stage.prepareArchitecture();
-  return{update(sim,dt,time=0){doors.update(sim,dt);glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update();},setPlayback(active){facade.setPlayback(active);panorama.setPlayback(active);},get facade(){return facade.state;},get panorama(){return panorama.state;},get ceiling(){return panorama.ceiling;},dispose(){doors.dispose();glow.dispose();totems.dispose();facade.dispose();panorama.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;}};
+  return{update(sim,dt,time=0){doors.update(sim,dt);glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update();ceiling.update(dt);},setPlayback(active){facade.setPlayback(active);panorama.setPlayback(active);ceiling.setPlayback(active);},get facade(){return facade.state;},get panorama(){return panorama.state;},get ceiling(){return ceiling.state;},setCeiling(mode){ceiling.setMode(mode);},seekCeiling(seconds){ceiling.seek(seconds);},dispose(){doors.dispose();glow.dispose();totems.dispose();facade.dispose();panorama.dispose();ceiling.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;}};
 }
 
 function createDoors(stage,layout,glazing){

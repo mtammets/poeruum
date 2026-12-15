@@ -34,3 +34,23 @@ test('LED ceiling covers the actual mall, including every joined wing, exactly o
 test('ceiling coverage remains complete when the building grows',()=>{
   for(const count of[0,6,20,60])check(makeLayout(Array.from({length:count},(_,i)=>({id:'s'+i,name:'Shop '+i,status:'open',products:[]}))));
 });
+
+test('ceiling programme includes architectural surfaces, skies and real transparent pauses without hard cuts',async()=>{
+  const {ceilingFrame,CEILING_CYCLE}=await import('../public/kaubamaja3d/atrium/mall-ceiling-program.js');
+  const seen=new Set(),holds=new Set();let previous=ceilingFrame(0);
+  for(let t=0;t<=CEILING_CYCLE;t+=1/30){
+    const frame=ceilingFrame(t);seen.add(frame.scene);if(frame.level===1)holds.add(frame.scene);
+    assert.ok(frame.level>=0&&frame.level<=1);assert.ok(Math.abs(frame.level-previous.level)<.012,'Transition must not flash');
+    if(frame.scene!==previous.scene)assert.ok(frame.level<.001&&previous.level<.001,'Scene changes happen while the LED is clear');
+    if(frame.scene==='off')assert.equal(frame.level,0);
+    previous=frame;
+  }
+  assert.deepEqual([...seen].sort(),['coffers','off','sky','sunset','wood']);assert.deepEqual([...holds].sort(),['coffers','sky','sunset','wood']);
+  assert.deepEqual(ceilingFrame(0),ceilingFrame(CEILING_CYCLE));
+});
+test('overhead snow remains above the glass through its entire falling cycle',async()=>{
+  const {makeNordicLandscape,snowPosition}=await import('../public/kaubamaja3d/atrium/mall-landscape-layout.js');
+  const layout=makeBuildingLayout(fixedPlan,[]),ceiling=ceilingLayout(layout),{snow}=makeNordicLandscape(layout);
+  assert.ok(snow.overhead.length>100&&snow.overhead.length<=600);
+  for(const flake of snow.overhead)for(let time=0;time<240;time+=5){const p=snowPosition(snow,flake,time);assert.ok(p.y>ceiling.height+.25&&p.y<=snow.top,'Outdoor flakes never fall into the mall');}
+});

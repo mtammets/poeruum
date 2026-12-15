@@ -1,6 +1,6 @@
 // Resolve individual LEDs only when both axes have enough screen pixels.
 // Below that scale use their area coverage, rather than a shimmering dot grid.
-export const LED_SAMPLING_GLSL=`
+export const LED_COVERAGE_GLSL=`
   float ledCoverage(vec2 uv,vec2 pitch){
     vec2 coordinates=uv*pitch;
     vec2 footprint=fwidth(coordinates);
@@ -13,6 +13,8 @@ export const LED_SAMPLING_GLSL=`
     float dots=1.-smoothstep(.38-edge,.38+edge,radius);
     return mix(area,dots,detail);
   }
+`;
+export const LED_SAMPLING_GLSL=`${LED_COVERAGE_GLSL}
   // Four spatial samples suppress crawling lines in minified video. The
   // caller maps each tap into the atlas, so neighbouring tiles cannot bleed.
   vec4 filteredLedFilm(vec2 uv,vec2 filmSize){

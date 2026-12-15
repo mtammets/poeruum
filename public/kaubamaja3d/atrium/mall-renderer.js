@@ -16,11 +16,12 @@ export function createMallRenderer(container,{quality}){
   const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),environment=pmrem.fromScene(room,.06);room.dispose();pmrem.dispose();architecture.environment=environment.texture;
   const sun=new T.DirectionalLight('#ffe3b4',2.05);sun.position.set(-12,23,17);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;
   architecture.add(sun,new T.HemisphereLight('#f5e8cf','#435c4b',1.25));
-  const movingLight=new T.DirectionalLight('#ffe3b4',2.05);movingLight.position.copy(sun.position);life.add(movingLight,new T.HemisphereLight('#f5e8cf','#435c4b',1.3));
+  const movingLight=new T.DirectionalLight('#ffe3b4',2.05);movingLight.position.copy(sun.position);const movingAmbient=new T.HemisphereLight('#f5e8cf','#435c4b',1.3);life.add(movingLight,movingAmbient);
+  const baseKey=movingLight.color.clone(),baseAmbient=movingAmbient.color.clone(),atmosphereColor=new T.Color('#ffffff');let atmosphereAmount=0;
   const orthographic=new T.OrthographicCamera(-14,14,9,-9,.1,400),perspective=new T.PerspectiveCamera(60,1,.08,400);let camera=orthographic;const quadScene=new T.Scene(),quadCamera=new T.Camera();
   const vertex='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}';
-  const copy=new T.ShaderMaterial({uniforms:{colorImage:{value:null},depthImage:{value:null},zoom:{value:1},pan:{value:new T.Vector2()}},vertexShader:vertex,
-    fragmentShader:'uniform sampler2D colorImage;uniform sampler2D depthImage;uniform float zoom;uniform vec2 pan;varying vec2 vUv;void main(){vec2 uv=(vUv-.5)/zoom+.5+pan;gl_FragColor=texture2D(colorImage,uv);gl_FragDepth=texture2D(depthImage,uv).r;}',
+  const copy=new T.ShaderMaterial({uniforms:{colorImage:{value:null},depthImage:{value:null},atmosphere:{value:new T.Color(1,1,1)},zoom:{value:1},pan:{value:new T.Vector2()}},vertexShader:vertex,
+    fragmentShader:'uniform sampler2D colorImage;uniform sampler2D depthImage;uniform float zoom;uniform vec2 pan;uniform vec3 atmosphere;varying vec2 vUv;void main(){vec2 uv=(vUv-.5)/zoom+.5+pan;gl_FragColor=texture2D(colorImage,uv);gl_FragColor.rgb*=atmosphere;gl_FragDepth=texture2D(depthImage,uv).r;}',
     depthTest:true,depthWrite:true,depthFunc:T.AlwaysDepth,toneMapped:false});
   const bake=new T.ShaderMaterial({uniforms:{colorImage:{value:null},depthImage:{value:null},toneMappingExposure:{value:.78}},vertexShader:vertex,
     fragmentShader:`uniform sampler2D colorImage;uniform sampler2D depthImage;varying vec2 vUv;
@@ -134,6 +135,7 @@ export function createMallRenderer(container,{quality}){
   window.addEventListener('pagehide',()=>{leaving=true;invalidate();renderer.forceContextLoss();});
   window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
   return{renderer,architecture,life,staticRoot,get camera(){return camera;},invalidate,
+    setAtmosphere(color,amount){atmosphereColor.copy(color);atmosphereAmount=amount;copy.uniforms.atmosphere.value.setRGB(1,1,1).lerp(atmosphereColor,amount);movingLight.color.copy(baseKey).lerp(atmosphereColor,amount*.65);movingAmbient.color.copy(baseAmbient).lerp(atmosphereColor,amount);},
     get quality(){return quality.current;},resetTiming:()=>quality.reset(),
     get needsFrame(){return !lost&&(restoring||!!held||!cache.has(sourceKey(current)));},
     addVisibilityGeometry:(geometry,material,meta)=>visibility.add(geometry,material,meta),
@@ -199,6 +201,6 @@ export function createMallRenderer(container,{quality}){
     },
     clearArchitecture(){visibility.clear();while(staticRoot.children.length){const o=staticRoot.children[0];o.traverse(child=>{child.geometry?.dispose();if(child.userData.ownedMaterial){child.material.map?.dispose();child.material.bumpMap?.dispose();child.material.dispose();}});staticRoot.remove(o);}invalidate({retain:true});},
     project(x,y,z){return new T.Vector3(x,y,z).project(camera);},
-    get aspect(){return width/height;},get shot(){return current;},get diagnostics(){return{cachedShots:cache.size,bakeCount,preparationSeconds,queuedShots:queued.map(s=>s.id),preparingShot:pending?.activate?pending.shot.id:null,prefetchingShot:pending&&!pending.activate?pending.shot.id:null,framing:{...framing},cameraType:camera.isPerspectiveCamera?'perspective':'orthographic',hiddenWalls:[...staticRoot.children].filter(o=>o.userData.kind==='wall'&&!o.visible).length,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,resolution:renderer.getDrawingBufferSize(new T.Vector2()).toArray(),backgroundResolution:displayed?[displayed.target.width,displayed.target.height]:null,quality:{...quality.current,antialias:renderer.getContext().getContextAttributes()?.antialias??false,cache:pool.diagnostics,tileBytes:tileBuffer?tileBuffer.width*tileBuffer.height*12:0,replacingView:!!held}};},
+    get aspect(){return width/height;},get shot(){return current;},get diagnostics(){return{atmosphere:{amount:atmosphereAmount,color:atmosphereColor.toArray()},cachedShots:cache.size,bakeCount,preparationSeconds,queuedShots:queued.map(s=>s.id),preparingShot:pending?.activate?pending.shot.id:null,prefetchingShot:pending&&!pending.activate?pending.shot.id:null,framing:{...framing},cameraType:camera.isPerspectiveCamera?'perspective':'orthographic',hiddenWalls:[...staticRoot.children].filter(o=>o.userData.kind==='wall'&&!o.visible).length,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,resolution:renderer.getDrawingBufferSize(new T.Vector2()).toArray(),backgroundResolution:displayed?[displayed.target.width,displayed.target.height]:null,quality:{...quality.current,antialias:renderer.getContext().getContextAttributes()?.antialias??false,cache:pool.diagnostics,tileBytes:tileBuffer?tileBuffer.width*tileBuffer.height*12:0,replacingView:!!held}};},
   };
 }
