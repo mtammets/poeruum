@@ -1,8 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
 import {facadeScreenBounds} from './facade-screen-layout.js';
+import {exteriorLedView} from './mall-led-view.js';
 
 // One ordinary H.264 film reuses the homepage's moving Christmas story.
-// The LED material provides rear transparency without a second 3D scene.
+// LED gaps remain transparent; the interior has its own panoramic artwork.
 export async function createFacadeScreen(stage,layout){
   const bounds=facadeScreenBounds(layout.entrance),video=document.createElement('video');
   video.muted=true;video.defaultMuted=true;video.loop=true;video.playsInline=true;video.preload='none';
@@ -13,7 +14,7 @@ export async function createFacadeScreen(stage,layout){
   });
   poster.colorSpace=T.NoColorSpace;poster.minFilter=poster.magFilter=T.LinearFilter;poster.generateMipmaps=false;
   const movie=new T.VideoTexture(video);movie.colorSpace=T.NoColorSpace;
-  const material=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false,
+  const material=new T.ShaderMaterial({transparent:true,side:T.FrontSide,depthWrite:false,toneMapped:false,
     uniforms:{film:{value:poster},grid:{value:new T.Vector2(486,Math.round(486*bounds.height/bounds.width))}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:`uniform sampler2D film;uniform vec2 grid;varying vec2 vUv;
@@ -25,11 +26,8 @@ export async function createFacadeScreen(stage,layout){
         float dotMask=1.-smoothstep(.38-fwidth(radius),.38+fwidth(radius),radius);
         float close=clamp(1.-fwidth(uv.x)*grid.x,0.,1.);
         float dots=mix(.50,dotMask,close);
-        float front=gl_FrontFacing?1.:0.;
-        // Keep the gaps between LEDs transparent from both sides. The front
-        // emits the film brightly; the cafe sees only a faint reverse image.
-        float alpha=dots*mix(.10,.94,front);
-        vec3 light=linearColor(color)*mix(.25,3.8,front);
+        float alpha=dots*.94;
+        vec3 light=linearColor(color)*3.8;
         gl_FragColor=vec4(light,alpha);
         #include <colorspace_fragment>
       }`});
@@ -62,7 +60,8 @@ export async function createFacadeScreen(stage,layout){
   function update(){
     if(disposed)return;
     mesh.updateMatrixWorld();matrix.multiplyMatrices(stage.camera.projectionMatrix,stage.camera.matrixWorldInverse);frustum.setFromProjectionMatrix(matrix);
-    visible=stage.camera.position.z>bounds.z+.1&&frustum.intersectsObject(mesh);
+    visible=exteriorLedView(stage.shot)&&stage.camera.position.z>bounds.z+.1&&frustum.intersectsObject(mesh);
+    mesh.visible=visible;
     sync();
     if(!failed&&!reduced.matches&&video.readyState>=2)material.uniforms.film.value=movie;
   }

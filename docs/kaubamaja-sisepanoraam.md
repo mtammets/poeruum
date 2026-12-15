@@ -1,0 +1,43 @@
+# Poeruumi reklaam teise korruse panoraamil
+
+Ülemise korruse siseklaasil mängib Poeruumi enda 24-sekundiline reklaam. Suured tähed avanevad, koonduvad ja liiguvad vastassuundadest kokku; logo kasvab ning selle ümarast ruudust tekivad avanevad raamid. Sõnumid on „RUUM”, „ON SINU”, „AVA OMA” ja „POERUUM.EE”. Iga sõnumi järel on loetav hoidmishetk. Klipp on helita.
+
+## Kujunduse lähtekohad
+
+- [DIA — Nike Statement House](https://dia.tv/project/nike-statement-house/): brändi ideest lähtuv suuremõõtmeline liikuv tüpograafia. Nike'i liikumine lähtub korvpallist; Poeruumi originaallahendus ruumi avamisest.
+- [Studio Dumbar — DEMO 2025](https://studiodumbar.com/work/demo-2025): logo ja tüpograafia on liikuva identiteedi keskmes ning kujundused arvestavad ekraanide erimõõtmeid.
+- [BUCK — Spotify Summer Campaign](https://www.buck.co/work/spotify-summer-campaign): ühise brändikeelega animatsioonid ja eraldi ülilaiale pinnale kujundatud tööd.
+
+Need on disainipõhimõtete viited. Nende kampaaniate pilte, fonte ega filme Poeruumi reklaamis ei kasutata.
+
+Reklaami värvid ja logogeomeetria tulevad olemasolevast `totem-campaign.js`-ist: roheline `#265f43`, kollane `#e5f25a`, soe valge `#eeefea`. Kollane on logo ja liikuvate aktsentide värv. Tüpograafia kasutab projektis olemasolevat Archivo kirja. Logo jääb oma õigetes toonides ka suurendamisel.
+
+## Paigutus
+
+Panoraam järgib `building-plan.json`-i tegelikku ülemise korruse välispiiri: 72 klaasiosa, 24 seinasegmenti ja ümbermõõt 246,6 stseeniühikut. See hõlmab esifassaadi, kohvikut ning kõiki tiibu. LED-kihi alumine serv on 5,565 ja ülemine 11,315, klaasi kogu kõrguses. Kiht asub klaasist 0,12 ühikut sissepoole ning on nähtav seest.
+
+`interior-panorama-layout.js` järjestab ühendatud hoone piirjoone. Ühine pildikoordinaat jätkub läbi kumerate ja nõgusate nurkade. Ühel joonel olevad seinasegmendid liidetakse reklaami komponeerimisel suuremateks tervikuteks: igasse klaasruutu ei paigutata eraldi plakatit. Lühikestel külgedel on logo, pikematel terviklik sõnum. Esifassaadi alumised tekstid ja väike logo paiknevad olemasoleva ümmarguse sissepääsumärgi kõrval, et märk neid ei kataks.
+
+LED-punktide vahed on läbipaistvad ning tumedad pildialad peaaegu läbipaistvad. Heledates kohtades on keskmine katvus alla 40%. Poed, käiguteed, trepid, lift, kohvik ja kaamerad säilitavad oma asukoha. Väljapoole suunatud fassaadiekraan näitab endiselt jõulufilmi.
+
+## Taasesitus ja koormus
+
+Panoraam kasutab ühte ühendatud geomeetriat (144 kolmnurka), ühte videotekstuuri ja ühte joonistuskäsku. Tähtede ja logo animatsioon renderdatakse valmis faili; seda ei arvutata külastaja seadmes uuesti.
+
+`poeruum-panorama-v1.mp4` on 24 sekundit, 30 FPS, H.264 High Level 3.1, ilma helirajata. Faili maht on 2 721 425 baiti; koos posteriga 2,74 MiB. Loogiline 6144 × 144 panoraam on pakitud kaheksa osana 1544 × 592 atlasfaili. Kahe piksli servavarud väldivad filtreerimise õmblusi. Pildi proportsioonid lähtuvad hoone tegelikust ümbermõõdust ja klaasi kõrgusest.
+
+Video laetakse esimesel nähtaval sisevaatel. Taasesitus peatub väliskaadrites, panoraami puudumisel kaadrist, peidetud lehel, lehelt välja keritud live-vaates ja pausile pandud vaates. Vähendatud liikumise eelistuse või videovea korral kuvatakse tervikliku sõnumiga poster.
+
+`mall-led-view.js` eristab sise- ja väliskaadreid ka kõrge üldvaate puhul, kus kaamera asub füüsiliselt esiklaasist väljaspool. Üldvaate sisu kuulub sellegipoolest sisemusele. Nii ei käivitu korraga kaks LED-videot ega kata väljapoole mõeldud jõulufilm siseüldkaadrit. Külastaja välissisenemise kaader kuulub välisvaatesse.
+
+Versioonitud MP4 toetab serveris baitvahemikke (`206`), `HEAD`- ja tingimuslikke päringuid ning aastast brauserivahemälu. Korduvad silmused kasutavad sama faili. Avaldatud faili muutmisel tuleb versiooninumbrit tõsta. Siiruse helirada, ajastust ja juhtimist reklaam ei muuda.
+
+## Taastootmine ja kontrollid
+
+Käivita arendusserver ning `npm run render:mall-panorama`. Vajalikud on Playwrighti Chrome ja H.264 toega FFmpeg. `MALL_ORIGIN` muudab arendusserveri aadressi; `--samples` loob näidiskaadrid ja posteri. Kujunduse lähtekood on `scripts/visuals/interior-brand.mjs`, atlase parameetrid `interior-panorama-media.js`. Hoone piirjoone muutmisel renderda sisu uue plaani järgi.
+
+`npm run test:mall-panorama` kontrollib kõiki klaase, kõrguseid, sissepoole asetust ja katkematut piirjoont nii tegeliku hoone kui ka 0, 6, 20 ja 60 poe paigutustes. Alla 0,00001 ühiku pikkused ümardusjäägid jäetakse välja.
+
+`node scripts/check-interior-panorama.mjs` kontrollib video ja tekstuuri kaadrite uuenemist, pausi, vähendatud liikumist, ekraanilt välja kerimist ning kohviku-, esi-, külg-, üld- ja välisvaadet. Siseüldkaadri kontroll kinnitab, et fassaadifilm ei mängi samal ajal. `PANORAMA_PROFILE=phone` ja `tablet` kasutavad WebKiti seadmeprofiile; need ei asenda katset füüsilise telefoni või tahvliga.
+
+Pi mõõtmised, paigalduse failikontroll ja varukoopia asukoht salvestatakse kohaliku Pi-projekti `output/interior-brand-20261215/` kausta. Test kasutab otse CDP-d, et jätta taustal mängiva raadio nähtavus ja fookus muutmata. Pi tavavaade taastatakse pärast mõõtmist.

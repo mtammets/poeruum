@@ -344,6 +344,7 @@ Object.defineProperty(window.__atrium,'lift',{get:()=>layout.lift?{...simulation
 Object.defineProperty(window.__atrium,'cafe',{get:()=>doors?.cafe});
 Object.defineProperty(window.__atrium,'holiday',{get:()=>doors?.holiday});
 Object.defineProperty(window.__atrium,'facade',{get:()=>doors?.facade});
+Object.defineProperty(window.__atrium,'panorama',{get:()=>doors?.panorama});
 Object.defineProperty(window.__atrium,'totems',{get:()=>doors?.totems});
 Object.defineProperty(window.__atrium,'scenery',{get:()=>scenery.state});
 Object.defineProperty(window.__atrium,'staff',{get:()=>houseStaff.state});
