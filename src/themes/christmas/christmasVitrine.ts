@@ -78,7 +78,7 @@ function starShape(radius: number, inner = .44) {
   return shape
 }
 
-export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { facadeExport?: boolean } = {}) {
+export function createChristmasVitrine(canvas: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = T.SRGBColorSpace
@@ -144,7 +144,6 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { fac
     const sprite = new T.Sprite(material)
     sprite.position.set(x, y, z)
     sprite.scale.setScalar(size)
-    if (options.facadeExport) sprite.visible = false
     parent.add(sprite)
     return sprite
   }
@@ -153,7 +152,6 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { fac
     if (opacity !== undefined) { material.opacity = opacity; materials.push(material) }
     const pool = mesh(new T.PlaneGeometry(width, depth), material, parent, x, .065, z, false)
     pool.rotation.x = -Math.PI / 2
-    if (options.facadeExport) pool.removeFromParent()
     return pool
   }
 
@@ -470,30 +468,11 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { fac
   })
   const cameraShot = createChristmasCamera(delivery.pose)
   let previousShot = ''
-  const beforeMagic = new Set(scene.children)
   const magic = createChristmasMagic(scene, stage, destinations, delivery.pose, geometries, materials)
-  if (options.facadeExport) for (const object of [...scene.children]) if (!beforeMagic.has(object)) object.removeFromParent()
-  const beforeVillage = new Set([...scene.children, ...stage.children])
   const villageLife = createChristmasVillageLife(scene, stage, {
     mesh, makeMaterial, snow: snowMaterial, paper: paperMaterial, wood: woodMaterial,
     dark: darkMaterial, red: redMaterial, green: greenMaterial, gold: goldMaterial, bulb: bulbMaterial,
   })
-
-  // A ribbon display needs a complete, stationary panorama. Continue the
-  // existing village to both edges instead of following Santa into empty space.
-  const facadeDecorations: T.Object3D[] = []
-  if (options.facadeExport) {
-    const before = new Set(stage.children)
-    for (const [x, z, w, h, color] of [
-      [-33.7, -.4, 1.8, 1.6, palette.cream],
-      [-27.8, -.7, 1.65, 1.6, palette.clay], [-9.1, -2.7, 1.45, 1.3, palette.cream],
-      [8.35, -1.6, 1.65, 1.7, palette.red], [12.4, -.4, 1.7, 1.55, palette.green],
-      [18.5, -.4, 1.8, 1.75, palette.clay],
-    ] as const) shop(x, z, w, h, color, 0)
-    for (const [x, z, h] of [[-36, -.8, 3.1], [-32, -1.2, 2.5], [-30.5, -.8, 3.1], [-25.6, -1.4, 2.8], [-7.2, -2.1, 2.5], [6.8, -2.5, 2.8], [10.5, -1.2, 2.4], [15.2, -.8, 3.1], [17, -1.2, 2.5], [21, -.8, 3.1]]) fir(stage, x, z, h, greenMaterial)
-    for (const x of [-29.2, -25, -10.7, -7.7, 7.2, 10.1, 14]) lantern(x, 1.35)
-    for (const object of stage.children) if (!before.has(object)) facadeDecorations.push(object)
-  }
 
   // A few working chimneys in both villages, with visible soft grey wisps.
   // Fewer sprites than the old all-chimney haze, and no new lights or shadows.
@@ -519,7 +498,7 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { fac
   let seed = 217
   const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
   for (let i = 0; i < snowCount; i++) {
-    snowPositions[i * 3] = (random() - .5) * (options.facadeExport ? 48 : 24)
+    snowPositions[i * 3] = (random() - .5) * 24
     snowPositions[i * 3 + 1] = random() * 12
     snowPositions[i * 3 + 2] = (random() - .5) * 14
     snowSeeds[i] = random()
@@ -533,8 +512,7 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { fac
     uniforms: { uTime: { value: 0 }, uPixelRatio: { value: renderer.getPixelRatio() }, uWind: { value: 0 }, uCenter: { value: new T.Vector2() } },
     vertexShader: `attribute float seed; uniform float uTime; uniform float uPixelRatio; uniform float uWind; uniform vec2 uCenter; varying float opacity; varying float closeness;
       void main() { vec3 p = position;
-        float snowWidth = ${options.facadeExport ? '48.' : '24.'};
-        p.x = mod(p.x - uCenter.x + snowWidth * .5, snowWidth) - snowWidth * .5 + uCenter.x;
+        p.x = mod(p.x - uCenter.x + 12., 24.) - 12. + uCenter.x;
         p.z = mod(p.z - uCenter.y + 7., 14.) - 7. + uCenter.y;
         p.y = mod(p.y - uTime * (.32 + seed * .45) + 120., 12.) - .5;
         p.x += sin(uTime * .35 + seed * 32.) * .38 + uWind * seed * .5;
@@ -553,17 +531,6 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { fac
   const snowfall = new T.Points(snowGeometry, snowShader)
   snowfall.frustumCulled = false
   scene.add(snowfall)
-
-  // The facade film reuses this story and its actors, with clear space around
-  // them. Remove the continuous snowy backdrop before static mesh batching.
-  // The normal Christmas homepage keeps its complete landscape unchanged.
-  if (options.facadeExport) {
-    for (const object of [landscape, ground, rearDrift, rightDrift, trail, farForest, foreground]) object.removeFromParent()
-    for (const object of [...scene.children, ...stage.children]) {
-      if (!beforeVillage.has(object) && !facadeDecorations.includes(object) && object !== snowfall && !smoke.some(s => s.puffs.some(p => p.sprite === object))) object.removeFromParent()
-    }
-    for (const mobile of mobiles) mobile.group.removeFromParent()
-  }
 
   batchChristmasMeshes(scene, new Set<T.Object3D>([
     stage, ...shops.flatMap(shop => [shop.group, shop.door]),
@@ -584,8 +551,6 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { fac
   let shadowTime = -1
   const target = new T.Vector3()
   const cameraOffset = new T.Vector3()
-  const facadeActorBounds = new T.Box3(), facadeCorner = new T.Vector3()
-  let facadeFit: { left: number; right: number; top: number; bottom: number } | null = null
   function applyQuality() {
     // Preserve Retina edges at every tier. Adapt lighting/effects first; only
     // exceptionally large displays hit the six-megapixel viewport budget.
@@ -673,9 +638,7 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { fac
     delivery.update(storyTime, mobile, storyPose)
     villageLife.update(time)
     workshop.update(time, storyPose.phase)
-    const shot = options.facadeExport
-      ? { id: 'facade-panorama', x: -7.5, y: 3.33, z: 0, offsetX: 0, offsetY: 2.4, offsetZ: 28, viewHeight: 7.9 }
-      : cameraShot(storyTime, aspect)
+    const shot = cameraShot(storyTime, aspect)
     magic.update(time, storyTime, quality, renderer.getPixelRatio(), mobile, shot.x, shot.z)
     target.set(shot.x, shot.y, shot.z)
     cameraOffset.set(shot.offsetX + pointer.x * .2, shot.offsetY + pointer.y * .12, shot.offsetZ)
@@ -700,17 +663,6 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { fac
     }
     previousShot = shot.id
     renderer.render(scene, camera)
-    if (options.facadeExport) {
-      facadeActorBounds.setFromObject(delivery.animated[0])
-      facadeFit = { left: Infinity, right: -Infinity, top: -Infinity, bottom: Infinity }
-      for (const x of [facadeActorBounds.min.x, facadeActorBounds.max.x])
-        for (const y of [facadeActorBounds.min.y, facadeActorBounds.max.y])
-          for (const z of [facadeActorBounds.min.z, facadeActorBounds.max.z]) {
-            facadeCorner.set(x, y, z).project(camera)
-            facadeFit.left = Math.min(facadeFit.left, facadeCorner.x); facadeFit.right = Math.max(facadeFit.right, facadeCorner.x)
-            facadeFit.bottom = Math.min(facadeFit.bottom, facadeCorner.y); facadeFit.top = Math.max(facadeFit.top, facadeCorner.y)
-          }
-    }
   }
 
   function dispose() {
@@ -727,6 +679,6 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { fac
 
   return { resize, render, dispose, recordFrame, pulse: () => { pulseAt = lastTime }, stats: () => ({
     calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-    quality: ['high', 'balanced', 'lite'][quality], pixelRatio: renderer.getPixelRatio(), facadeFit,
+    quality: ['high', 'balanced', 'lite'][quality], pixelRatio: renderer.getPixelRatio(),
   }) }
 }

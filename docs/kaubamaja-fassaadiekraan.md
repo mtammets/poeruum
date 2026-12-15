@@ -1,35 +1,31 @@
-# Läbipaistev jõuluekraan esifassaadil
+# Jõulufilm läbipaistval fassaadiekraanil
 
-Ülemise korruse esiklaasi siseküljel on väljapoole suunatud LED-kile simulatsioon. Ekraani keskpunkt on `(0, 9.2, 10.52)` ja suurus `24.3 × 3.4` stseeniühikut. Alumine serv jääb sissepääsu ümmargusest logost kõrgemale. Klaaspostid, käiguteed ja olemasolevad sildid säilivad. Kaameraringis on lisaks kogu ekraani näitav fassaadikaader, mis mahutab selle ka püstisesse telefonivaatesse.
+Ülemise korruse esiklaasi siseküljel on väljapoole suunatud LED-kile simulatsioon. Ekraani keskpunkt on `(0, 8.44, 10.52)` ja suurus `24.3 × 5.75` stseeniühikut. Ülemine ja alumine serv vastavad klaasi tegelikele servadele (5.565–11.315), mitte eraldi oletatud kõrgusele. Sissepääsu ümmargune logo jääb oma senises asukohas ekraani ette. Fassaadikaader mahutab ekraani ka telefoni püstivaatesse.
 
-Sisu pärineb kaubamaja olemasolevast jõuluteema animatsioonist: jõuluvana, saan, päkapikud ja kingituste viimine. `createChristmasVitrine(..., {facadeExport: true})` eemaldab eksportimisel pideva maastikutausta ja kasutab kogu LED-pinda täitvat püsivat panoraamkaadrit. Tavaline jõuluteema kasutab senist vaikeseadistust.
+## Sisu ja kadreering
+
+Film kasutab muutmata kodulehe `createChristmasVitrine(canvas)` animatsiooni: jõuluvana sõidab saaniga, päkapikud pakivad ning kingitused jõuavad kodudesse. Kaamera jälgib teekonda ja näitab algseid lähikaadreid. Kaader renderdatakse otse LED-i kuvasuhtesse. Tegelasi ei venitata ning filmil pole tühje ääri; lumised külad ja maastik täidavad pinna. Lähikaadrites jääb tausta loomulikult servade taha.
+
+Varasem fikseeritud panoraam ja ekspordiks lisatud dekoratsioonid on eemaldatud. Kodulehe jõuluteema lähtekood vastab fassaaditöö eelsele versioonile. LED-i jaoks ei käivitata vaataja seadmes teist 3D-jõulustseeni.
 
 ## Meedia taastootmine
 
-Käivita arendusserver ja `npm run render:mall-christmas`. Vajadusel määra `MALL_ORIGIN`. Vajalikud on Playwrighti Chrome ja H.264 kodeerimisega FFmpeg. `--samples` loob ainult näidiskaadrid.
+Käivita arendusserver ja `npm run render:mall-christmas`. Vajadusel määra `MALL_ORIGIN`. Vajalikud on Playwrighti Chrome ja H.264 kodeerimisega FFmpeg. `--samples` loob näidiskaadrid, `--measure` kontrollib täituvust ilma videot kodeerimata.
 
-Versioon `christmas-facade-v2.mp4`:
+Versioon `christmas-facade-v4.mp4` on 51,4-sekundiline 30 FPS helirajata H.264 film (4 578 008 baiti ehk 4,37 MiB). Lähtekaadrid renderdatakse 1920 × 454 ja lõppvideo 1280 × 302 pikslit; mõõtmete minimaalne ümardamine on vajalik kodeki jaoks. Silmuse liitekoht sulatatakse eksportimisel kokku. PNG-poster jääb nähtavale vähendatud liikumise seadistuse või videovea korral.
 
-- 51,4 sekundit, 30 kaadrit sekundis; silmuse liitekoht sulatatakse eksportimisel kokku.
-- H.264, 1280 × 360, 6 057 117 baiti (5,78 MiB), helirajata.
-- Ülemine pool sisaldab värvipilti ja alumine pool halltoonides läbipaistvusmaski. Shader ühendab need LED-punktideks. Safari ega Pi ei vaja läbipaistva video erikoodekit.
-- PNG-poster kasutab sama paigutust ning jääb nähtavale vähendatud liikumise seadistuse või videovea korral.
-- Failid on genereeritud projekti enda animatsioonist. Uue avaldatud sisu korral tuleb failinimes versiooninumbrit tõsta.
+Film sisaldab tavalist värvipilti. Eraldi läbipaistvusmaski pole vaja: LED-materjal teeb sisekülje nõrgalt helendavaks ja valdavalt läbipaistvaks. See vähendab samas mõõdus maskiga video dekodeeritavate pikslite arvu poole võrra. Uue avaldatud sisu korral tuleb failinimes versiooninumbrit tõsta; V1/V2 failid säilivad vanemate vahemällu salvestatud moodulite jaoks.
 
 ## Jõudlus ja laadimine
 
-Majas ei käivitata teist 3D-jõulustseeni. Ekraan kasutab ühte videotekstuuri ning koos kahe ühendatud kinnitusliistuga lisab kaks joonistuskäsku. Video laaditakse esimesel välisküljelt nähtaval kaadril. Taasesitus peatub sisevaates, peidetud lehel, peatatud live-vaates ja vähendatud liikumise seadistusega. Sisekülg on nõrgalt helendav ning valdavalt läbipaistev.
+Ekraan kasutab ühte videotekstuuri ning koos kahe ühendatud kinnitusliistuga lisab kaks joonistuskäsku. Video laaditakse esimesel välisküljelt nähtaval kaadril. Taasesitus peatub sisevaates, peidetud lehel, peatatud live-vaates ja vähendatud liikumise seadistusega.
 
-Versioonitud MP4 saab aasta pikkuse brauserivahemälu ning server toetab baitvahemikke (`206`), `HEAD`- ja tingimuslikke päringuid. Fail voogedastatakse kettalt. Server ei renderda animatsiooni. Esmakordne vaatamine lisab video allalaadimise mahu; korduv silmus kasutab sama faili.
+Versioonitud MP4 saab aasta pikkuse brauserivahemälu. Server toetab baitvahemikke (`206`), `HEAD`- ja tingimuslikke päringuid ning voogedastab faili kettalt. Server ei renderda animatsiooni. Esmakordne vaatamine lisab video allalaadimise mahu; korduv silmus kasutab sama faili.
 
-LED-klipp ei väljasta heli ega muuda Siiruse ühendust, reklaame või muusikat. Avaliku lehe salvestatud teema ja vaaterežiim jäävad eraldi adminiseadistusteks.
+LED-klipp ei väljasta heli ega muuda Siiruse ühendust. Avaliku lehe salvestatud teema ja vaaterežiim jäävad eraldi adminiseadistusteks.
 
 ## Kontrollid
 
-`npm run test:mall-facade` kontrollib paigutust eri kuvasuhetes ja video HTTP-vahemälu/range-käitumist. `node scripts/check-mall-facade.mjs` kontrollib päris brauseris videot, tekstuuri kaadrite uuenemist, peatamist, vähendatud liikumist ja sisevaadet. `FACADE_PROFILE=phone` ja `tablet` kasutavad WebKiti vastavate seadmeprofiilidega; see ei asenda katset füüsilise iPhone'i või iPadiga.
+`npm run test:mall-facade` kontrollib klaasi täiskõrgust, kaamera sobivust eri kuvasuhetes ning video HTTP-vahemälu ja baitvahemikke. `node scripts/check-mall-facade.mjs` kontrollib videot, tekstuuri kaadrite uuenemist, peatamist, vähendatud liikumist ja sisevaadet ning salvestab kaks eri hetke väliskaadrit. `FACADE_PROFILE=phone` ja `tablet` kasutavad WebKiti seadmeprofiile; see ei asenda katset füüsilise iPhone'i või iPadiga.
 
-Pi mõõtmised ja avaldamise kontrollid salvestatakse kohaliku Pi-projekti `output/facade-christmas-20261215/` kausta. Kaadri lugemise diagnostika ei tugine ainult `getVideoPlaybackQuality()`-le, sest WebKiti teostus võib tagastada nullid; `textureVersion` kinnitab ka videotekstuuri tegelikku uuenemist.
-
-15.12.2026 Pi 4 kontroll: 60-sekundilise väliskaadri mõõtmise jooksul 28–30 FPS, stabiilse osa kaadriaja p95 kuni 33,4 ms; nähtud ka silmuse taaskäivitumist. Test hõlmas lisaks peatamist ja sisevaadet. Kaamerakaadri ettevalmistamine ja käivitumine ei kuulu stabiilse kaadriaja väitesse. Pärast katset taastati tavaline live-kaameraring; Siiruse mängija jätkas samas protsessis.
-
-Panoraamparandus: kaamera ei jälita enam üksikut tegelast. Olemasolevat küla jätkatakse mõlemas servas sama kujunduskeelega. Eksport kontrollib kõiki 1560 kaadrit: üheski 16 laiussektorist ei jää sisu puudu ning jõuluvana koos saani ja põhjapõdraga jääb kaadrisse. Piiride tegelik mõõtmine annab vertikaalselt vähemalt 1,9% varu; väikseima täituvusega sektori nähtav sisu katab vähemalt 16,7% sektori pindalast. See jätab alles läbipaistvuse dekoratsioonide vahel. `--measure` mõõdab kadreeringut ilma videot kodeerimata. V1 failid säilivad vanemate vahemällu salvestatud moodulite jaoks.
+Pi mõõtmised ja avaldamise kontrollid salvestatakse kohaliku Pi-projekti `output/facade-motion-20261215/` kausta. Kaadri diagnostika kasutab lisaks `getVideoPlaybackQuality()`-le ka `textureVersion`-it, sest WebKiti esimene meetod võib tagastada nullid.

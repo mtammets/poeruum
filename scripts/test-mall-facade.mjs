@@ -9,9 +9,9 @@ import {facadeScreenBounds} from '../public/kaubamaja3d/atrium/facade-screen-lay
 import {facadeShot} from '../public/kaubamaja3d/atrium/mall-scenery.js';
 import * as T from '../public/kaubamaja3d/vendor/three.module.min.js';
 
-test('facade stays above the crest and fits the camera on narrow and wide screens',()=>{
+test('facade fills the upper glass height and fits narrow and wide cameras',()=>{
  const entrance={x:0,z:10.6},b=facadeScreenBounds(entrance);
- assert.ok(b.y-b.height/2>7.29);assert.ok(b.y+b.height/2<11.45);assert.ok(b.width<25);
+ assert.ok(Math.abs((b.y-b.height/2)-5.565)<1e-6);assert.ok(Math.abs((b.y+b.height/2)-11.315)<1e-6);assert.ok(b.width<25);
  for(const aspect of [.46,.75,1,16/9,2.5]){
   const s=facadeShot({entrance},aspect),camera=new T.PerspectiveCamera(s.fov,aspect,.1,150);
   camera.position.set(s.x+s.offset[0],s.height+s.offset[1],s.z+s.offset[2]);camera.lookAt(s.x,s.height,s.z);camera.updateMatrixWorld();camera.zoom=1.025;camera.updateProjectionMatrix();

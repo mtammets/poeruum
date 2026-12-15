@@ -25,10 +25,10 @@ try{
  await page.goto(origin+'/?theme=default&mall=3d');await page.locator('.directory-mall[data-state=ready]').waitFor({timeout:90000});
  const frame=page.frames().find(f=>f.url().includes('/kaubamaja3d/atrium/'));await frame.waitForFunction(()=>window.__facadeCheck);
  const shot=await frame.evaluate(()=>__facadeCheck.shot());await frame.waitForFunction(id=>__atrium.state.shot===id&&!__atrium.state.preparingShot&&!__atrium.state.quality.replacingView,shot,{timeout:60000});
- await frame.waitForFunction(()=>__atrium.facade.ready&&__atrium.facade.time>2,{timeout:30000});
+ await frame.waitForFunction(()=>__atrium.facade.ready&&__atrium.facade.time>6,{timeout:30000});
  report.initial=await frame.evaluate(()=>({facade:__atrium.facade,state:__atrium.state,count:__facadeCheck.count()}));assert.equal(report.initial.count,1);assert.equal(report.initial.facade.muted,true);assert.equal(report.initial.facade.failed,false);
  await page.locator('.directory-mall').screenshot({path:out+'/outside.png'});
- await page.waitForTimeout(3000);report.playing=await frame.evaluate(()=>__atrium.facade);assert.ok(report.playing.time>report.initial.facade.time);assert.ok(report.playing.textureVersion>report.initial.facade.textureVersion);
+ await page.waitForTimeout(6000);report.playing=await frame.evaluate(()=>__atrium.facade);assert.ok(report.playing.time>report.initial.facade.time);assert.ok(report.playing.textureVersion>report.initial.facade.textureVersion);await page.locator('.directory-mall').screenshot({path:out+'/outside-moving.png'});
  await frame.evaluate(()=>__facadeCheck.pause(true));await page.waitForTimeout(300);const frozen=await frame.evaluate(()=>__atrium.facade.time);await page.waitForTimeout(700);assert.ok(Math.abs((await frame.evaluate(()=>__atrium.facade.time))-frozen)<.1);
  await frame.evaluate(()=>__facadeCheck.pause(false));await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(300);report.reduced=await frame.evaluate(()=>__atrium.facade);assert.equal(report.reduced.playing,false);assert.equal(report.reduced.reducedMotion,true);
  await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForTimeout(500);

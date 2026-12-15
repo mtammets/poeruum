@@ -1,35 +1,35 @@
 import * as T from '../vendor/three.module.min.js';
 import {facadeScreenBounds} from './facade-screen-layout.js';
 
-// One H.264 stream holds colour above its alpha mask. It uses ordinary video
-// decoding on Pi and Safari; no second 3D world or alpha-video codec is needed.
+// One ordinary H.264 film reuses the homepage's moving Christmas story.
+// The LED material provides rear transparency without a second 3D scene.
 export async function createFacadeScreen(stage,layout){
   const bounds=facadeScreenBounds(layout.entrance),video=document.createElement('video');
   video.muted=true;video.defaultMuted=true;video.loop=true;video.playsInline=true;video.preload='none';
   video.setAttribute('muted','');video.setAttribute('playsinline','');
-  const source=new URL('./media/christmas-facade-v2.mp4',import.meta.url).href;
-  const poster=await new T.TextureLoader().loadAsync(new URL('./media/christmas-facade-v2.png',import.meta.url).href).catch(()=>{
+  const source=new URL('./media/christmas-facade-v4.mp4',import.meta.url).href;
+  const poster=await new T.TextureLoader().loadAsync(new URL('./media/christmas-facade-v4.png',import.meta.url).href).catch(()=>{
     const empty=new T.DataTexture(new Uint8Array(16),2,2);empty.needsUpdate=true;return empty;
   });
   poster.colorSpace=T.NoColorSpace;poster.minFilter=poster.magFilter=T.LinearFilter;poster.generateMipmaps=false;
   const movie=new T.VideoTexture(video);movie.colorSpace=T.NoColorSpace;
   const material=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false,
-    uniforms:{film:{value:poster},grid:{value:new T.Vector2(486,68)}},
+    uniforms:{film:{value:poster},grid:{value:new T.Vector2(486,Math.round(486*bounds.height/bounds.width))}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:`uniform sampler2D film;uniform vec2 grid;varying vec2 vUv;
       vec3 linearColor(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
       void main(){
         vec2 uv=clamp(vUv,vec2(.0006),vec2(.9994));
-        vec3 color=texture2D(film,vec2(uv.x,.5+uv.y*.5)).rgb;
-        float mask=texture2D(film,vec2(uv.x,uv.y*.5)).r;
-        mask=smoothstep(.025,.98,mask);
+        vec3 color=texture2D(film,uv).rgb;
         vec2 cell=fract(uv*grid)-.5;float radius=length(cell);
         float dotMask=1.-smoothstep(.38-fwidth(radius),.38+fwidth(radius),radius);
         float close=clamp(1.-fwidth(uv.x)*grid.x,0.,1.);
         float dots=mix(.50,dotMask,close);
         float front=gl_FrontFacing?1.:0.;
-        float alpha=max(dots*.035,mask*dots*mix(.10,.94,front));
-        vec3 light=mix(vec3(.07,.10,.08),linearColor(color)*mix(.25,3.8,front),mask);
+        // Outward light must dominate the lit interior behind the glass;
+        // from the cafe only the faint backs of the LED strips are visible.
+        float alpha=mix(dots*.10,mix(.88,.96,dots),front);
+        vec3 light=linearColor(color)*mix(.25,1.15,front);
         gl_FragColor=vec4(light,alpha);
         #include <colorspace_fragment>
       }`});
@@ -70,7 +70,7 @@ export async function createFacadeScreen(stage,layout){
     bounds,visible,active,playing:!video.paused,ready:video.readyState>=2,failed,reducedMotion:reduced.matches,
     time:video.currentTime,duration:Number.isFinite(video.duration)?video.duration:null,muted:video.muted,
     decoded:video.getVideoPlaybackQuality?.().totalVideoFrames??0,dropped:video.getVideoPlaybackQuality?.().droppedVideoFrames??0,
-    resolution:[video.videoWidth,video.videoHeight],textureVersion:movie.version,drawCalls:2,source:'christmas-facade-v2',
+    resolution:[video.videoWidth,video.videoHeight],textureVersion:movie.version,drawCalls:2,source:'christmas-facade-v4',
   };},dispose(){
     disposed=true;stop();document.removeEventListener('visibilitychange',onVisibility);reduced.removeEventListener('change',onVisibility);video.removeEventListener('error',onError);
     movie.dispose();video.removeAttribute('src');video.load();poster.dispose();material.dispose();mesh.geometry.dispose();railsGeometry.dispose();railMaterial.dispose();stage.life.remove(mesh,rails);
