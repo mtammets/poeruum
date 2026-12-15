@@ -354,3 +354,5 @@ if(testMode)window.__mallTest={cameraOptions(){const a=simulation.actors.get(edi
 Object.defineProperty(window.__atrium,'ceiling',{get:()=>doors?.ceiling});
 window.__atrium.setCeiling=mode=>doors?.setCeiling(mode);
 window.__atrium.seekCeiling=seconds=>doors?.seekCeiling(seconds);
+
+Object.defineProperty(window.__atrium,'liftLed',{get:()=>doors?.liftLed});

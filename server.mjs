@@ -1,3 +1,4 @@
+import { configuredLiftLedService, serveLiftLed } from './shared/mall-lift-led-server.mjs'
 import { createServer } from 'node:http'
 import { serveStaticVideo } from './shared/static-video.mjs'
 import { createReviewHandler, reviewBackend } from './previews/company-homepage/server.mjs'
@@ -38,6 +39,7 @@ const supabaseUrl = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
 const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
 const port = Number(process.env.PORT || 10000)
 const storeCache = new Map()
+const liftLed = configuredLiftLedService(process.env)
 const mallLive = configuredMallLiveService(process.env)
 const mallRadio = configuredMallRadioService(process.env)
 let storeDirectoryCache = { value: null, expires: 0 }
@@ -443,6 +445,10 @@ const server = createServer(async (req, res) => {
   try {
     const host = String(req.headers['x-forwarded-host'] || req.headers.host || platformHost).split(',')[0].trim().toLowerCase().split(':')[0]
     const url = new URL(req.url || '/', `https://${host}`)
+    if (url.pathname === '/api/mall/lift-led') {
+      for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
+      return await serveLiftLed(req, res, liftLed)
+    }
     if (url.pathname === '/api/mall/radio' || url.pathname.startsWith('/api/mall/radio/')) {
       for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
       return await serveMallRadio(req, res, mallRadio)

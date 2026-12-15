@@ -1,3 +1,4 @@
+import { configuredLiftLedService, serveLiftLed } from './shared/mall-lift-led-server.mjs'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { configuredMallLiveService, serveMallLive, serveMallBuilding } from './shared/mall-live-server.mjs'
@@ -5,6 +6,7 @@ import { configuredMallRadioService, serveMallRadio } from './shared/mall-radio-
 
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
+  const liftLed = configuredLiftLedService(env)
   const live = configuredMallLiveService(env)
   const radio = configuredMallRadioService(env)
   return { server: { fs: { deny: [
@@ -16,6 +18,7 @@ export default defineConfig(({ mode }) => {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0]
+        if (path === '/api/mall/lift-led') { void serveLiftLed(req, res, liftLed).catch(next); return }
         if (path === '/api/mall/radio' || path?.startsWith('/api/mall/radio/')) {
           void serveMallRadio(req, res, radio).catch(next); return
         }

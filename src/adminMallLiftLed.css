@@ -1,0 +1,5 @@
+.lift-led-settings__colors { display: flex; gap: 1rem; }
+.lift-led-settings__colors label { flex: 1; }
+.lift-led-settings__colors input { padding: .25rem; height: 44px; cursor: pointer; }
+.lift-led-settings__logo { display: flex; align-items: center; gap: 1rem; }
+.lift-led-settings__logo img { width: 90px; height: 90px; object-fit: contain; background: var(--admin-raised); padding: .5rem; border-radius: .5rem; }

@@ -101,7 +101,7 @@ jobs:
         run: npm run test:mall-radio
 
       - name: Mall adaptive quality and GPU frame budget
-        run: npm run test:mall-quality && npm run test:mall-building && npm run test:mall-lift && npm run test:mall-totems && npm run test:mall-facade && npm run test:mall-panorama && npm run test:mall-ceiling
+        run: npm run test:mall-quality && npm run test:mall-building && npm run test:mall-lift && npm run test:mall-totems && npm run test:mall-facade && npm run test:mall-panorama && npm run test:mall-ceiling && npm run test:mall-lift-led
 
       - name: Unit tests
         run: npm run test
@@ -276,6 +276,9 @@ jobs:
 
       - name: Apply every migration from zero
         run: npx supabase db reset --local --no-seed
+
+      - name: Lift LED admin and storage authorization
+        run: psql postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres --file scripts/test-mall-lift-led.sql
 
       - name: Test data retention boundaries
         run: psql postgresql://postgres:postgres@127.0.0.1:54322/postgres --file scripts/test-data-retention.sql
