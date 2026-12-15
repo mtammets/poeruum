@@ -1,7 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
 import {TOTEM_SIZE as size,TOTEM_BASE_SIZE as base,TOTEM_SCALE,TOTEM_SECONDS} from './totem-data.js';
-import {createTotemCampaigns,TOTEM_ADDRESS} from './totem-campaign.js';
+import {createTotemArtwork,totemMotion,TOTEM_CAMPAIGNS,TOTEM_ADDRESS,TOTEM_BRAND} from './totem-campaign.js';
+import {createTotemMaterial} from './totem-material.js';
 
 export function buildTotemFrames(layout,{round}){
   for(const t of layout.totems){
@@ -19,10 +20,9 @@ export function buildTotemFrames(layout,{round}){
 }
 
 export async function createTotemScreens(stage,layout){
-  // Two bounded posters are drawn once; all screens share one GPU texture.
-  const campaigns=await createTotemCampaigns({width:stage.quality.posterWidth}),{width,height}=campaigns[0].canvas;
-  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-  const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;texture.anisotropy=Math.min(4,stage.renderer.capabilities.getMaxAnisotropy());
+  const artwork=await createTotemArtwork({width:stage.quality.posterWidth}),{width,height}=artwork.base;
+  const surface=createTotemMaterial(artwork,{mipmaps:true,anisotropy:Math.min(4,stage.renderer.capabilities.getMaxAnisotropy())});
+  const preference=matchMedia('(prefers-reduced-motion: reduce)');
   let currentRound=0,transitions=0,disposed=false;
   const parts=[];
   for(const t of layout.totems)for(const back of[false,true]){
@@ -32,20 +32,15 @@ export async function createTotemScreens(stage,layout){
   const geometry=mergeGeometries(parts,false);parts.forEach(p=>p.dispose());
   // Keep the screen in front of its cached backing when the camera crop moves.
   // The slope bias compensates for sampling depth from the static image.
-  const material=new T.MeshBasicMaterial({map:texture,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const material=surface.material;
   const mesh=new T.Mesh(geometry,material);mesh.name='LED totem screens';mesh.frustumCulled=false;stage.life.add(mesh);
-  function draw(round){
-    const card=campaigns[round%campaigns.length];ctx.drawImage(card.canvas,0,0);
-    texture.needsUpdate=true;return card;
-  }
-  let card=draw(0);
-  // All eight faces sample the same full image. One texture upload changes
-  // every screen on the same frame, with no fade or blank frame between adverts.
+  let motion=totemMotion(2,preference.matches);surface.update(motion);
+  // Start with a legible complete message. All eight faces share this clock.
   function update(seconds=0){
     if(disposed)return;
-    const round=Math.max(0,Math.floor(seconds/TOTEM_SECONDS));
-    if(round!==currentRound){card=draw(round);currentRound=round;transitions++;}
+    motion=totemMotion(seconds+2,preference.matches);surface.update(motion);
+    if(motion.round!==currentRound){currentRound=motion.round;transitions++;}
   }
-  return{update,get state(){return{count:layout.totems.length,faces:layout.totems.length*2,drawCalls:1,scale:TOTEM_SCALE,height:size.height,screenArea:size.screenWidth*size.screenHeight,round:currentRound,transitions,transitioning:false,texture:[width,height],campaign:card.id,message:card.lines.join(' '),address:TOTEM_ADDRESS,screens:layout.totems.map(t=>({id:t.id,x:t.x,z:t.z,angle:t.angle,outside:!!t.outside,storeId:null,productId:null}))};},
-    dispose(){disposed=true;stage.life.remove(mesh);geometry.dispose();material.dispose();texture.dispose();for(const card of campaigns)card.canvas.width=card.canvas.height=0;canvas.width=canvas.height=0;}};
+  return{update,get state(){const card=TOTEM_CAMPAIGNS[motion.index];return{count:layout.totems.length,faces:layout.totems.length*2,drawCalls:1,scale:TOTEM_SCALE,height:size.height,screenArea:size.screenWidth*size.screenHeight,round:currentRound,transitions,transitioning:motion.transitioning,texture:[width,height],textureVersions:surface.textures.map(t=>t.version),animated:true,reducedMotion:preference.matches,cycleSeconds:TOTEM_SECONDS*TOTEM_CAMPAIGNS.length,brand:TOTEM_BRAND,motion:{...motion},campaign:card.id,message:card.lines.join(' '),address:TOTEM_ADDRESS,screens:layout.totems.map(t=>({id:t.id,x:t.x,z:t.z,angle:t.angle,outside:!!t.outside,storeId:null,productId:null}))};},
+    dispose(){disposed=true;stage.life.remove(mesh);geometry.dispose();surface.dispose();}};
 }

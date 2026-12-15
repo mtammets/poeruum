@@ -101,7 +101,7 @@ jobs:
         run: npm run test:mall-radio
 
       - name: Mall adaptive quality and GPU frame budget
-        run: npm run test:mall-quality && npm run test:mall-building && npm run test:mall-lift
+        run: npm run test:mall-quality && npm run test:mall-building && npm run test:mall-lift && npm run test:mall-totems
 
       - name: Unit tests
         run: npm run test

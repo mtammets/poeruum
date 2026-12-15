@@ -1,4 +1,4 @@
-export const TOTEM_SECONDS=15;
+export const TOTEM_SECONDS=7;
 // These are scene units, not metres: the existing people are 2.6–2.9 units
 // tall. Double both screen dimensions for four times the original area.
 export const TOTEM_SCALE=2;

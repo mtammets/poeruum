@@ -143,5 +143,18 @@
       "mall-signs.js",
       "mall-interior.js"
     ]
+  },
+  "totemAdvertising": {
+    "updated": "2026-12-15",
+    "documentation": "docs/kaubamaja-tootemireklaam.md",
+    "sourceFiles": {
+      "totem-data.js": "e4e29ec1bcd0b5d057cce4915997a66e84f96128692dfeba256b636336f7208b",
+      "totem-campaign.js": "3e535d1abba0b2568cf1d09d19bb32ce08d12e87a15959519d1902bfbd29db18",
+      "totem-material.js": "904553bb7ffb89496117b9ddfbace330fc2a061d2a6540ac36c5e28e0a58c5aa",
+      "mall-totems.js": "e19eea2fd78a2698b538c377d32878b9e417573d65efc9450a77d5eef4407d02"
+    },
+    "webAdaptersPreserved": [
+      "mall-totems.js"
+    ]
   }
 }
