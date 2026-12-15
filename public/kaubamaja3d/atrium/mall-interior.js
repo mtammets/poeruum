@@ -183,7 +183,12 @@ export async function buildInterior(stage,layout){
   picture(mallSign,0,5.07,ENTRANCE_Z-1.085,8.65,.77,Math.PI);
   add(cylinder,'brass',0,6.28,ENTRANCE_Z,1.01,.22,1.01,Math.PI/2);
   const crest=texture((ctx,w,h)=>{ctx.fillStyle='#e7d2a4';ctx.beginPath();ctx.arc(w/2,h/2,w*.48,0,Math.PI*2);ctx.fill();if(brand)contain(ctx,brand,w*.2,h*.17,w*.6,h*.64);},384,384);
-  picture(crest,0,6.28,ENTRANCE_Z+.12,1.82,1.82);picture(crest,0,6.28,ENTRANCE_Z-.12,1.82,1.82,Math.PI);
+  for(const face of[-1,1]){
+    const mark=picture(crest,0,6.28,ENTRANCE_Z+face*.12,1.82,1.82,face<0?Math.PI:0);
+    // Discard the transparent corners before writing the cached depth. Only
+    // the round crest may hide the animated LED behind it, not its image quad.
+    mark.material.alphaTest=.05;mark.name='Poeruum entrance crest';
+  }
   for(const side of[-1,1])for(const face of[-1,1])holiday.wreath(side*4.25,3.35,ENTRANCE_Z+face*.55,.43,face);
   tag=null;
   round(0,.072,ENTRANCE_Z,3.9,.07,2.15,'dark');for(let x=-1.8;x<1.9;x+=.16)box(x,.112,ENTRANCE_Z,.02,.008,1.94,'steel');
