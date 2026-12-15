@@ -7,8 +7,8 @@ export async function createFacadeScreen(stage,layout){
   const bounds=facadeScreenBounds(layout.entrance),video=document.createElement('video');
   video.muted=true;video.defaultMuted=true;video.loop=true;video.playsInline=true;video.preload='none';
   video.setAttribute('muted','');video.setAttribute('playsinline','');
-  const source=new URL('./media/christmas-facade-v1.mp4',import.meta.url).href;
-  const poster=await new T.TextureLoader().loadAsync(new URL('./media/christmas-facade-v1.png',import.meta.url).href).catch(()=>{
+  const source=new URL('./media/christmas-facade-v2.mp4',import.meta.url).href;
+  const poster=await new T.TextureLoader().loadAsync(new URL('./media/christmas-facade-v2.png',import.meta.url).href).catch(()=>{
     const empty=new T.DataTexture(new Uint8Array(16),2,2);empty.needsUpdate=true;return empty;
   });
   poster.colorSpace=T.NoColorSpace;poster.minFilter=poster.magFilter=T.LinearFilter;poster.generateMipmaps=false;
@@ -70,7 +70,7 @@ export async function createFacadeScreen(stage,layout){
     bounds,visible,active,playing:!video.paused,ready:video.readyState>=2,failed,reducedMotion:reduced.matches,
     time:video.currentTime,duration:Number.isFinite(video.duration)?video.duration:null,muted:video.muted,
     decoded:video.getVideoPlaybackQuality?.().totalVideoFrames??0,dropped:video.getVideoPlaybackQuality?.().droppedVideoFrames??0,
-    resolution:[video.videoWidth,video.videoHeight],textureVersion:movie.version,drawCalls:2,source:'christmas-facade-v1',
+    resolution:[video.videoWidth,video.videoHeight],textureVersion:movie.version,drawCalls:2,source:'christmas-facade-v2',
   };},dispose(){
     disposed=true;stop();document.removeEventListener('visibilitychange',onVisibility);reduced.removeEventListener('change',onVisibility);video.removeEventListener('error',onError);
     movie.dispose();video.removeAttribute('src');video.load();poster.dispose();material.dispose();mesh.geometry.dispose();railsGeometry.dispose();railMaterial.dispose();stage.life.remove(mesh,rails);
