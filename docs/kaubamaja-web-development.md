@@ -165,17 +165,22 @@ Tootmisühendus vajab Siiruse haru eraldi avaldamist ja HTTPS-allika seadistust.
 
 `GET /api/mall/radio` jagab ühe sekundilise vahemälu kaudu ainult jooksva loo,
 esituskorra, kella ja pausi. Nähtav vaigistatud vaade küsib olekut iga 10 sekundi
-järel, kuulamise ajal iga kahe sekundi järel. Helifaili ei küsita enne vajutust.
+järel, kuulamise ajal iga sekundi järel. Helifaili ei küsita enne vajutust.
 `GET/HEAD /api/mall/radio/audio/:trackId` vahendab ainult käimasoleva või äsjase
 programmi heli koos baitvahemikega, et mobiilne brauser saaks poole loo pealt liituda.
 Heliliiklus kasvab kuulajate arvuga; metaandmete vahemälu seda liiklust ei kaota.
 
 Siiruse paus peatab veebikuulamise. Peidetud vahelehel ja ekraanilt ära kerimisel
 peatuvad heli ning päringud; tagasi tulles liitutakse värske live-kohaga.
-Katkenud või üle 15 sekundi vanune allikas vaikib. Ühendus väljastab ainult Pi-le
-lubatud oma muusikat. Teateid, kõlle ega kahe loo täpset segamist see ühendus
-ei edasta. Vahetused järgivad Siiruse olekut võrgu- ja
-umbes kahesekundilise päringuviivitusega; veeb ei vali iseseisvalt järgmist lugu.
+Üle 15 sekundi vanune allikas vaikib. Üks tõrkunud päring ei katkesta juba
+puhverdatud heli; senine värskuse tähtaeg jääb kehtima. Ühendus väljastab Pi-le
+lubatud oma muusika ning sellele mängijale määratud teated, reklaamid ja kõllid.
+Järgmine osa laaditakse ette. Siiruse üleminekuteates nimetatud lood mängivad
+korraks koos ning nende valjus muutub sujuvalt tegeliku helikella järgi. Allika
+puhverdamine ei peata lõppevat lugu. Alustatud teade koos eelkõlliga mängib
+lõpuni ka siis, kui uus olekupäring juba muusikat näitab. Loo peal mängival kõllil
+on eraldi helikanal ja vajadusel muusika summutus. Veeb järgib sama programmi
+võrguviivitusega ega vali iseseisvalt järgmist lugu.
 
 Pi ruumikõla ei ole Siirusest tulevas helifailis: selle lisab Pi kohalik
 `radio/room-audio.js`. Veebis lisab `src/lib/mallRoomAudio.ts` nüüd sama
@@ -187,8 +192,9 @@ muutub muusika vaiksemaks ja tuhmimaks. Üleminekud silutakse.
 Pi sammud ja nende ajal toimuv lühiajaline muusika summutamine veebiheli sisse
 ei kuulu. Siiruse valmis heliversioon ja esituskoha järgimine jäävad samaks.
 
-Üks AudioContext ja üks MediaElementAudioSource luuakse alles vajutusest;
-resume() ning play() kutsutakse sama puudutuse käigus. Siiruse helitugevus
+Üks AudioContext ja kolm püsiva helielemendi allikat luuakse alles vajutusest.
+Siiruse jagatud miksija lubab mõlemad muusikakanalid ja kõllikanali sama
+puudutuse käigus; igal elemendil on oma Web Audio helitugevus. Siiruse helitugevus
 rakendub ühe korra kogu efektiahelale, ka mobiilibrauseris. Vaigistus, allika
 paus ja peidetud vaade vaigistavad ka kajasaba ning peatavad AudioContexti;
 naasmine kasutab sama ahelat ja värsket live-kohta. Eemaldamisel ühendatakse
@@ -200,7 +206,10 @@ impulssi ja testtoone: kontrollitakse kajasaba vaibumist, stereopeegeldusi,
 ruumi/sügavuse mõju, sagedusriba, ühekordset helitugevust ja täielikku vaikust.
 Tulemus: `output/mall-campaign/audio-response.json`.
 
-Ühenduse kolm HTTP/vahemälu testi ja Siiruse neli ligipääsu/oleku testi läbisid.
+Ühenduse neli HTTP/vahemälu testi ja Siiruse 26 ligipääsu, klipivaliku ning
+mängijaseadistuse testi läbisid. `check-mall-radio-transitions.mjs` kontrollib
+tegeliku brauseriheli abil kahe loo kattumist, tõrkunud päringut, allika
+puhverdamist, kõlli ning teate täielikku mängimist enne muusika taastumist.
 `node scripts/check-directory-mall-radio.mjs` kontrollis kohalikku tootmiskoodi
 HTTPS-i kaudu: Chrome arvutivaade ning WebKiti iPhone 13 ja iPad Pro 11 emulatsioon.
 Läbisid vajutusest algav tegelik Siiruse heli, live-esitluskoht, baitvahemikud,

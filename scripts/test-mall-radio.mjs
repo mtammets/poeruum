@@ -11,13 +11,13 @@ const state = { version: 1, state: 'live', observedAt: new Date(now - 300).toISO
 
 test('only public clock/media fields cross the source boundary; stale and malformed snapshots stop audio', () => {
   const projected = publicRadioState({ ...state, key: 'secret', command_id: 'private', audioUrl: 'https://private/' }, now)
-  assert.deepEqual(Object.keys(projected).sort(), ['version', 'state', 'observedAt', 'serverNow', 'trackId', 'playbackId', 'position', 'duration', 'volume'].sort())
+  assert.deepEqual(Object.keys(projected).sort(), ['version', 'state', 'observedAt', 'serverNow', 'trackId', 'playbackId', 'position', 'duration', 'volume', 'media', 'next', 'crossfade', 'overlay'].sort())
   for (const bad of [{ ...state, volume: Infinity }, { ...state, trackId: '../private' }, { ...state, position: -1 }, { ...state, observedAt: new Date(now - 16000).toISOString() }]) {
     assert.equal(publicRadioState(bad, now).state, 'unavailable')
   }
 })
 
-test('1000 simultaneous listeners share one source read; source failure clears audio access', async () => {
+test('1000 listeners share one read; a lost poll keeps fresh audio and the original deadline closes stale access', async () => {
   let time = now, reads = 0, fail = false
   const service = createMallRadioService({ now: () => time, read: async () => { reads++; if (fail) throw Error('private secret'); return state },
     stream: async () => new Response('audio', { headers: { 'Content-Type': 'audio/mp4' } }) })
@@ -25,8 +25,25 @@ test('1000 simultaneous listeners share one source read; source failure clears a
   assert.equal(reads, 1)
   assert.equal((await service.audio(trackId, {})).status, 200)
   time += 1100; fail = true
+  assert.equal((await service.get()).state, 'live')
+  time += 15000
   assert.equal((await service.get()).state, 'unavailable')
   assert.equal((await service.audio(trackId, {})).status, 403)
+})
+
+test('assigned programme clips and crossfades cross the boundary without private URLs or metadata', async () => {
+  const clip = 'a'.repeat(64), intro = 'b'.repeat(64), overlay = 'c'.repeat(64)
+  const input = { ...state, trackId: null, media: { id: clip, kind: 'announcement', name: 'private', intro: { id: intro, duration: 2.6, path: 'private' } },
+    next: { id: trackId, kind: 'music' }, crossfade: { fromPlaybackId: playbackId, duration: 5, start: .1 },
+    overlay: { media: { id: overlay, kind: 'announcement' }, playbackId, position: 1, duration: 6, duckMusic: true } }
+  const result = publicRadioState(input, now)
+  assert.equal(result.state, 'live'); assert.equal(result.media.id, clip)
+  assert.ok(!JSON.stringify(result).includes('private'))
+  assert.equal(result.crossfade.duration, 5)
+  assert.equal(publicRadioState({ ...input, state: 'buffering' }, now).state, 'buffering')
+  const service = createMallRadioService({ now: () => now, read: async () => input, stream: async () => new Response('audio') })
+  for (const id of [clip, intro, overlay, trackId]) assert.equal((await service.audio(id, {})).status, 200)
+  assert.equal((await service.audio('d'.repeat(64), {})).status, 403)
 })
 
 test('HTTP audio preserves byte ranges and HEAD, strips source credentials, and cannot issue controls', async () => {

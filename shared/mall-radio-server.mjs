@@ -2,18 +2,35 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)
+const assetId = value => uuid(value) || typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
+const seconds = (value, max = 86400) => Number.isFinite(value) && value >= 0 && value <= max
+function publicMedia(value) {
+  if (!value || !['music', 'announcement', 'jingle'].includes(value.kind) || !assetId(value.id)
+    || value.kind === 'music' && !uuid(value.id)) return null
+  const intro = value.intro && assetId(value.intro.id) && seconds(value.intro.duration, 15) && value.intro.duration > 0
+    ? { id: value.intro.id, duration: value.intro.duration } : null
+  return { id: value.id, kind: value.kind, ...(intro ? { intro } : {}) }
+}
 const silent = () => ({ version: 1, state: 'unavailable', observedAt: null, serverNow: new Date().toISOString(),
   trackId: null, playbackId: null, position: 0, duration: 0, volume: 0 })
 
 export function publicRadioState(value, now = Date.now()) {
   const age = now - Date.parse(value?.observedAt)
-  if (value?.version !== 1 || !['live', 'paused'].includes(value.state)
-    || !uuid(value.trackId) || !uuid(value.playbackId) || !Number.isFinite(age) || age < -5000 || age > 15000
+  const media = publicMedia(value?.media ?? (uuid(value?.trackId) ? { id: value.trackId, kind: 'music' } : null))
+  if (value?.version !== 1 || !['live', 'paused', 'buffering'].includes(value.state)
+    || !media || !uuid(value.playbackId) || !Number.isFinite(age) || age < -5000 || age > 15000
     || ![value.position, value.duration].every(n => Number.isFinite(n) && n >= 0 && n <= 86400)
     || !Number.isFinite(value.volume) || value.volume < 0 || value.volume > 1) return silent()
+  const mix = value.crossfade, tail = value.overlay, overlayMedia = publicMedia(tail?.media)
+  const crossfade = mix && uuid(mix.fromPlaybackId) && seconds(mix.duration, 10) && mix.duration > 0 && seconds(mix.start ?? 0, 10)
+    ? { fromPlaybackId: mix.fromPlaybackId, duration: mix.duration, start: mix.start ?? 0 } : null
+  const overlay = tail && overlayMedia && uuid(tail.playbackId) && seconds(tail.position, 16) && seconds(tail.duration, 16)
+    && tail.duration > 0 && typeof tail.duckMusic === 'boolean'
+    ? { media: overlayMedia, playbackId: tail.playbackId, position: tail.position, duration: tail.duration, duckMusic: tail.duckMusic } : null
   return { version: 1, state: value.state, observedAt: new Date(Date.parse(value.observedAt)).toISOString(),
-    serverNow: new Date(now).toISOString(), trackId: value.trackId, playbackId: value.playbackId,
-    position: value.position, duration: value.duration, volume: value.volume }
+    serverNow: new Date(now).toISOString(), trackId: media.kind === 'music' ? media.id : null, playbackId: value.playbackId,
+    position: value.position, duration: value.duration, volume: value.volume, media,
+    next: publicMedia(value.next), crossfade, overlay }
 }
 
 export function createMallRadioService({ read, stream, now = Date.now }) {
@@ -23,8 +40,11 @@ export function createMallRadioService({ read, stream, now = Date.now }) {
     if (pending) return pending
     if (now() < expires) return cached
     pending = (async () => {
-      try { cached = publicRadioState(await read(), now()) } catch { cached = silent() }
-      if (cached.trackId) recent.set(cached.trackId, now() + 30000)
+      try { cached = publicRadioState(await read(), now()) } catch { cached = publicRadioState(cached, now()) }
+      for (const media of [cached.media, cached.next, cached.overlay?.media]) if (media) {
+        recent.set(media.id, now() + 30000)
+        if (media.intro) recent.set(media.intro.id, now() + 30000)
+      }
       for (const [id, expiry] of recent) if (expiry < now()) recent.delete(id)
       if (cached.state === 'unavailable') recent.clear()
       expires = now() + 1000
@@ -34,7 +54,7 @@ export function createMallRadioService({ read, stream, now = Date.now }) {
   }
   return { get, async audio(trackId, request) {
     await get()
-    if (!uuid(trackId) || !recent.has(trackId)) return new Response(null, { status: 403 })
+    if (!assetId(trackId) || !recent.has(trackId)) return new Response(null, { status: 403 })
     return stream(trackId, request)
   } }
 }
@@ -70,8 +90,8 @@ export async function serveMallRadio(req, res, service) {
     res.writeHead(200, { ...headers, 'Content-Type': 'application/json' })
     res.end(req.method === 'HEAD' ? null : JSON.stringify(await service.get())); return
   }
-  const trackId = /^\/api\/mall\/radio\/audio\/([a-f0-9-]{36})$/i.exec(pathname)?.[1]
-  if (!trackId || !uuid(trackId)) { res.writeHead(404, headers); res.end(); return }
+  const trackId = /^\/api\/mall\/radio\/audio\/([a-f0-9-]{36}|[a-f0-9]{64})$/i.exec(pathname)?.[1]
+  if (!trackId || !assetId(trackId)) { res.writeHead(404, headers); res.end(); return }
   const controller = new AbortController()
   const disconnect = () => { if (!res.writableFinished) controller.abort() }
   res.once('close', disconnect)
