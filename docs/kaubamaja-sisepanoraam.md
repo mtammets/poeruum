@@ -3,7 +3,7 @@
 Ülemise korruse siseklaasil mängib 72-sekundiline helita kava, milles vahelduvad kolm 24-sekundilist osa.
 
 1. **Poeruumi brändireklaam.** Suured tähed avanevad, koonduvad ja liiguvad vastassuundadest kokku; logo kasvab ning selle ümarast ruudust tekivad avanevad raamid. Sõnumid on „RUUM”, „ON SINU”, „AVA OMA” ja „POERUUM.EE”. Iga sõnumi järel on loetav hoidmishetk.
-2. **Poe avamise lugu.** LED-ile joonistuvad poe fassaadid, tekivad sügavusega vitriinid ja sisustus, süttivad tuled ning uksed avanevad. Kaupluste mõõtkava järgib ülemise korruse klaasipinda. Näidisvitriinides on rõivad, keraamika ja disainiesemed; sildid „SINU IDEE”, „SINU LUGU”, „SINU BRÄND” ja „SINU POOD” kuuluvad reklaami. Põhisõnum on „SIIN ON SINU POE KOHT”, lõpus „AVA OMA” ja „POERUUM.EE”.
+2. **Poe avamise lugu.** Rohelised fassaadipaneelid avanevad ning paljastavad päris 3D-geomeetriast renderdatud poeruumid. Kaamera liigub lähemale ja külgsuunas; põrandaplaadid, laeribid, varjud ning eri sügavustel vitriinid loovad perspektiivi. Sisustus liigub tagaseinast esiplaanile ja klaasuksed avanevad vaataja poole. Kaupluste mõõtkava järgib ülemise korruse klaasipinda. Näidisvitriinides on rõivad, keraamika ja disainiesemed; sildid „SINU IDEE”, „SINU LUGU”, „SINU STIIL” ja „SINU POOD” kuuluvad reklaami. Põhisõnum on „SIIN ON SINU POE KOHT”, lõpus „AVA OMA” ja „POERUUM.EE”.
 3. **Öine linnapanoraam.** Originaalne stiliseeritud linnavaade kasutab kolme eri kaugusel hoonerida, aeglast vaate nihkumist, sooja aknavalgust ja liikuvaid autotulesid. See osa on tekstita ega kujuta konkreetset päris linna.
 
 LED-i kujutatud poed on reklaamigraafika. Kaubamaja tegelikku ruumiplaani või poodide kataloogi ei muudeta.
@@ -28,9 +28,11 @@ LED-punktide vahed on läbipaistvad ning tumedad pildialad peaaegu läbipaistvad
 
 ## Taasesitus ja koormus
 
-Panoraam kasutab ühte ühendatud geomeetriat (144 kolmnurka), ühte videotekstuuri ja ühte joonistuskäsku. Tähtede ja logo animatsioon renderdatakse valmis faili; seda ei arvutata külastaja seadmes uuesti.
+Panoraam kasutab ühte ühendatud geomeetriat (144 kolmnurka), ühte videotekstuuri ja ühte joonistuskäsku. Tähtede, logo ja ruumiliste poodide animatsioon renderdatakse valmis faili; seda ei arvutata külastaja seadmes uuesti.
 
-`poeruum-panorama-v2.mp4` on 72 sekundit, 30 FPS, H.264 High Level 3.1, ilma helirajata. Faili maht on 6 115 414 baiti; koos posteriga 5,98 MiB. Kompaktse faili SSIM võrreldes kvaliteetse vahefailiga on 0,991; enne kasutamist kontrolliti ka tekste ja vitriine tegelikus 3D-vaates. Loogiline 6144 × 144 panoraam on pakitud kaheksa osana 1544 × 592 atlasfaili. Kahe piksli servavarud väldivad filtreerimise õmblusi. Pildi proportsioonid lähtuvad hoone tegelikust ümbermõõdust ja klaasi kõrgusest.
+`poeruum-panorama-v3.mp4` on 72 sekundit, 30 FPS, H.264 High Level 3.1, ilma helirajata. Faili maht on 10 373 559 baiti; koos posteriga 10,04 MiB. Poeosa renderdatakse Three.js abil nelja eri sisustusega ruumist. Tekste, perspektiivi ja klaasi läbipaistvust kontrollitakse tegelikus 3D-vaates. Loogiline 6144 × 144 panoraam on pakitud kaheksa osana 1544 × 592 atlasfaili. Kahe piksli servavarud väldivad filtreerimise õmblusi. Pildi proportsioonid lähtuvad hoone tegelikust ümbermõõdust ja klaasi kõrgusest.
+
+Ruumilise poeosa ajal kasutatakse väiksemat helendust ja tugevamat LED-punktide katvust, et heledad seinad ei põleks valgeks ning tumedam ruumisügavus säiliks. Punktide vahed on endiselt läbipaistvad.
 
 Video laetakse esimesel nähtaval sisevaatel. Taasesitus peatub väliskaadrites, panoraami puudumisel kaadrist, peidetud lehel, lehelt välja keritud live-vaates ja pausile pandud vaates. Vähendatud liikumise eelistuse või videovea korral kuvatakse tervikliku sõnumiga poster.
 
@@ -40,10 +42,10 @@ Versioonitud MP4 toetab serveris baitvahemikke (`206`), `HEAD`- ja tingimuslikke
 
 ## Taastootmine ja kontrollid
 
-Käivita arendusserver ning `npm run render:mall-panorama`. Vajalikud on Playwrighti Chrome ja H.264 toega FFmpeg. `MALL_ORIGIN` muudab arendusserveri aadressi; `--samples` loob näidiskaadrid ja posteri. Kujunduse lähtekood on `scripts/visuals/interior-brand.mjs` ja `scripts/visuals/interior-stories.mjs`, atlase parameetrid `interior-panorama-media.js`. Hoone piirjoone muutmisel renderda sisu uue plaani järgi.
+Käivita arendusserver ning `npm run render:mall-panorama`. Vajalikud on Playwrighti Chrome ja H.264 toega FFmpeg. `MALL_ORIGIN` muudab arendusserveri aadressi; `--samples` loob näidiskaadrid ja posteri. Kujunduse lähtekood on `scripts/visuals/interior-brand.mjs`, `scripts/visuals/interior-stories.mjs` ja `scripts/visuals/interior-shops-3d.mjs`, atlase parameetrid `interior-panorama-media.js`. Hoone piirjoone muutmisel renderda sisu uue plaani järgi.
 
 `npm run test:mall-panorama` kontrollib kõiki klaase, kõrguseid, sissepoole asetust ja katkematut piirjoont nii tegeliku hoone kui ka 0, 6, 20 ja 60 poe paigutustes. Alla 0,00001 ühiku pikkused ümardusjäägid jäetakse välja.
 
 `node scripts/check-interior-panorama.mjs` kontrollib video ja tekstuuri kaadrite uuenemist, pausi, vähendatud liikumist, ekraanilt välja kerimist ning kohviku-, esi-, külg-, üld- ja välisvaadet. Kontroll seekib eraldi poetänava, kutse ja linnavaate osasse ning salvestab ekraanipildid. Siseüldkaadri kontroll kinnitab, et fassaadifilm ei mängi samal ajal. `PANORAMA_PROFILE=phone` ja `tablet` kasutavad WebKiti seadmeprofiile; need ei asenda katset füüsilise telefoni või tahvliga.
 
-Pi mõõtmised, paigalduse failikontroll ja varukoopia asukoht salvestatakse kohaliku Pi-projekti `output/interior-stories-20261215/` kausta. Test kasutab otse CDP-d, et jätta taustal mängiva raadio nähtavus ja fookus muutmata. Pi tavavaade taastatakse pärast mõõtmist.
+Pi mõõtmised, paigalduse failikontroll ja varukoopia asukoht salvestatakse kohaliku Pi-projekti `output/interior-depth-20261215/` kausta. Test kasutab otse CDP-d, et jätta taustal mängiva raadio nähtavus ja fookus muutmata. Pi tavavaade taastatakse pärast mõõtmist.

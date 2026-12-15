@@ -34,11 +34,11 @@ try{
  await page.waitForTimeout(6000);report.playing=await frame.evaluate(()=>__atrium.panorama);assert.ok(report.playing.time>report.initial.panorama.time);assert.ok(report.playing.textureVersion>report.initial.panorama.textureVersion);await page.locator('.directory-mall').screenshot({path:out+'/cafe-moving.png'});
  if(media.seconds>=72){
   report.stories=[];
-  for(const [name,time] of [['shops',33],['invitation',39.5],['city',58]]){
+  for(const [name,time] of [['shops',33],['invitation',41],['city',58]]){
    await frame.waitForFunction(()=>window.__panoramaVideo?.readyState>=2&&!__atrium.state.quality.replacingView);
    await frame.evaluate(time=>{window.__panoramaVideo.currentTime=time;},time);
    await frame.waitForFunction(time=>{const v=window.__panoramaVideo;return !v.seeking&&v.readyState>=2&&v.currentTime>time;},time);await page.waitForTimeout(300);
-   report.stories.push({name,state:await frame.evaluate(()=>__atrium.panorama)});await page.locator('.directory-mall').screenshot({path:out+'/'+name+'.png'});
+   const state=await frame.evaluate(()=>__atrium.panorama);assert.equal(state.artworkDepth,name==='city'?0:1);report.stories.push({name,state});await page.locator('.directory-mall').screenshot({path:out+'/'+name+'.png'});
   }
  }
  await page.locator('.directory-mall').press('Space');await frame.waitForFunction(()=>__atrium.state.paused&&!__atrium.panorama.playing);const frozen=await frame.evaluate(()=>__atrium.panorama.time);await page.waitForTimeout(700);assert.ok(Math.abs((await frame.evaluate(()=>__atrium.panorama.time))-frozen)<.1);

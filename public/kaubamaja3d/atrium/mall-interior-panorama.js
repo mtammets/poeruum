@@ -21,9 +21,9 @@ export async function createInteriorPanorama(stage,layout){
   poster.colorSpace=T.NoColorSpace;poster.minFilter=poster.magFilter=T.LinearFilter;poster.generateMipmaps=false;
   const movie=new T.VideoTexture(video);movie.colorSpace=T.NoColorSpace;
   const material=new T.ShaderMaterial({transparent:true,side:T.FrontSide,depthWrite:false,toneMapped:false,
-    uniforms:{film:{value:poster},grid:{value:new T.Vector2(plan.length*20,(plan.panes[0]?.height||5.75)*20)}},
+    uniforms:{film:{value:poster},artworkDepth:{value:0},grid:{value:new T.Vector2(plan.length*20,(plan.panes[0]?.height||5.75)*20)}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader:`uniform sampler2D film;uniform vec2 grid;varying vec2 vUv;
+    fragmentShader:`uniform sampler2D film;uniform vec2 grid;uniform float artworkDepth;varying vec2 vUv;
       vec3 linearColor(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
       void main(){
         float u=fract(vUv.x),tile=floor(u*${media.tiles}.);vec2 cell=vec2(mod(tile,${media.columns}.),${media.rows-1}.-floor(tile/${media.columns}.));
@@ -34,8 +34,8 @@ export async function createInteriorPanorama(stage,layout){
         float dotMask=1.-smoothstep(.38-fwidth(radius),.38+fwidth(radius),radius);
         float close=clamp(1.-fwidth(vUv.x)*grid.x,0.,1.);float dots=mix(.50,dotMask,close);
         float strength=smoothstep(.035,.48,luminance);
-        float alpha=dots*(.015+.76*strength)*sampleColor.a;
-        gl_FragColor=vec4(linearColor(color)*4.4,alpha);
+        float alpha=dots*mix(.015+.76*strength,.26+.70*strength,artworkDepth)*sampleColor.a;
+        gl_FragColor=vec4(linearColor(color)*mix(4.4,1.35,artworkDepth),alpha);
         #include <colorspace_fragment>
       }`});
   const mesh=new T.Mesh(geometry,material);mesh.name='Interior panoramic LED';mesh.renderOrder=4;mesh.visible=false;stage.life.add(mesh);
@@ -55,12 +55,16 @@ export async function createInteriorPanorama(stage,layout){
     matrix.multiplyMatrices(stage.camera.projectionMatrix,stage.camera.matrixWorldInverse);frustum.setFromProjectionMatrix(matrix);
     const eye=stage.camera.position;
     visible=!exteriorLedView(stage.shot)&&views.some(p=>(eye.x-p.x)*p.nx+(eye.z-p.z)*p.nz>.03&&frustum.intersectsSphere(p.sphere));
-    mesh.visible=visible;sync();if(!failed&&!reduced.matches&&video.readyState>=2)material.uniforms.film.value=movie;
+    mesh.visible=visible;sync();
+    const moving=!failed&&!reduced.matches&&video.readyState>=2;
+    if(moving)material.uniforms.film.value=movie;
+    // Preserve the shaded room's tonal depth; LED gaps remain transparent.
+    material.uniforms.artworkDepth.value=moving?Math.max(0,Math.min(1,(video.currentTime-24)*2,(48-video.currentTime)*2)):0;
   }
   return{update,setPlayback(value){if(active!==value){active=value;sync();}},get state(){return{
     source:media.version,panes:views.length,walls:plan.edges.length,perimeter:plan.length,drawCalls:1,
     active,visible,playing:!video.paused,ready:video.readyState>=2,failed,reducedMotion:reduced.matches,muted:video.muted,
-    time:video.currentTime,duration:Number.isFinite(video.duration)?video.duration:null,resolution:[video.videoWidth,video.videoHeight],textureVersion:movie.version,
+    artworkDepth:material.uniforms.artworkDepth.value,time:video.currentTime,duration:Number.isFinite(video.duration)?video.duration:null,resolution:[video.videoWidth,video.videoHeight],textureVersion:movie.version,
     decoded:video.getVideoPlaybackQuality?.().totalVideoFrames??0,dropped:video.getVideoPlaybackQuality?.().droppedVideoFrames??0,
   };},dispose(){
     disposed=true;stop();video.removeEventListener('error',onError);document.removeEventListener('visibilitychange',onVisibility);reduced.removeEventListener('change',onVisibility);

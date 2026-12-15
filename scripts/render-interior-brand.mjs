@@ -14,6 +14,7 @@ const out='output/interior-brand',assets='public/kaubamaja3d/atrium/media';
 await mkdir(out,{recursive:true});await mkdir(assets,{recursive:true});
 const source=await readFile('scripts/visuals/interior-brand.mjs','utf8');
 const stories=await readFile('scripts/visuals/interior-stories.mjs','utf8');
+const shops=await readFile('scripts/visuals/interior-shops-3d.mjs','utf8');
 const plan=JSON.parse(await readFile('public/kaubamaja3d/atrium/building-plan.json'));
 const layout=interiorPanoramaLayout(buildUpperLevel(makeBuildingLayout(plan,[]),{box(){},glassPanel(){}}));
 const composition={perimeter:layout.length,segments:layout.edges.map(e=>({offset:e.offset,length:e.length,axis:e.wall.axis,line:e.wall.line,direction:e.direction})),brand:TOTEM_BRAND,paths:TOTEM_LOGO_PATHS};
@@ -24,6 +25,7 @@ try{
   await page.route('**/brand-capture.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><canvas></canvas>'}));
   await page.route('**/brand-capture-artwork.mjs',r=>r.fulfill({contentType:'text/javascript',body:source}));
   await page.route('**/interior-stories.mjs',r=>r.fulfill({contentType:'text/javascript',body:stories}));
+  await page.route('**/interior-shops-3d.mjs',r=>r.fulfill({contentType:'text/javascript',body:shops}));
   await page.goto(origin+'/brand-capture.html');
   await page.evaluate(async({composition,media})=>{
     const font=new FontFace('Archivo','url(/kaubamaja3d/fonts/archivo-latin.woff2)',{weight:'100 900'});await font.load();document.fonts.add(font);
@@ -51,7 +53,7 @@ try{
     }};
   },{composition,media});
   if(samples){
-    for(const time of[3,14,21,25.5,29,33,38.5,44,51,58,66]){
+    for(const time of[3,14,21,25.5,29,33,36,39.8,44,51,58,66]){
       for(const kind of['front','strip'])await writeFile(`${out}/${kind}-${time}.png`,Buffer.from(await page.evaluate(({time,kind})=>window.__brand.frame(time,kind),{time,kind}),'base64'));
     }
     await writeFile(`${assets}/${media.version}.png`,Buffer.from(await page.evaluate(()=>window.__brand.frame(0,'poster')),'base64'));
