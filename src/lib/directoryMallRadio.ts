@@ -67,7 +67,7 @@ export class DirectoryMallRadio {
   }
   private activationFailed() {
     if (this.disposed) return
-    this.requested = false; this.silence(); this.notify()
+    this.requested = false; this.silence(); this.releaseDownloads(); this.notify()
   }
   private silence() {
     this.revision++; this.switching = ''; this.overlayLoading = ''
@@ -166,8 +166,12 @@ export class DirectoryMallRadio {
     this.preload()
   }
   private preload() {
-    if (this.mix || this.switching || !this.source?.next) return
-    const next = this.source.next, spare = this.decks[1 - this.active]
+    if (this.mix || this.switching) return
+    const next = this.source?.next, spare = this.decks[1 - this.active]
+    if (!next) {
+      if (spare.asset && spare.audio.paused && !spare.fullClip) { spare.revision++; spare.audio.removeAttribute('src'); spare.audio.load(); spare.asset = ''; spare.playback = '' }
+      return
+    }
     const id = next.intro?.id ?? next.id
     const remaining = this.source.duration - this.position()
     if (next.kind === 'music' && remaining > 10) {
@@ -194,7 +198,7 @@ export class DirectoryMallRadio {
     this.clipCache.set(id, entry)
   }
   private async sync() {
-    if (!this.audible()) { this.silence(); return }
+    if (!this.audible()) { this.silence(); if (!this.available()) this.releaseDownloads(); return }
     const source = this.source!
     try { this.ensureGraph() } catch { this.activationFailed(); return }
     this.graph!.setVolume(source.volume); this.graph!.setAudible(true)
@@ -336,7 +340,7 @@ export class DirectoryMallRadio {
       this.receivedAt = performance.now(); window.clearTimeout(this.staleTimer)
       const remaining = source.observedAt ? 15000 - (Date.parse(source.serverNow) - Date.parse(source.observedAt)) : 0
       if (this.available()) this.staleTimer = window.setTimeout(() => {
-        this.source = null; this.silence(); this.notify()
+        this.source = null; this.silence(); this.releaseDownloads(); this.notify()
       }, Math.max(0, remaining))
       void this.sync(); this.notify()
     } catch {

@@ -55,6 +55,7 @@ for (const profile of [
     await page.goto(origin + '/__radio-test'); await page.waitForFunction(() => window.available)
     await press(); await page.waitForFunction(() => [...document.querySelectorAll('audio')].some(a => !a.paused && !a.seeking && a.readyState >= 3 && a.currentTime > 2))
     await page.waitForTimeout(1000)
+    assert.equal(await page.evaluate(id => [...document.querySelectorAll('audio')].some(a => a.currentSrc.endsWith(id)), ids[1]), false, 'Do not preload the next music more than ten seconds early')
     failPolls = 1
     let before = (await snapshot()).find(d => d.active).time
     let eventCount = await page.evaluate(() => window.__events.length)
@@ -107,6 +108,8 @@ for (const profile of [
     change({ playbackId: occurrence(8), trackId: null, media: { id: ids[3], kind: 'announcement' }, duration: 5 }, cuedPosition)
     await page.waitForTimeout(1300)
     assert.ok((await snapshot()).find(d => d.active).time > cuedPosition, 'The confirmed next notice must not restart after its delayed heartbeat')
+    change({ state: 'unavailable' })
+    await page.waitForFunction(() => [...document.querySelectorAll('audio')].every(a => a.paused && !a.getAttribute('src')))
     assert.deepEqual(errors, [])
     report.push({ profile: profile.name, crossfadeSamples: mixes.filter(rows => rows.filter(d => d.playing && d.gain > .05).length >= 2).length,
       lostPollContinues: true, sourceBufferingContinues: true, fullNoticeAndIntro: true, overlay: true, pauseResumeMute: true, endedDoesNotReplay: true, newOccurrenceRestarts: true, noticeCueBridgesPolling: true, errors })

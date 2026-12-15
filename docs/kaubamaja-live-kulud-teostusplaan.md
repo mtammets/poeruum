@@ -309,3 +309,29 @@ Kontrollkäsud: `npm run test:mall-radio`, `npm run test:mall-radio-db`,
 `node scripts/check-directory-mall-radio.mjs`, `node scripts/check-mall-radio-admin.mjs`.
 Kohalikud brauseri- ja koormusaruanded on ignoreeritud `output/mall-web/` kataloogis.
 Füüsilise iPhone'i/iPadi kuulamist ei asenda WebKiti emulatsioon.
+
+
+### Kontrollide tulemused
+
+15.12.2026 kohalikus 12 stsenaariumiga katses oli 100/500/1000 vaatajat nii kõigi
+heliga kui ka poole kuulajatega. Testis tuli sama versiooni heli üks kord allikast,
+serveri olekupäringu p95 oli kuni 9 ms, heli esimese baidi p95 kuni 17 ms,
+serveriprotsessi RSS kuni 163 MiB ning HTTP tõrkeid 0. Need on sünteetilised
+kohalikud näitajad, mitte Renderi teenindusvõime lubadus.
+
+Renderi eraldatud 0,5 CPU / 512 MB katses `job-dcges9mgekts73ep6p90` jagasid
+koormuse tekitaja ja server sama arvutusressurssi. 500 kuulaja külmas/soojas
+stsenaariumis jäi allika allalaadimiste arv üheks ja HTTP tõrkeid polnud, kuid
+olekupäringu p95 oli 2108/1788 ms ning heli esimene bait 4797/4608 ms. 1000 kuulaja
+astmes katkestas katse ECONNRESET. Seetõttu **ei ole 500–1000 samaaegse kuulaja
+vastuvõtueesmärgid kinnitatud**. Sellise publiku lubamiseks on vaja koormuse
+tekitajast eraldi serverikatset ning vajaduse järgi sündmuspõhist olekujagamist ja
+õigustega helilevituse CDN-i. Katse ei juhtinud Pi-d ega koormanud päris heliallikaid.
+
+Läbisid 12 raadio/vahemälu/katkestuse kontrolli, isoleeritud PostgreSQL-i õiguste
+ja arvestuse test, 7 admini teavituse testi, 661 olemasolevat ühiktesti, tüübikontroll,
+Edge-funktsioonide kontroll, lint ning mõlema rakenduse tootmisehitus. Chrome'i,
+iPhone'i ja iPadi WebKiti kontrollid hõlmasid sujuvaid üleminekuid, teate eelkõlli,
+teate lõpetamist, muusika peal olevat kõlli, pausi, vaigistust, täisekraani,
+ruumikõla, peitmist ja naasmist. Veebiheli puudumine või admini sulgemine vabastab
+samuti allalaadimised. Füüsilisi mobiilseadmeid see vastuvõtt ei hõlmanud.
