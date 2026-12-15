@@ -1,7 +1,9 @@
+import {buildShopFascia,shopSignFaces,SHOP_FRONT_RISE,SHOP_GLASS_TOP} from './mall-shopfront.js';
+
 // Geometry uses the same footprints and furniture obstacles as navigation.
 export function buildCornerShop(shop,{box,round,cyl,glassPanel,surface}){
   const b=(x,y,z,w,h,d,c,angle=0)=>box(x-shop.x,y,z-shop.z,w,h,d,c,angle);
-  const r=(x,y,z,w,h,d,c,radius=.05)=>round(x-shop.x,y,z-shop.z,w,h,d,c,radius);
+  const r=(x,y,z,w,h,d,c,radius=.05,angle=0)=>round(x-shop.x,y,z-shop.z,w,h,d,c,radius,angle);
   surface(null,null);
   for(const rect of shop.corner.rectangles){
     const x=(rect.x0+rect.x1)/2,z=(rect.z0+rect.z1)/2,w=rect.x1-rect.x0,d=rect.z1-rect.z0;
@@ -18,9 +20,9 @@ export function buildCornerShop(shop,{box,round,cyl,glassPanel,surface}){
       b(x+wall.normal[0]*.18,4.9,z+wall.normal[1]*.18,length,.2,.24,'walnut',angle);
       b(x+wall.normal[0]*.28,4.78,z+wall.normal[1]*.28,length-.2,.045,.12,'cream',angle);
     }else{
-      const headY=wall.fullHeight?4.99:4.64,headH=wall.fullHeight?.58:1.36,paneY=wall.fullHeight?2.515:2.1,paneH=wall.fullHeight?4.35:3.57,postH=wall.fullHeight?4.55:3.75;
+      const paneH=wall.fullHeight?4.35:SHOP_GLASS_TOP-.315,paneY=wall.fullHeight?2.515:(SHOP_GLASS_TOP+.315)/2,postH=wall.fullHeight?4.55:paneH+.18;
       b(x,.2,z,length,.16,.22,'ink',angle);b(x,.295,z,length,.035,.23,'brass',angle);
-      b(x,headY,z,length,headH,.5,'ink',angle);b(x,headY-headH/2-.04,z+.02,length,.045,.06,'cream',angle);
+      if(wall.fullHeight){b(x,4.99,z,length,.58,.5,'ink',angle);b(x,4.66,z+.02,length,.045,.06,'cream',angle);}
       const bays=Math.max(1,Math.ceil(length/2.5)),span=length/bays;
       for(let i=0;i<=bays;i++){
         const p=wall.start+i*span,px=wall.axis==='x'?p:wall.line,pz=wall.axis==='x'?wall.line:p;
@@ -29,15 +31,18 @@ export function buildCornerShop(shop,{box,round,cyl,glassPanel,surface}){
       }
     }
   }
+  for(const face of shopSignFaces(shop)){
+    surface('facade',[Math.sin(face.angle),Math.cos(face.angle)]);
+    buildShopFascia(face,{box:b,round:r});
+  }
   surface('facade',[0,1]);
-  // One uninterrupted fascia ties the main entrance to the side display front.
-  r(-7.6,4.64,-9.94,9.8,1.36,.56,'ink');b(-7.6,3.92,-9.71,9.56,.055,.05,'cream');
+  const rise=SHOP_FRONT_RISE;
   for(const side of[-1,1]){
-    b(shop.x+side*1.7,1.97,-9.84,.1,3.94,.18,'ink');
-    b(shop.x+side*1.7,1.97,-9.73,.035,3.8,.025,'brass');
+    b(shop.x+side*1.7,1.97+rise/2,-9.84,.1,3.94+rise,.18,'ink');
+    b(shop.x+side*1.7,1.97+rise/2,-9.73,.035,3.8+rise,.025,'brass');
   }
   b(shop.x,3.34,-9.9,3.4,.12,.28,'ink');b(shop.x,3.29,-9.73,3.3,.02,.025,'brass');
-  glassPanel(0,3.65,.16,3.3,.5);
+  glassPanel(0,(3.4+SHOP_GLASS_TOP)/2,.16,3.3,SHOP_GLASS_TOP-3.4);
   r(shop.x,.1,-9.65,3.2,.09,1.15,'dark');
   surface(null,null);
   for(const fixture of shop.corner.fixtures){

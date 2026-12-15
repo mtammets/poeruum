@@ -2,7 +2,7 @@
 // Rebuilding for those updates paused the whole animation on every edit.
 export function sceneSignature(stores){
   return JSON.stringify(stores.map(s=>({id:s.id,slug:s.slug,status:s.status,
-    name:s.status==='open'?s.name:null,logo:s.status==='open'?s.logo:null,
+    name:s.status==='open'?s.name:null,
     product_count:Math.max(s.product_count||0,s.products?.length||0),
     products:s.status==='open'?(s.products||[]).map(p=>({id:p.id,image:p.image})):[]})));
 }

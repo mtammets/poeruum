@@ -9,6 +9,7 @@ import {buildExterior,eveningMaterial} from './mall-exterior.js';
 import {buildFacade,corridorGlassSides} from './mall-facade.js';
 import {buildCommonFloor,buildStoneFloor} from './mall-floor.js';
 import {buildShopSign} from './mall-signs.js';
+import {buildShopFascia,shopSignFaces,SHOP_FRONT_RISE,SHOP_GLASS_TOP} from './mall-shopfront.js';
 import {buildTotemFrames,createTotemScreens} from './mall-totems.js';
 import {buildLiftShaft,createLiftMotion} from './mall-lift.js';
 import {buildCafe,createCafeMotion} from './mall-cafe.js';
@@ -33,8 +34,8 @@ function contain(ctx,img,x,y,w,h){const s=Math.min(w/img.width,h/img.height);ctx
 
 export async function buildInterior(stage,layout){
   const [brand,...profiles]=await Promise.all([image('/kaubamaja3d/branding/poeruum.svg'),...layout.shops.map(async s=>{
-    if(s.status!=='open')return{id:s.id,logo:null,products:[]};
-    return{id:s.id,logo:await image(s.logo),products:await Promise.all((s.products||[]).map(p=>image(p.image)))};
+    if(s.status!=='open')return{id:s.id,products:[]};
+    return{id:s.id,products:await Promise.all((s.products||[]).map(p=>image(p.image)))};
   })]);
   const media=new Map(profiles.map(p=>[p.id,p]));prepareUpperNavigation(layout.upper);stage.clearArchitecture();
   const root=stage.staticRoot,batches=new Map(),geometries=new Map(),glazing=[],obj=new T.Object3D(),scope=new T.Matrix4();
@@ -190,9 +191,7 @@ export async function buildInterior(stage,layout){
     const d=shop.depth,open=shop.status==='open',profile=media.get(shop.id);
     if(shop.corner){
       buildCornerShop(shop,{box,round,cyl,glassPanel,surface(kind,n){tag=kind;normal=n;}});
-      const sign={...shop,signWidth:6.9};
-      buildShopSign(root,{...sign,x:-7.6},null);
-      buildShopSign(root,{...sign,x:-12.5,z:-6.1,angle:Math.PI/2},null);
+      for(const face of shopSignFaces(shop))buildShopSign(root,shop,face);
     }else{
     round(0,-.12,-d/2,6.6,.42,d+.25,'dark',.06);box(0,.11,-d/2,6.2,.06,d,'wood');
     for(let z=-d+.25;z<0;z+=.32)box(0,.145,z,6.2,.008,.012,'walnut');
@@ -221,27 +220,28 @@ export async function buildInterior(stage,layout){
       }
     }
     normal=[0,1];tag='facade';
-    round(0,4.64,.06,6.6,1.36,.56,'ink',.08);box(0,3.92,.29,6.36,.055,.05,'cream');box(0,5.35,.04,6.65,.055,.65,'ink');box(0,5.385,.35,6.65,.025,.035,'brass');
+    buildShopFascia({width:shop.width},{box,round});
+    const rise=SHOP_FRONT_RISE;
     for(const side of[-1,1]){
-      round(side*3,1.97,0,.56,3.94,.5,'ink',.04);
-      for(let k=0;k<3;k++)box(side*3-.14+k*.14,1.96,.27,.025,3.75,.035,'brass');
-      box(side*1.265,2.06,.16,.09,3.8,.16,'ink');
+      round(side*3,1.97+rise/2,0,.56,3.94+rise,.5,'ink',.04);
+      for(let k=0;k<3;k++)box(side*3-.14+k*.14,1.96+rise/2,.27,.025,3.75+rise,.035,'brass');
+      box(side*1.265,2.06+rise/2,.16,.09,3.8+rise,.16,'ink');
       box(side*2.015,.205,.16,1.5,.13,.2,'ink');
       for(const face of[-1,1]){
-        box(side*1.265,2.06,.16+face*.09,.035,3.8,.025,'brass');
+        box(side*1.265,2.06+rise/2,.16+face*.09,.035,3.8+rise,.025,'brass');
         box(side*2.015,.255,.16+face*.11,1.5,.025,.025,'brass');
       }
-      if(open)glassPanel(side*2.015,2.085,.16,1.41,3.63);
+      if(open)glassPanel(side*2.015,(.27+SHOP_GLASS_TOP)/2,.16,1.41,SHOP_GLASS_TOP-.27);
     }
-    box(0,3.935,.16,5.56,.075,.19,'ink');
+    box(0,3.935+rise,.16,5.56,.075,.19,'ink');
     box(0,3.34,.1,2.53,.12,.28,'ink');
     for(const face of[-1,1]){
-      box(0,3.935,.16+face*.11,5.5,.025,.025,'brass');
+      box(0,3.935+rise,.16+face*.11,5.5,.025,.025,'brass');
       box(0,3.29,.1+face*.155,2.44,.02,.025,'brass');
       if(open)round(0,3.35,.1+face*.165,.16,.05,.04,'dark',.01);
     }
-    if(open)glassPanel(0,3.65,.16,2.44,.5);
-    buildShopSign(root,shop,profile.logo);
+    if(open)glassPanel(0,(3.4+SHOP_GLASS_TOP)/2,.16,2.44,SHOP_GLASS_TOP-3.4);
+    buildShopSign(root,shop);
     tag=null;normal=null;round(0,.1,.35,2.3,.09,1.15,'dark',.05);
     }
     for(let i=0;i<shop.gallery.length;i++){

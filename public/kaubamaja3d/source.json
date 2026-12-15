@@ -128,5 +128,20 @@
       "mall-people.js",
       "mall-lift.js"
     ]
+  },
+  "shopSigns": {
+    "updated": "2026-12-15",
+    "documentation": "docs/kaubamaja-sildid.md",
+    "sourceFiles": {
+      "mall-shopfront.js": "4687635c4c17c21d661d23b057cd579b2749c8b585f4af80d55e397b0744c0e6",
+      "mall-signs.js": "3e0101e1007ddf202b2e941f622e107d2150a16e33e7dec254d6e1413a679901",
+      "mall-corner.js": "8dc55b480168936cdae1e78a511104042f8a8b9c6afca405630c46de2781d8f6",
+      "mall-catalog.js": "8c7fb146e8d81c5c1ffb4836710ac164c7d8716741ea6b6986e0d4e3df692cfd",
+      "mall-interior.js": "8fa84ddf712b3d8107cc1dd4f8dce59b393a30f0b6127fc69ecb682b4cb10058"
+    },
+    "webAdaptersPreserved": [
+      "mall-signs.js",
+      "mall-interior.js"
+    ]
   }
 }
