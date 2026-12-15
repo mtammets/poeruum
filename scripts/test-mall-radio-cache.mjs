@@ -92,3 +92,16 @@ test('a corrupt fill is rejected and cannot become a warm cache hit', async () =
     assert.equal(downloads, 2); assert.equal(cache.diagnostics.entries, 0)
   } finally { await cache.close() }
 })
+
+test('explicit HEAD metadata works when the HTTP framework omits Content-Length', async () => {
+  const data = Buffer.alloc(1000, 9); let downloads = 0
+  const cache = createMallRadioCache({ stream: async (_id, req) => {
+    const headers = { 'content-type': 'audio/mp4', 'x-siirus-broadcast-version': digest(data) }
+    if (req.method === 'HEAD') { assert.equal(req.headers.range, undefined); return new Response(null, { headers: { ...headers, 'x-siirus-broadcast-bytes': String(data.length) } }) }
+    downloads++; return new Response(data, { headers })
+  } })
+  try {
+    for (let n = 0; n < 2; n++) assert.deepEqual(Buffer.from(await (await cache.audio('valid', request())).arrayBuffer()), data)
+    assert.equal(downloads, 1)
+  } finally { await cache.close() }
+})

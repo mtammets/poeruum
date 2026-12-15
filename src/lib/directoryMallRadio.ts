@@ -167,13 +167,13 @@ export class DirectoryMallRadio {
   }
   private preload() {
     if (this.mix || this.switching) return
-    const next = this.source?.next, spare = this.decks[1 - this.active]
-    if (!next) {
+    const source = this.source, next = source?.next, spare = this.decks[1 - this.active]
+    if (!source || !next) {
       if (spare.asset && spare.audio.paused && !spare.fullClip) { spare.revision++; spare.audio.removeAttribute('src'); spare.audio.load(); spare.asset = ''; spare.playback = '' }
       return
     }
     const id = next.intro?.id ?? next.id
-    const remaining = this.source.duration - this.position()
+    const remaining = source.duration - this.position()
     if (next.kind === 'music' && remaining > 10) {
       if (spare.asset && spare.asset !== id) { spare.revision++; spare.audio.pause(); spare.audio.removeAttribute('src'); spare.audio.load(); spare.asset = ''; spare.playback = '' }
       return

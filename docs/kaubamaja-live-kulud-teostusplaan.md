@@ -328,10 +328,15 @@ vastuvõtueesmärgid kinnitatud**. Sellise publiku lubamiseks on vaja koormuse
 tekitajast eraldi serverikatset ning vajaduse järgi sündmuspõhist olekujagamist ja
 õigustega helilevituse CDN-i. Katse ei juhtinud Pi-d ega koormanud päris heliallikaid.
 
-Läbisid 12 raadio/vahemälu/katkestuse kontrolli, isoleeritud PostgreSQL-i õiguste
+Läbisid 13 raadio/vahemälu/katkestuse kontrolli, isoleeritud PostgreSQL-i õiguste
 ja arvestuse test, 7 admini teavituse testi, 661 olemasolevat ühiktesti, tüübikontroll,
 Edge-funktsioonide kontroll, lint ning mõlema rakenduse tootmisehitus. Chrome'i,
 iPhone'i ja iPadi WebKiti kontrollid hõlmasid sujuvaid üleminekuid, teate eelkõlli,
 teate lõpetamist, muusika peal olevat kõlli, pausi, vaigistust, täisekraani,
 ruumikõla, peitmist ja naasmist. Veebiheli puudumine või admini sulgemine vabastab
 samuti allalaadimised. Füüsilisi mobiilseadmeid see vastuvõtt ei hõlmanud.
+
+Siiruse Next HTTP-adapter ei säilita alati HEAD vastuse Content-Length päist.
+Seetõttu annab Siirus faili täismahu eraldi `X-Siirus-Broadcast-Bytes` päises.
+HEAD ei vaja Range päist ega helibaitide laadimist; täis GET-i pikkust ja
+SHA-256 räsi kontrollitakse alati tegelike baitide põhjal.

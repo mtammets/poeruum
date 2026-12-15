@@ -34,7 +34,9 @@ export function createMallRadioCache({ stream, directory = join(tmpdir(), `poeru
       await response.body?.cancel()
       if (response.status !== 200) return { status: [403, 404].includes(response.status) ? response.status : 503 }
       const version = response.headers.get('x-siirus-broadcast-version')
-      const bytes = Number(response.headers.get('content-length')), type = response.headers.get('content-type')
+      // Next can omit Content-Length on HEAD; the authenticated source also
+      // supplies the immutable full-file size in its broadcast metadata.
+      const bytes = Number(response.headers.get('x-siirus-broadcast-bytes') ?? response.headers.get('content-length')), type = response.headers.get('content-type')
       if (!version || !/^[a-f0-9]{64}$/.test(version) || !allowedType(type)
         || !Number.isSafeInteger(bytes) || bytes <= 0 || bytes > maxFileBytes) return { status: 0 }
       return { status: 200, version, bytes, type, etag: `"${version}"`, modified: response.headers.get('last-modified') || '' }
@@ -54,7 +56,7 @@ export function createMallRadioCache({ stream, directory = join(tmpdir(), `poeru
       handle = await open(entry.partial, 'wx', 0o600)
       source = await stream(id, { method: 'GET', headers: {}, signal: AbortSignal.any([entry.controller.signal, AbortSignal.timeout(60000)]) })
       if (source.status !== 200 || source.headers.get('x-siirus-broadcast-version') !== entry.meta.version
-        || Number(source.headers.get('content-length')) !== entry.meta.bytes || !allowedType(source.headers.get('content-type')) || !source.body)
+        || (source.headers.has('x-siirus-broadcast-bytes') || source.headers.has('content-length')) && Number(source.headers.get('x-siirus-broadcast-bytes') ?? source.headers.get('content-length')) !== entry.meta.bytes || !allowedType(source.headers.get('content-type')) || !source.body)
         throw Error('Audio version changed')
       const hash = createHash('sha256')
       for await (const chunk of source.body) {
