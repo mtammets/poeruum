@@ -30,6 +30,8 @@ Olemasolev õuelumi vältis kogu hoone jalajälge. Lisatud lumehelveste kogu lan
 
 Laele ei laadita videot ega lisata videodekoodrit. Kolm väikest 512 × 512 materjalitekstuuri luuakse üks kord: puit, ripplagi ja pilved. Mip-kaardid siluvad eemalt nähtavaid peeni jooni. Lae tihe LED-punktstruktuur kasutab akendega sama kaugust arvestavat filtrit ja katvuse arvestust. Kustunud LED ei lisa ühtegi joonistuskäsku; aktiivne lagi lisab ühe.
 
+Lae sRGB-värviteisenduste ja heleduse ühine arvutus väldib kuut astendust igas ekraanipikslis. Võimendustegurid arvutatakse üks kord. LED-i läbipaistvus säilib samal kujul; GPU-võrdluses jäid katsetatud värvipikslid identseks. Kogu 0–1 värvivahemiku arvutusviga on alla 0,06 ühe 8-bitise värvitaseme.
+
 Kava peatub koos live-vaatega pausil, peidetud vahekaardil ja lehelt välja kerimisel. Vähendatud liikumise eelistus peatab animatsiooni. Siiruse taasesitust, reklaame ja teateid lagi ei juhi.
 
 Stseeni diagnostikas on `__atrium.ceiling`. Arenduseks saab kasutada `__atrium.setCeiling('auto'|'off'|'wood'|'coffers'|'sky'|'sunset')` ja `__atrium.seekCeiling(seconds)`. Käsitsi valitud režiim näitab terviklikku staatilist stseeni; automaatne kava juhib avamis- ja sulgemisefekte. Need on arendusliidesed, mitte uus avalik kasutajaliides.
@@ -40,4 +42,4 @@ Stseeni diagnostikas on `__atrium.ceiling`. Arenduseks saab kasutada `__atrium.s
 
 `node scripts/check-mall-ceiling.mjs` kontrollib kõiki vaateid ja üleminekuid, muutuvat valgust ilma taustade uuesti renderdamiseta, pausi, vähendatud liikumist ning ekraanilt välja kerimist. GPU-pikslitest vahetab lae taga musta ja valget tausta: see kontrollib tegelikku läbipaistvust igas režiimis ja tõendab, et ükski LED-pilt ei värvi katuseraame üle. Ainult lakke vaatavas kaadris töötab lagi edasi, samal ajal kui nähtamatu akende video peatub. `CEILING_PROFILE=phone` ja `tablet` kasutavad WebKiti seadmeprofiile; need ei asenda katset füüsilise telefoni või tahvliga.
 
-Arvuti ja seadmeprofiilide lõplikud tulemused on `output/led-ceiling-glass/` kaustas. Pi mõõtmised ning paigalduse varukoopia andmed on Pi-projekti `output/led-ceiling-glass-20261215/` kaustas. Pi kontroll kasutab otse CDP-d ja taastab lõpuks tavalise live-vaate, jättes raadio fookuse ja nähtavuse muutmata.
+Arvuti ja seadmeprofiilide lõplikud tulemused on `output/led-ceiling-optimized/` kaustas. Raamide ja läbipaistvuse esmane kontroll on `output/led-ceiling-glass/` kaustas. Pi võrdlusmõõtmised ning viimase paigalduse varukoopia andmed on Pi-projekti `output/led-ceiling-optimized-20261215/` kaustas. Pi kontroll kasutab otse CDP-d ja taastab lõpuks tavalise live-vaate, jättes raadio fookuse ja nähtavuse muutmata.
