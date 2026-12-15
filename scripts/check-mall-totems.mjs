@@ -67,12 +67,12 @@ try{
   for(let y=900;y<1000&&!addressPixel;y++)for(let x=50;x<462;x++)if(ink[(y*512+x)*4+2]===255){addressPixel=[x,y];break;}
   const pixel=(x,y)=>{const a=new Uint8Array(4);gl.readPixels(x,1048-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);return[...a];};
   const render=t=>{surface.update(totemMotion(t));renderer.render(scene,camera);};
-  const samples=[];for(const t of[0,.25,2,6.8,7.25,9]){render(t);samples.push({t,green:pixel(68,96),yellow:pixel(102,141),address:pixel(...addressPixel),error:gl.getError()});}
+  const samples=[];for(const t of[0,.25,2,6.8,7.25,9]){render(t);samples.push({t,green:pixel(68,96),yellow:pixel(102,141),address:pixel(...addressPixel),corner:pixel(54,87),beside:pixel(54,80),error:gl.getError()});}
   window.__poster={render,surface};render(2);return{layout:art.layout,samples,versions:surface.textures.map(t=>t.version)};
  });
  for(const m of report.poster.layout.messages)for(const line of m){assert.ok(line.x>=50&&line.x+line.width<462);assert.ok(line.y>=1049*.24&&line.y+line.height<=1049*.66);}
  assert.ok(report.poster.layout.address.x+report.poster.layout.address.width<462);
- for(const s of report.poster.samples){assert.equal(s.error,0);assert.deepEqual(s.address,[24,61,48,255],'address fades or moves');assert.deepEqual(s.green,[38,95,67,255],'brand green changed in GPU colour conversion');}
+ for(const s of report.poster.samples){assert.equal(s.error,0);assert.ok(s.corner.slice(0,3).every((n,i)=>Math.abs(n-s.beside[i])<=2),'logo has a rectangular background fringe');assert.deepEqual(s.address,[24,61,48,255],'address fades or moves');assert.deepEqual(s.green,[38,95,67,255],'brand green changed in GPU colour conversion');}
  const complete=report.poster.samples.find(s=>s.t===2);assert.deepEqual(complete.yellow,[229,242,90,255],'brand yellow changed in GPU colour conversion');
  for(const [name,time] of[['room',2],['open',9],['transition',7.25]]){await poster.evaluate(t=>__poster.render(t),time);await poster.locator('canvas').screenshot({path:out+'/poster-'+name+'.png'});}
  await poster.close();assert.deepEqual(report.errors,[]);

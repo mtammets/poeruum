@@ -50,9 +50,10 @@ function paintMessage(ctx,campaign,width,height,color){
 }
 
 function logoMask(){
-  const width=256,mask=makeCanvas(width,width),progress=makeCanvas(width,width);
-  const m=mask.getContext('2d',{willReadFrequently:true}),p=progress.getContext('2d',{willReadFrequently:true});
-  for(const ctx of[m,p]){ctx.scale(width/40,width/40);ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';}
+  const width=256,mask=makeCanvas(width,width),progress=makeCanvas(width,width),background=makeCanvas(width,width);
+  const m=mask.getContext('2d',{willReadFrequently:true}),p=progress.getContext('2d',{willReadFrequently:true}),b=background.getContext('2d',{willReadFrequently:true});
+  for(const ctx of[m,p,b]){ctx.scale(width/40,width/40);ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';}
+  b.fillStyle='#fff';b.beginPath();b.roundRect(1,1,38,38,11);b.fill();
   m.strokeStyle='#fff';
   for(const d of TOTEM_LOGO_PATHS){
     m.stroke(new Path2D(d));
@@ -63,9 +64,9 @@ function logoMask(){
       p.strokeStyle=`rgb(0,${Math.round(20+215*i/steps)},0)`;p.beginPath();p.moveTo(a.x,a.y);p.lineTo(b.x,b.y);p.stroke();
     }
   }
-  const pixels=m.getImageData(0,0,width,width),times=p.getImageData(0,0,width,width).data;
-  for(let i=0;i<pixels.data.length;i+=4){pixels.data[i]=pixels.data[i+3];pixels.data[i+1]=times[i+1];pixels.data[i+2]=0;pixels.data[i+3]=255;}
-  m.putImageData(pixels,0,0);progress.width=progress.height=0;return mask;
+  const pixels=m.getImageData(0,0,width,width),times=p.getImageData(0,0,width,width).data,back=b.getImageData(0,0,width,width).data;
+  for(let i=0;i<pixels.data.length;i+=4){pixels.data[i]=pixels.data[i+3];pixels.data[i+1]=times[i+1];pixels.data[i+2]=back[i+3];pixels.data[i+3]=255;}
+  m.putImageData(pixels,0,0);progress.width=progress.height=background.width=background.height=0;return mask;
 }
 
 export async function createTotemArtwork({width=512}={}){
@@ -75,8 +76,6 @@ export async function createTotemArtwork({width=512}={}){
   const gradient=ctx.createLinearGradient(0,0,width,height);gradient.addColorStop(0,'#f4f4ef');gradient.addColorStop(1,'#e7eae4');
   ctx.fillStyle=gradient;ctx.fillRect(0,0,width,height);
   const logo={x:width*.1,y:height*.08,size:width*.2};
-  ctx.save();ctx.translate(logo.x,logo.y);ctx.scale(logo.size/40,logo.size/40);
-  ctx.fillStyle=TOTEM_BRAND.green;ctx.beginPath();ctx.roundRect(1,1,38,38,11);ctx.fill();ctx.restore();
   mask.fillStyle='#000';mask.fillRect(0,0,width,height);mask.globalCompositeOperation='lighter';
   mask.fillStyle='#0000ff';
   const address=trackedLine(mask,TOTEM_ADDRESS,width*.094,.015,width*.1,height*.92);

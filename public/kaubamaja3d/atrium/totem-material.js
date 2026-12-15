@@ -13,7 +13,7 @@ export function createTotemMaterial(artwork,{mipmaps=false,anisotropy=1}={}){
   const uniforms={
     totemMessages:{value:textures[1]},totemLogo:{value:textures[2]},
     totemMotion:{value:new T.Vector4(0,1,0,1)},totemPanel:{value:0},
-    totemInk:{value:new T.Color(TOTEM_BRAND.ink)},totemYellow:{value:new T.Color(TOTEM_BRAND.yellow)},totemPanelColor:{value:new T.Color(TOTEM_BRAND.panel)},
+    totemInk:{value:new T.Color(TOTEM_BRAND.ink)},totemGreen:{value:new T.Color(TOTEM_BRAND.green)},totemYellow:{value:new T.Color(TOTEM_BRAND.yellow)},totemPanelColor:{value:new T.Color(TOTEM_BRAND.panel)},
     totemLogoRect:{value:new T.Vector4(logo.x/artwork.base.width,logo.y/artwork.base.height,logo.size/artwork.base.width,logo.size/artwork.base.height)},
   };
   const material=new T.MeshBasicMaterial({map:textures[0],toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
@@ -25,6 +25,7 @@ export function createTotemMaterial(artwork,{mipmaps=false,anisotropy=1}={}){
       uniform vec4 totemMotion;
       uniform float totemPanel;
       uniform vec3 totemInk;
+      uniform vec3 totemGreen;
       uniform vec3 totemYellow;
       uniform vec3 totemPanelColor;
       uniform vec4 totemLogoRect;
@@ -34,21 +35,21 @@ export function createTotemMaterial(artwork,{mipmaps=false,anisotropy=1}={}){
       float panelWidth=.48*(.03+.70*totemPanel);
       float panel=(1.0-smoothstep(panelWidth-.002,panelWidth+.002,poster.x))+smoothstep(1.0-panelWidth-.002,1.0-panelWidth+.002,poster.x);
       // The opening panels sit behind all lettering and the brand mark.
-      float outsideLogo=step(poster.y,totemLogoRect.y)+step(totemLogoRect.y+totemLogoRect.w,poster.y)+step(poster.x,totemLogoRect.x)+step(totemLogoRect.x+totemLogoRect.z,poster.x);
-      colour=mix(colour,totemPanelColor,clamp(panel,0.0,1.0)*(.3+.46*totemPanel)*step(.5,outsideLogo));
+      colour=mix(colour,totemPanelColor,clamp(panel,0.0,1.0)*(.3+.46*totemPanel));
       float copyMask=step(.24,poster.y)*step(poster.y,.66);
       vec3 message=texture2D(totemMessages,vMapUv+vec2(0.0,totemMotion.z*copyMask)).rgb;
       colour=mix(colour,totemInk,max(message.b,mix(message.r,message.g,totemMotion.x)*totemMotion.y*copyMask));
       vec2 logoUv=(poster-totemLogoRect.xy)/totemLogoRect.zw;
       if(logoUv.x>=0.0&&logoUv.x<=1.0&&logoUv.y>=0.0&&logoUv.y<=1.0){
-        vec2 line=texture2D(totemLogo,vec2(logoUv.x,1.0-logoUv.y)).rg;
+        vec3 line=texture2D(totemLogo,vec2(logoUv.x,1.0-logoUv.y)).rgb;
+        colour=mix(colour,totemGreen,line.b);
         float trace=smoothstep(line.g-.025,line.g+.025,totemMotion.w);
         colour=mix(colour,totemYellow,line.r*(.28+.72*trace));
       }
       diffuseColor*=vec4(colour,1.0);
     `);
   };
-  material.customProgramCacheKey=()=> 'poeruum-totem-opening-v1';
+  material.customProgramCacheKey=()=> 'poeruum-totem-opening-v2';
   return{material,textures,
     update(motion){uniforms.totemMotion.value.set(motion.index,motion.visibility,motion.offset,motion.reveal);uniforms.totemPanel.value=motion.panel;},
     dispose(){material.dispose();textures.forEach(t=>{t.dispose();t.image.width=t.image.height=0;});},
