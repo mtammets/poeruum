@@ -96,6 +96,7 @@
     "test:mall-facade": "node --test scripts/test-mall-facade.mjs",
     "render:mall-christmas": "node scripts/render-facade-christmas.mjs",
     "test:mall-panorama": "node --test scripts/test-interior-panorama.mjs",
+    "test:mall-ceiling": "node --test scripts/test-mall-ceiling.mjs",
     "render:mall-panorama": "node scripts/render-interior-brand.mjs"
   },
   "dependencies": {

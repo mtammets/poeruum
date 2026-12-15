@@ -5,13 +5,8 @@ import {UPPER_TOP} from './mall-upper-level.js';
 
 export const roofCutaway=shot=>shot.space!=='exterior'&&shot.height+shot.offset[1]>UPPER_TOP;
 export function roofLayout(layout){
-  const skylight={x0:-12.65,x1:12.65,z0:-19.4,z1:10.6},shell=layout.upper.shell.rectangles;
-  const openings=[skylight,layout.cafe.bounds,...layout.upper.voids];
-  for(const w of layout.wings)openings.push(w.id==='north'?{x0:-5.2,x1:5.2,z0:-w.end,z1:-19.4}:
-    w.id==='east'?{x0:12.65,x1:w.end,z0:-5.2,z1:5.2}:{x0:-w.end,x1:-12.65,z0:-5.2,z1:5.2});
-  const clipped=outer=>openings.map(r=>({x0:Math.max(outer.x0,r.x0),x1:Math.min(outer.x1,r.x1),z0:Math.max(outer.z0,r.z0),z1:Math.min(outer.z1,r.z1)})).filter(r=>r.x1>r.x0&&r.z1>r.z0);
-  const skylights=joinedRectangles(shell.flatMap(clipped));
-  return{height:UPPER_TOP,skylight,skylights,opaque:joinedRectangles(shell,skylights)};
+  const skylights=joinedRectangles(layout.upper.shell.rectangles);
+  return{height:UPPER_TOP,skylights,opaque:[]};
 }
 export function buildShopCeilings(layout,{box}){
   const ceilings=joinedRectangles(layout.shops.flatMap(shopFootprint));
@@ -49,19 +44,13 @@ export function buildUpperGallery(layout,{box,round,cyl,ball,glassPanel,floor}){
     for(let i=0;i<7;i++)ball(p.x+Math.sin(i*2.4)*.26,y+1.3+(i%3)*.22,p.z+Math.cos(i*2.4)*.26,.3,i%2?'leaf':'green',.8,1.6,.8);
   }
 }
-export function buildMallRoof(layout,{box,roofBox=box,glassPanel}){
+export function buildMallRoof(layout,{box,glassPanel}){
   const roof=roofLayout(layout),y=roof.height;
-  for(const r of roof.opaque){
-    const x=(r.x0+r.x1)/2,z=(r.z0+r.z1)/2,w=r.x1-r.x0,d=r.z1-r.z0;
-    roofBox(x,y+.09,z,w,.24,d,'#c7c9bc');roofBox(x,y+.23,z,w,.04,d,'#526158');
-    // Ceiling strips follow each wing rather than adding a forest of fixtures.
-    if(w>3&&d>3)roofBox(x,y-.045,z,Math.max(.14,w-1.6),.025,.11,'cream');
-  }
-  // A glazed atrium roof, divided into structural bays, brings daylight into
-  // both floors. It shares the cheap glass overlay with the curtain wall.
+  // The roof is glass throughout, just like the upper curtain wall.
+  // No opaque backing or pale suspended panels sit behind the LED.
   for(const s of roof.skylights){
     const nx=Math.max(1,Math.ceil((s.x1-s.x0)/4.8)),nz=Math.max(1,Math.ceil((s.z1-s.z0)/4.8)),dx=(s.x1-s.x0)/nx,dz=(s.z1-s.z0)/nz;
-    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)glassPanel(s.x0+(i+.5)*dx,y+.13,s.z0+(j+.5)*dz,dx-.05,dz-.05,0,'upper',Math.PI/2);
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)glassPanel(s.x0+(i+.5)*dx,y+.13,s.z0+(j+.5)*dz,Math.max(.01,dx-.05),Math.max(.01,dz-.05),0,'upper',Math.PI/2);
     for(let i=0;i<=nx;i++)box(s.x0+i*dx,y+.12,(s.z0+s.z1)/2,.05,.13,s.z1-s.z0,'ink');
     for(let j=0;j<=nz;j++)box((s.x0+s.x1)/2,y+.12,s.z0+j*dz,s.x1-s.x0,.13,.05,'ink');
   }

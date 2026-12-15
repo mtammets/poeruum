@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import {interiorPanoramaLayout} from './interior-panorama-layout.js';
 import {INTERIOR_PANORAMA_MEDIA as media} from './interior-panorama-media.js';
 import {exteriorLedView} from './mall-led-view.js';
+import {createCeiling} from './mall-ceiling.js';
 import {LED_SAMPLING_GLSL} from './led-sampling.js';
 
 export async function createInteriorPanorama(stage,layout){
@@ -41,12 +42,13 @@ export async function createInteriorPanorama(stage,layout){
         gl_FragColor=vec4(linearColor(color)*mix(4.4,1.35,artworkDepth),alpha);
         #include <colorspace_fragment>
       }`});
+  const ceiling=createCeiling(stage,layout,material,plan);
   const mesh=new T.Mesh(geometry,material);mesh.name='Interior panoramic LED';mesh.renderOrder=4;mesh.visible=false;stage.life.add(mesh);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)'),frustum=new T.Frustum(),matrix=new T.Matrix4();
   let active=true,visible=false,wanted=false,loaded=false,starting=false,failed=false,disposed=false;
   const stop=()=>{wanted=false;video.pause();};
   function sync(){
-    if(!active||!visible||document.hidden||reduced.matches||failed||disposed){stop();if(reduced.matches)material.uniforms.film.value=poster;return;}
+    if(!active||(!visible&&!ceiling.visible)||document.hidden||reduced.matches||failed||disposed){stop();if(reduced.matches)material.uniforms.film.value=poster;return;}
     wanted=true;if(!loaded){loaded=true;video.src=source;}
     if(!video.paused||starting)return;starting=true;
     video.play().then(()=>{starting=false;if(!wanted||disposed)video.pause();}).catch(error=>{starting=false;if(error.name!=='AbortError'){failed=true;material.uniforms.film.value=poster;}});
@@ -55,6 +57,7 @@ export async function createInteriorPanorama(stage,layout){
   video.addEventListener('error',onError);document.addEventListener('visibilitychange',onVisibility);reduced.addEventListener('change',onVisibility);
   function update(){
     if(disposed)return;
+    ceiling.update();
     matrix.multiplyMatrices(stage.camera.projectionMatrix,stage.camera.matrixWorldInverse);frustum.setFromProjectionMatrix(matrix);
     const eye=stage.camera.position;
     visible=!exteriorLedView(stage.shot)&&views.some(p=>(eye.x-p.x)*p.nx+(eye.z-p.z)*p.nz>.03&&frustum.intersectsSphere(p.sphere));
@@ -64,13 +67,13 @@ export async function createInteriorPanorama(stage,layout){
     // Preserve the shaded room's tonal depth; LED gaps remain transparent.
     material.uniforms.artworkDepth.value=moving?Math.max(0,Math.min(1,(video.currentTime-24)*2,(48-video.currentTime)*2)):0;
   }
-  return{update,setPlayback(value){if(active!==value){active=value;sync();}},get state(){return{
+  return{update,get ceiling(){return{...ceiling.state,active,playing:ceiling.visible&&!video.paused,ready:video.readyState>=2,source:media.version,time:video.currentTime,textureVersion:movie.version,reducedMotion:reduced.matches,failed};},setPlayback(value){if(active!==value){active=value;sync();}},get state(){return{
     source:media.version,panes:views.length,walls:plan.edges.length,perimeter:plan.length,drawCalls:1,
     active,visible,playing:!video.paused,ready:video.readyState>=2,failed,reducedMotion:reduced.matches,muted:video.muted,
     artworkDepth:material.uniforms.artworkDepth.value,time:video.currentTime,duration:Number.isFinite(video.duration)?video.duration:null,resolution:[video.videoWidth,video.videoHeight],textureVersion:movie.version,
     decoded:video.getVideoPlaybackQuality?.().totalVideoFrames??0,dropped:video.getVideoPlaybackQuality?.().droppedVideoFrames??0,
   };},dispose(){
     disposed=true;stop();video.removeEventListener('error',onError);document.removeEventListener('visibilitychange',onVisibility);reduced.removeEventListener('change',onVisibility);
-    movie.dispose();video.removeAttribute('src');video.load();poster.dispose();material.dispose();geometry.dispose();stage.life.remove(mesh);
+    ceiling.dispose();movie.dispose();video.removeAttribute('src');video.load();poster.dispose();material.dispose();geometry.dispose();stage.life.remove(mesh);
   }};
 }

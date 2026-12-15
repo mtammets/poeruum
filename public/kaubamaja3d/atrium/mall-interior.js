@@ -112,7 +112,7 @@ export async function buildInterior(stage,layout){
   tag='upper-frame';layout.upperLevel=buildUpperLevel(layout,{box,glassPanel});
   tag='shop-ceiling';layout.ceilings=buildShopCeilings(layout,{box});
   tag='upper-gallery';buildUpperGallery(layout,{box,round,cyl,ball,glassPanel,floor(rectangles,y){buildStoneFloor(root,rectangles,y,'upper-gallery');}});
-  tag='roof-frame';layout.roof=buildMallRoof(layout,{box,glassPanel,roofBox(...args){tag='roof';box(...args);tag='roof-frame';}});tag=null;
+  tag='roof-frame';layout.roof=buildMallRoof(layout,{box,glassPanel});tag=null;
   // Storefront framing follows the remaining shop fronts, leaving the
   // redeveloped passage beside the escalators free of its old portal.
   tag='arcade';
@@ -304,7 +304,7 @@ export async function buildInterior(stage,layout){
   // Release full-size source photographs, including products later removed.
   assets.clear();
   stage.prepareArchitecture();
-  return{update(sim,dt,time=0){doors.update(sim,dt);glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update();},setPlayback(active){facade.setPlayback(active);panorama.setPlayback(active);},get facade(){return facade.state;},get panorama(){return panorama.state;},dispose(){doors.dispose();glow.dispose();totems.dispose();facade.dispose();panorama.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;}};
+  return{update(sim,dt,time=0){doors.update(sim,dt);glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update();},setPlayback(active){facade.setPlayback(active);panorama.setPlayback(active);},get facade(){return facade.state;},get panorama(){return panorama.state;},get ceiling(){return panorama.ceiling;},dispose(){doors.dispose();glow.dispose();totems.dispose();facade.dispose();panorama.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;}};
 }
 
 function createDoors(stage,layout,glazing){
