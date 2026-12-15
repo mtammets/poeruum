@@ -34,6 +34,15 @@ function buildingOverview(layout,aspect){
     aim:[0,2.8],focalLength:35,duration:26,overscan:1.26,motion:{name:'descending-drift',startZoom:1.18,zoom:1.48,pan:[[-.065,.045],[-.005,.012],[.055,-.035]]}});
 }
 
+export function facadeShot(layout,aspect=16/9){
+  // Fit the complete upper LED surface on portrait screens as well. This one
+  // higher establishing shot leaves the existing doorway compositions intact.
+  const distance=36,vertical=Math.max(15.6,29/Math.max(.35,aspect));
+  return scenic({id:'scenery:facade',x:0,z:layout.entrance.z,height:6,
+    offset:[-5,1.2,distance],perspective:true,space:'exterior',
+    fov:2*Math.atan(vertical/(2*distance))*180/Math.PI},26,1.025);
+}
+
 export function overviewShot(layout,aspect=16/9,side=1){
   return{id:'atrium:'+side,x:0,z:-3,height:4.8,offset:[side*9,6.1,18.5],perspective:true,fov:lens(56,aspect),role:'overview',motion:{zoom:1.035,seconds:11}};
 }
@@ -54,7 +63,7 @@ export function sceneryShots(layout,aspect=16/9){
   // Low planting leads into the frame while the bench and bin stay to the edge;
   // the entrance has breathing room through the complete push.
   const frontage=exteriorShot(layout,aspect,{id:'frontage',eye:[-8,1.55,16.4],aim:[1,2.9],focalLength:35,overscan:1.25,motion:{name:'low-diagonal',startZoom:1.14,zoom:1.38,pan:[[.05,-.03],[.01,-.006],[-.045,.028]]}});
-  return[tree,cafeShot(aspect<1.5),buildingOverview(layout,aspect),forecourt,atrium,escalatorShot(aspect<1.5),frontage,reverse,...(layout.lift?[liftShot(layout.lift,aspect<1.5)]:[]),entrance];
+  return[tree,cafeShot(aspect<1.5),facadeShot(layout,aspect),forecourt,atrium,escalatorShot(aspect<1.5),frontage,reverse,...(layout.lift?[liftShot(layout.lift,aspect<1.5)]:[]),entrance,buildingOverview(layout,aspect)];
 }
 
 // A scenic shot starts its hold only when its background is ready and visible.

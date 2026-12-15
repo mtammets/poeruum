@@ -311,7 +311,7 @@ function advanceWorld(dt){
   houseStaff.advance(dt,simulation.people,[cleaningRobot.actor]);cleaningRobot.advance(dt,[...simulation.people,...houseStaff.actors]);
 }
 function frame(now){
-  requestAnimationFrame(frame);if(document.hidden||!hostActive||(paused&&presented&&!stage.needsFrame)){last=now;return;}if(now<nextFrame-1)return;
+  requestAnimationFrame(frame);doors?.setPlayback(!document.hidden&&hostActive&&!paused);if(document.hidden||!hostActive||(paused&&presented&&!stage.needsFrame)){last=now;return;}if(now<nextFrame-1)return;
   // A late frame must not trigger an immediate catch-up render and fill the
   // GPU queue again. Movement still uses the actual elapsed time.
   nextFrame=now+1000/30;
@@ -343,6 +343,7 @@ Object.defineProperty(window.__atrium,'cleaningRobot',{get:()=>cleaningRobot.sta
 Object.defineProperty(window.__atrium,'lift',{get:()=>layout.lift?{...simulation.lift.state}:null});
 Object.defineProperty(window.__atrium,'cafe',{get:()=>doors?.cafe});
 Object.defineProperty(window.__atrium,'holiday',{get:()=>doors?.holiday});
+Object.defineProperty(window.__atrium,'facade',{get:()=>doors?.facade});
 Object.defineProperty(window.__atrium,'totems',{get:()=>doors?.totems});
 Object.defineProperty(window.__atrium,'scenery',{get:()=>scenery.state});
 Object.defineProperty(window.__atrium,'staff',{get:()=>houseStaff.state});

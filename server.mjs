@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { serveStaticVideo } from './shared/static-video.mjs'
 import { createReviewHandler, reviewBackend } from './previews/company-homepage/server.mjs'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
@@ -474,6 +475,10 @@ const server = createServer(async (req, res) => {
     if (isStaticAsset && !url.pathname.endsWith('/') && file.startsWith(dist)) {
       const fileStat = await stat(file).catch(() => null)
       if (fileStat?.isFile()) {
+        if (/^\/kaubamaja3d\/atrium\/media\/christmas-facade-v\d+\.mp4$/.test(url.pathname)) {
+          for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
+          return await serveStaticVideo(req, res, file, fileStat)
+        }
         const body = await readFile(file)
         return send(res, 200, req.method === 'HEAD' ? null : body, {
           'Content-Type': mime[path.extname(file)] || 'application/octet-stream',

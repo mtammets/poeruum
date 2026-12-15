@@ -92,7 +92,9 @@
     "test:mall-quality": "node --test scripts/test-mall-quality.mjs",
     "test:mall-radio": "node --test scripts/test-mall-radio.mjs scripts/test-mall-radio-cache.mjs",
     "test:mall-radio-db": "node scripts/test-mall-radio-db.mjs",
-    "test:mall-radio-load": "node scripts/check-mall-radio-load.mjs"
+    "test:mall-radio-load": "node scripts/check-mall-radio-load.mjs",
+    "test:mall-facade": "node --test scripts/test-mall-facade.mjs",
+    "render:mall-christmas": "node scripts/render-facade-christmas.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

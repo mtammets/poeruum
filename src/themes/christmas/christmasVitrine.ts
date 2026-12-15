@@ -78,7 +78,7 @@ function starShape(radius: number, inner = .44) {
   return shape
 }
 
-export function createChristmasVitrine(canvas: HTMLCanvasElement) {
+export function createChristmasVitrine(canvas: HTMLCanvasElement, options: { facadeExport?: boolean } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = T.SRGBColorSpace
@@ -152,6 +152,7 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement) {
     if (opacity !== undefined) { material.opacity = opacity; materials.push(material) }
     const pool = mesh(new T.PlaneGeometry(width, depth), material, parent, x, .065, z, false)
     pool.rotation.x = -Math.PI / 2
+    if (options.facadeExport) pool.removeFromParent()
     return pool
   }
 
@@ -468,7 +469,10 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement) {
   })
   const cameraShot = createChristmasCamera(delivery.pose)
   let previousShot = ''
+  const beforeMagic = new Set(scene.children)
   const magic = createChristmasMagic(scene, stage, destinations, delivery.pose, geometries, materials)
+  if (options.facadeExport) for (const object of [...scene.children]) if (!beforeMagic.has(object)) object.removeFromParent()
+  const beforeVillage = new Set([...scene.children, ...stage.children])
   const villageLife = createChristmasVillageLife(scene, stage, {
     mesh, makeMaterial, snow: snowMaterial, paper: paperMaterial, wood: woodMaterial,
     dark: darkMaterial, red: redMaterial, green: greenMaterial, gold: goldMaterial, bulb: bulbMaterial,
@@ -531,6 +535,17 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement) {
   const snowfall = new T.Points(snowGeometry, snowShader)
   snowfall.frustumCulled = false
   scene.add(snowfall)
+
+  // The facade film reuses this story and its actors, with clear space around
+  // them. Remove the continuous snowy backdrop before static mesh batching.
+  // The normal Christmas homepage keeps its complete landscape unchanged.
+  if (options.facadeExport) {
+    for (const object of [landscape, ground, rearDrift, rightDrift, trail, farForest, foreground]) object.removeFromParent()
+    for (const object of [...scene.children, ...stage.children]) {
+      if (!beforeVillage.has(object) && object !== snowfall && !smoke.some(s => s.puffs.some(p => p.sprite === object))) object.removeFromParent()
+    }
+    for (const mobile of mobiles) mobile.group.removeFromParent()
+  }
 
   batchChristmasMeshes(scene, new Set<T.Object3D>([
     stage, ...shops.flatMap(shop => [shop.group, shop.door]),
@@ -644,7 +659,7 @@ export function createChristmasVitrine(canvas: HTMLCanvasElement) {
     cameraOffset.set(shot.offsetX + pointer.x * .2, shot.offsetY + pointer.y * .12, shot.offsetZ)
     camera.position.copy(target).add(cameraOffset)
     camera.lookAt(target)
-    const viewHeight = shot.viewHeight
+    const viewHeight = options.facadeExport ? Math.min(5.5, shot.viewHeight) : shot.viewHeight
     camera.left = -viewHeight * aspect / 2
     camera.right = viewHeight * aspect / 2
     camera.top = viewHeight / 2
