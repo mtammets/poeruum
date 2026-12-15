@@ -4,6 +4,7 @@ import {browsingWalkable} from './mall-leisure.js';
 import {sceneSignature,refreshCatalogMetadata} from './mall-catalog.js';
 import {upperWalkingShots} from './mall-upper-shots.js';
 import {createMallRenderer} from './mall-renderer.js';
+import {createWebQuality} from './mall-quality.js';
 import {buildInterior} from './mall-interior.js';
 import {createPeople} from './mall-people.js';
 import {makeLayout,toWorld,toLocal,prepareNavigation} from './mall-layout.js';
@@ -24,7 +25,7 @@ import {actorIntersectsFrame} from './mall-entrance-framing.js';
 import {MallStaff} from './mall-staff.js';
 import {MallInterludes} from './mall-interludes.js';
 
-const stage=createMallRenderer(document.getElementById('screen')),people=createPeople(stage.life);
+const stage=createMallRenderer(document.getElementById('screen'),{quality:createWebQuality()}),people=createPeople(stage.life);
 // Public website views do not connect to a provisioned Siirus/Pi device.
 const audio={activate:async()=>{},toggle(){},moment(){},update(){},state:{enabled:false}};
 const params=new URLSearchParams(location.search),testMode=false,preview=false;
@@ -80,7 +81,7 @@ async function apply(data){
       prepareNavigation(nextLayout);prepareNavigation(nextLayout,browsingWalkable,[.56]);
       doors?.dispose();doors=nextDoors;layout=nextLayout;counters=createCounterReadings(layout);counters.refresh(counts);cleaningRobot.setLayout(layout);houseStaff.setLayout(layout);simulation.ambientObstacles=[cleaningRobot.actor,...houseStaff.actors];simulation.setLayout(layout);caretaker.setLayout(layout);robotView.draw(cleaningRobot.actor);signature=next;
       if(!ready){
-        stage.setShot(hero());for(const shot of[hero(),hero(-1),entry(),entranceShot(compact(),-1),welcomeShot(),welcomeShot(-1),walking({x:-4,z:5,path:[{x:-8,z:-4}],seed:1}),walking({x:4,z:5,path:[{x:8,z:-4}],seed:1})].filter(Boolean)){stage.prime(shot);await new Promise(r=>setTimeout(r,0));}
+        stage.setShot(hero());for(const shot of[hero(),hero(-1),entry(),entranceShot(compact(),-1),welcomeShot(),welcomeShot(-1),walking({x:-4,z:5,path:[{x:-8,z:-4}],seed:1}),walking({x:4,z:5,path:[{x:8,z:-4}],seed:1})].filter(Boolean)){await stage.prime(shot);}
         people.draw([{x:0,z:4,angle:0,scale:1.45,seed:1,walked:0,moving:false,phase:'in_store'}],0);doors.update(simulation,0);await stage.prepare();people.draw([],0);
         const designView=preview&&params.get('view'),opening=designView==='exterior'?master():designView==='entry'?entry():designView==='shop'?shopPreview():designView?sceneryShots(layout,stage.aspect).find(s=>s.id==='scenery:'+designView):null;
         stage.setShot(opening||hero());if(opening)manual=true;
@@ -114,11 +115,13 @@ window.addEventListener('message',event=>{
     liveActivity=data.activity;livePopulation.update(liveActivity,Date.now(),new Set(layout.shops.filter(s=>s.status==='open').map(s=>s.id)));lastLiveTick=-1;
   }
   if(data?.type==='mall:playback'){
+    if(hostActive!==(data.active===true)||paused!==(data.paused===true))stage.resetTiming();
     hostActive=data.active===true;paused=data.paused===true;
     last=performance.now();nextFrame=last;
   }
 });
 stage.renderer.domElement.addEventListener('webglcontextlost',()=>notify('mall:error'));
+stage.renderer.domElement.addEventListener('mall:renderer-ready',()=>notify('mall:ready'));
 
 // A bounded representation of the shared live counts, never synthetic traffic.
 function liveTick(){
@@ -305,12 +308,12 @@ function advanceWorld(dt){
   houseStaff.advance(dt,simulation.people,[cleaningRobot.actor]);cleaningRobot.advance(dt,[...simulation.people,...houseStaff.actors]);
 }
 function frame(now){
-  requestAnimationFrame(frame);if(document.hidden||!hostActive||(paused&&presented)){last=now;return;}if(now<nextFrame-1)return;
+  requestAnimationFrame(frame);if(document.hidden||!hostActive||(paused&&presented&&!stage.needsFrame)){last=now;return;}if(now<nextFrame-1)return;
   // A late frame must not trigger an immediate catch-up render and fill the
   // GPU queue again. Movement still uses the actual elapsed time.
   nextFrame=now+1000/30;
   const elapsed=now-last,dt=Math.min(.16,elapsed/1000);last=now;if(!ready||rebuilding)return;
-  if(!presented){stage.render();if(++warmFrames>=3){presented=true;frameTimes.length=0;last=performance.now();nextFrame=last;fpsStart=last;frames=0;document.getElementById('curtain').classList.add('ready');notify('mall:ready');sendAcoustics();}return;}
+  if(!presented){stage.prepareNext();if(!stage.render())return;if(++warmFrames>=3){presented=true;frameTimes.length=0;last=performance.now();nextFrame=last;fpsStart=last;frames=0;document.getElementById('curtain').classList.add('ready');notify('mall:ready');sendAcoustics();}return;}
   const frameStarted=performance.now();
   frameTimes.push(elapsed);if(frameTimes.length>300)frameTimes.shift();
   if(!paused){time+=dt;liveTick();advanceWorld(dt);}
@@ -319,7 +322,7 @@ function frame(now){
   const actors=visiblePeople(),staff=[caretaker.actor,layout.info?.attendant,...houseStaff.actors].filter(a=>{if(!a)return false;const p=stage.project(a.x,(a.floorHeight??0)+1.4,a.z);return p.z>=-1&&p.z<=1&&Math.abs(p.x)<1.55&&Math.abs(p.y)<1.7;});
   people.draw([...actors,...staff],time);
   robotView.draw(cleaningRobot.actor);
-  stage.render(manual?null:simulation.actors.get(editor.subjectId),paused?0:dt);renderCount++;if(!paused)audio.update(actors,time,editor.subjectId);
+  if(stage.render(manual?null:simulation.actors.get(editor.subjectId),paused?0:dt))renderCount++;if(!paused)audio.update(actors,time,editor.subjectId);
   sendAcoustics();
   if(pendingCapture?.event){pendingCapture.after=stage.renderer.domElement.toDataURL('image/jpeg',.72);cutFrames.push(pendingCapture);if(cutFrames.length>30)cutFrames.shift();pendingCapture=null;}
   frames++;if(now-fpsStart>2000){fps=Math.round(frames*1000/(now-fpsStart));fpsStart=now;frames=0;}

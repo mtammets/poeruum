@@ -33,10 +33,10 @@ export function paintTotemCampaign(canvas,campaign){
   ctx.fillText(TOTEM_ADDRESS,width/2,band+(height-band+address.actualBoundingBoxAscent-address.actualBoundingBoxDescent)/2);
 }
 
-export async function createTotemCampaigns(){
+export async function createTotemCampaigns({width=512}={}){
   await document.fonts.load('900 100px Archivo','RUUMI ON KÜLL! AVA OMA POOD. POERUUM.EE');
   return TOTEM_CAMPAIGNS.map(campaign=>{
-    const canvas=document.createElement('canvas');canvas.width=512;
+    const canvas=document.createElement('canvas');canvas.width=width;
     canvas.height=Math.round(canvas.width*TOTEM_SIZE.screenHeight/TOTEM_SIZE.screenWidth);
     paintTotemCampaign(canvas,campaign);return{...campaign,canvas};
   });

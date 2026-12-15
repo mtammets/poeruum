@@ -19,10 +19,10 @@ export function buildTotemFrames(layout,{round}){
 }
 
 export async function createTotemScreens(stage,layout){
-  // Two small posters are drawn once; changing an advert only copies a bitmap.
-  const campaigns=await createTotemCampaigns(),{width,height}=campaigns[0].canvas;
+  // Two bounded posters are drawn once; all screens share one GPU texture.
+  const campaigns=await createTotemCampaigns({width:stage.quality.posterWidth}),{width,height}=campaigns[0].canvas;
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-  const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;
+  const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;texture.anisotropy=Math.min(4,stage.renderer.capabilities.getMaxAnisotropy());
   let currentRound=0,transitions=0,disposed=false;
   const parts=[];
   for(const t of layout.totems)for(const back of[false,true]){

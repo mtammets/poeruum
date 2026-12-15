@@ -13,7 +13,7 @@ window.__buildingAudit={get geometry(){const slots=new Map(layout.shops.map(s=>[
  rooms:layout.shops.map(s=>({slot:s.slot,x:s.x,z:s.z,angle:s.angle,width:s.width,depth:s.depth,wing:s.wing,footprint:auditFootprint(s)})),
  wings:layout.wings,floors:layout.floors,walls:layout.shell.walls.map(w=>({...w,shopId:slots.get(w.shopId)??w.shopId})),
  upperDecks:layout.upper.decks,upperRailings:layout.upper.railings};},
- shot(shot){manual=true;stage.prime(shot);stage.setShot(shot);}};`
+ async shot(shot){manual=true;await stage.prime(shot);stage.setShot(shot);}};`
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const errors = [], report = { errors }
 try {

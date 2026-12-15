@@ -84,5 +84,21 @@
     "fonts/archivo-latin.woff2": "7150c0ec5ad356453013d11affec1fbab95de0dd2dcecb043b4f1cb7f87c4ba4",
     "fonts/Archivo-OFL.txt": "108b4e57c9c796d3d38d0428ca7ee39de47ad93187302718d9b2d8864b9b716b",
     "branding/poeruum.svg": "63434683afad73203dc87c71cb080993bd3528f3aa4a4b8db521670bee2a9ba5"
+  },
+  "webQuality": {
+    "updated": "2026-12-15",
+    "note": "The files map records the original Pi import. These browser-only overrides must be retained when importing Pi changes.",
+    "documentation": "docs/kaubamaja-veebipildi-kvaliteet.md",
+    "overrides": [
+      "atrium/mall.js",
+      "atrium/mall-renderer.js",
+      "atrium/mall-interior.js",
+      "atrium/mall-totems.js",
+      "atrium/totem-campaign.js"
+    ],
+    "added": [
+      "atrium/mall-quality.js",
+      "atrium/mall-frame-cache.js"
+    ]
   }
 }

@@ -47,7 +47,7 @@ try {
     await context.route('**/rest/v1/rpc/get_directory_presentation', route => route.fulfill({ json: { view: '3d', revision: 1 } }))
     await context.route('**/rest/v1/rpc/get_directory_campaign_v2', route => route.fulfill({ json: { theme: 'christmas', mode: 'off', revision: 1, startsAt: null, endsAt: null, serverNow: new Date().toISOString() } }))
     await context.route('**/kaubamaja3d/atrium/mall.js', route => route.fulfill({ contentType: 'text/javascript', body: sceneSource + `
-window.__radioRoomCamera=room=>{manual=true;const shot=room==='shop'?inside(layout.shops.find(s=>s.status==='open')):room==='entrance'?entry():hero();stage.prime(shot);stage.setShot(shot);};` }))
+window.__radioRoomCamera=async room=>{manual=true;const shot=room==='shop'?inside(layout.shops.find(s=>s.status==='open')):room==='entrance'?entry():hero();await stage.prime(shot);stage.setShot(shot);};` }))
     // Test instrumentation only; keep the browser's real autoplay and DSP.
     await context.addInitScript(() => {
       const Native = window.AudioContext
