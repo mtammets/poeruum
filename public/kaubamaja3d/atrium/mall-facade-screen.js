@@ -26,10 +26,10 @@ export async function createFacadeScreen(stage,layout){
         float close=clamp(1.-fwidth(uv.x)*grid.x,0.,1.);
         float dots=mix(.50,dotMask,close);
         float front=gl_FrontFacing?1.:0.;
-        // Outward light must dominate the lit interior behind the glass;
-        // from the cafe only the faint backs of the LED strips are visible.
-        float alpha=mix(dots*.10,mix(.88,.96,dots),front);
-        vec3 light=linearColor(color)*mix(.25,1.15,front);
+        // Keep the gaps between LEDs transparent from both sides. The front
+        // emits the film brightly; the cafe sees only a faint reverse image.
+        float alpha=dots*mix(.10,.94,front);
+        vec3 light=linearColor(color)*mix(.25,3.8,front);
         gl_FragColor=vec4(light,alpha);
         #include <colorspace_fragment>
       }`});

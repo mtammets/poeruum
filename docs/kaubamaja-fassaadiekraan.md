@@ -14,7 +14,7 @@ Käivita arendusserver ja `npm run render:mall-christmas`. Vajadusel määra `MA
 
 Versioon `christmas-facade-v4.mp4` on 51,4-sekundiline 30 FPS helirajata H.264 film (4 578 008 baiti ehk 4,37 MiB). Lähtekaadrid renderdatakse 1920 × 454 ja lõppvideo 1280 × 302 pikslit; mõõtmete minimaalne ümardamine on vajalik kodeki jaoks. Silmuse liitekoht sulatatakse eksportimisel kokku. PNG-poster jääb nähtavale vähendatud liikumise seadistuse või videovea korral.
 
-Film sisaldab tavalist värvipilti. Eraldi läbipaistvusmaski pole vaja: LED-materjal teeb sisekülje nõrgalt helendavaks ja valdavalt läbipaistvaks. See vähendab samas mõõdus maskiga video dekodeeritavate pikslite arvu poole võrra. Uue avaldatud sisu korral tuleb failinimes versiooninumbrit tõsta; V1/V2 failid säilivad vanemate vahemällu salvestatud moodulite jaoks.
+Film sisaldab tavalist värvipilti. Eraldi läbipaistvusmaski pole vaja: LED-punktide vahed on mõlemalt küljelt läbipaistvad: väliskülje keskmine katvus on umbes 47%, siseküljel umbes 5%. Sisekülg helendab nõrgalt; väljast jääb film eredamaks, kuid maja sisemus on endiselt läbi ekraani nähtav. See vähendab samas mõõdus maskiga video dekodeeritavate pikslite arvu poole võrra. Uue avaldatud sisu korral tuleb failinimes versiooninumbrit tõsta; V1/V2 failid säilivad vanemate vahemällu salvestatud moodulite jaoks.
 
 ## Jõudlus ja laadimine
 
