@@ -1,4 +1,6 @@
+import {distanceToParkPath} from './mall-park-layout.js';
 import {UPPER_TOP} from './mall-upper-level.js';
+import {CAFE_ATRIUM_TOP,cafeAtriumBounds} from './mall-cafe-atrium.js';
 const tau=Math.PI*2;
 export const containsLandscape=(r,x,z,pad=0)=>x>=r.x0-pad&&x<=r.x1+pad&&z>=r.z0-pad&&z<=r.z1+pad;
 const random=(x,z,salt=0)=>{
@@ -20,13 +22,22 @@ export function makeNordicLandscape(layout){
   for(let gx=Math.floor((site.x0-25)/14);gx<Math.ceil((site.x1+25)/14);gx++)for(let gz=Math.floor((site.z0-25)/14);gz<Math.ceil((site.z1+25)/14);gz++){
     if(random(gx,gz,3)<.52)continue;
     const seed=random(gx,gz,4),x=gx*14+(random(gx,gz,5)-.5)*5,z=gz*14+(random(gx,gz,6)-.5)*5,height=9.5+seed*4.5,radius=height*.2;
-    if(containsLandscape(plaza,x,z,radius+4)||footprint.some(r=>containsLandscape(r,x,z,radius+20))||paving.some(r=>containsLandscape(r,x,z,radius+.8)))continue;
+    if(layout.exterior?.park?.paths.some(p=>distanceToParkPath(p,x,z)<p.width/2+radius+1)||containsLandscape(plaza,x,z,radius+4)||footprint.some(r=>containsLandscape(r,x,z,radius+20))||paving.some(r=>containsLandscape(r,x,z,radius+.8)))continue;
     trees.push({x,z,height,radius,seed});
   }
   const forests=[];
-  for(let row=0;row<2;row++)for(let i=0;i<96;i++){
-    const a=(i+random(i,row,10)*.7)*tau/96,seed=random(i,row,11),radius=extent+43+row*16+Math.sin(a*7+row)*5+seed*7;
-    forests.push({x:center.x+Math.cos(a)*radius,z:center.z+Math.sin(a)*radius,height:5+seed*4.5,row,seed});
+  // Unequal woodland groups leave broad openings. The backdrop no longer
+  // reads as two evenly spaced rings of identical decorative trees.
+  for(let row=0;row<2;row++)for(let group=0;group<13;group++){
+    const a=(group+random(group,row,10)*.6)*tau/13+row*.16;
+    const radius=extent+46+row*18+Math.sin(a*7+row)*5;
+    const gx=center.x+Math.cos(a)*radius,gz=center.z+Math.sin(a)*radius;
+    for(let i=0,count=6+Math.floor(random(group,row,12)*5);i<count;i++){
+      const seed=random(group*17+i,row,11),angle=i*2.399+group,r=Math.sqrt(random(group*19+i,row,14))*8;
+      const x=gx+Math.cos(angle)*r,z=gz+Math.sin(angle)*r;
+      if(layout.exterior?.park?.paths.some(p=>distanceToParkPath(p,x,z)<p.width/2+2))continue;
+      forests.push({x,z,height:3.4+seed*6.2,row,seed});
+    }
   }
   const mountains=[{radius:extent+70,height:20,color:'#27354a',snow:'#4c566e',seed:1.7},
     {radius:extent+113,height:32,color:'#3b425b',snow:'#5c627b',seed:3.2},
@@ -43,14 +54,15 @@ export function makeNordicLandscape(layout){
   }
   // Snow above the glass remains outside: its entire path ends above the roof.
   const roof=layout.upper.shell.rectangles,overhead=[],roofBounds={x0:Math.min(...roof.map(r=>r.x0)),x1:Math.max(...roof.map(r=>r.x1)),z0:Math.min(...roof.map(r=>r.z0)),z1:Math.max(...roof.map(r=>r.z1))};
-  const roofCount=Math.min(600,Math.round((roofBounds.x1-roofBounds.x0)*(roofBounds.z1-roofBounds.z0)*.16)),bottom=UPPER_TOP+.35;
+  const roofCount=Math.min(600,Math.round((roofBounds.x1-roofBounds.x0)*(roofBounds.z1-roofBounds.z0)*.16)),atrium=cafeAtriumBounds(layout.cafe),snowTop=CAFE_ATRIUM_TOP+10;
   for(let i=0;i<roofCount*4&&overhead.length<roofCount;i++){
     const x=roofBounds.x0+random(i,41,31)*(roofBounds.x1-roofBounds.x0),z=roofBounds.z0+random(i,43,32)*(roofBounds.z1-roofBounds.z0);
     if(!roof.some(r=>containsLandscape(r,x,z)))continue;
-    overhead.push({x,z,bottom,phase:random(i,47,33)*(24-bottom),seed:random(i,49,34),size:.045+random(i,53,35)*.065});
+    const bottom=(containsLandscape(atrium,x,z,clearance)?CAFE_ATRIUM_TOP:UPPER_TOP)+.35;
+    overhead.push({x,z,bottom,phase:random(i,47,33)*(snowTop-bottom),seed:random(i,49,34),size:.045+random(i,53,35)*.065});
   }
   return{center,site,footprint,paving,plaza,trees,forests,mountains,
-    snow:{flakes,overhead,sheltered,bounds:snowBounds,top:24,clearance,wind:{x:1.7,z:-.65},sway:.24}};
+    snow:{flakes,overhead,sheltered,bounds:snowBounds,top:snowTop,clearance,wind:{x:1.7,z:-.65},sway:.24}};
 }
 
 export function snowPosition(snow,flake,time){

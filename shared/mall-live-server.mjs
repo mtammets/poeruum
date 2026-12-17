@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 import initialBuilding from '../public/kaubamaja3d/atrium/building-plan.json' with { type: 'json' }
 import roomBindings from './mall-building-bindings.json' with { type: 'json' }
 import { makeLayout } from '../public/kaubamaja3d/atrium/mall-layout.js'
@@ -70,8 +70,43 @@ export function aggregateMallActivity(scene, now = Date.now()) {
   }
 }
 
-export function createMallLiveService({ readScene, now = Date.now, ttl = 10000 }) {
-  let cached = empty(), pending = null, refreshAt = 0, failures = 0, reads = 0
+// Local development needs the same person's destination across page changes.
+// Re-key source IDs for this server process and forward only public destinations.
+// The public website continues to use aggregateMallActivity's count-only feed.
+export function createLocalMallVisitProjector() {
+  const salt = randomBytes(32)
+  return (scene, now = Date.now()) => {
+    const activity = aggregateMallActivity(scene, now)
+    if (activity.state !== 'live') return { ...activity, visitors: [] }
+    const observed = Date.parse(activity.observedAt), seen = new Set()
+    const stores = new Map(scene.stores.filter(s => s?.status === 'open' && publicId(s.id))
+      .map(s => [s.id, new Set((s.products || []).filter(p => publicId(p?.id)).map(p => p.id))]))
+    const stamp = value => {
+      const time = Date.parse(value)
+      return new Date(Number.isFinite(time) && time <= observed + 5000 ? time : observed).toISOString()
+    }
+    const visitors = []
+    for (const v of scene.visitors.slice(0, 20000)) {
+      const lastSeen = Date.parse(v?.seen_at), store = v?.store_id || null
+      if (!v || typeof v.id !== 'string' || seen.has(v.id) || v.active === false || v.support_active === true
+        || !Number.isFinite(lastSeen) || lastSeen > observed + 5000 || observed - lastSeen > 75000
+        || store !== null && !stores.has(store)) continue
+      seen.add(v.id)
+      visitors.push({
+        id: 'local-visit:' + createHmac('sha256', salt).update(v.id).digest('hex').slice(0, 24),
+        store_id: store, product_id: stores.get(store)?.has(v.product_id) ? v.product_id : null,
+        entered_at: stamp(v.entered_at), activity_at: stamp(v.activity_at), seen_at: stamp(v.seen_at),
+        device_type: ['mobile', 'tablet', 'desktop'].includes(v.device_type) ? v.device_type : null,
+      })
+      if (visitors.length === 24) break
+    }
+    return { ...activity, visitors }
+  }
+}
+
+export function createMallLiveService({ readScene, now = Date.now, localVisits = false, ttl = localVisits ? 1500 : 10000 }) {
+  const projectActivity = localVisits ? createLocalMallVisitProjector() : aggregateMallActivity
+  let cached = projectActivity(null, now()), pending = null, refreshAt = 0, failures = 0, reads = 0
   let building = initialBuilding
   const projectBuilding = createMallBuildingProjector()
   async function get() {
@@ -81,12 +116,12 @@ export function createMallLiveService({ readScene, now = Date.now, ttl = 10000 }
       try {
         reads++
         const scene = await readScene()
-        cached = aggregateMallActivity(scene, now())
+        cached = projectActivity(scene, now())
         if (cached.state === 'live') building = projectBuilding(scene.stores) || building
         failures = cached.state === 'live' ? 0 : failures + 1
       } catch {
         // Never expose backend exceptions or keep presenting an old visit as live.
-        cached = empty(); failures++
+        cached = projectActivity(null, now()); failures++
       }
       refreshAt = now() + Math.min(60000, ttl * 2 ** Math.min(failures, 3))
       return cached
@@ -96,11 +131,11 @@ export function createMallLiveService({ readScene, now = Date.now, ttl = 10000 }
   return { get, async getBuilding() { await get(); return building }, get diagnostics() { return { reads, refreshAt, failures } } }
 }
 
-export function configuredMallLiveService(env) {
+export function configuredMallLiveService(env, { localVisits = false } = {}) {
   const base = (env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
   const token = env.MALL_LIVE_DISPLAY_TOKEN || ''
-  return createMallLiveService({ readScene: async () => {
+  return createMallLiveService({ localVisits, readScene: async () => {
     if (!base || !key || !token) throw Error('Live source is not configured')
     const response = await fetch(`${base}/rest/v1/rpc/mall_display_scene`, {
       method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' },
@@ -118,7 +153,7 @@ async function serveSnapshot(req, res, read) {
   const value = await read(), body = JSON.stringify(value)
   const etag = `"${createHash('sha256').update(body).digest('hex').slice(0, 24)}"`
   const headers = {
-    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=5, s-maxage=10',
+    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': Array.isArray(value.visitors) ? 'private, no-store' : 'public, max-age=5, s-maxage=10',
     'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', ETag: etag,
   }
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); res.end(); return }

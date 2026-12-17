@@ -2,6 +2,16 @@
 // It sits outside the existing walls so the shop interiors keep their finishes.
 import {toWorld,toLocal} from './mall-layout.js';
 
+export function facadeClearance(layout,wall){
+  // Shell lines run through the structural walls. Facing boutiques can be
+  // only 22 cm apart: the cladding must stay in its own half of that gap.
+  return layout.shell.walls.reduce((limit,other)=>{
+    if(other===wall||other.axis!==wall.axis||other.nx!==-wall.nx||other.nz!==-wall.nz||Math.min(other.end,wall.end)<=Math.max(other.start,wall.start)+.001)return limit;
+    const distance=(other.line-wall.line)*-(wall.axis==='x'?wall.nz:wall.nx);
+    return distance>0?Math.min(limit,Math.max(0,distance/2-.012)):limit;
+  },Infinity);
+}
+
 export function corridorGlassSides(layout,shop){
   return[-1,1].filter(side=>{
     if(shop.gallery.some(frame=>frame.localX*side>2.9))return false;
@@ -89,7 +99,10 @@ export function buildFacade(layout,{box,band}){
         glazedBays+=Math.max(1,Math.ceil(length/2.4));continue;
       }
     }
+    const projection=Math.min(1,facadeClearance(layout,wall)/.58);
     function piece(along,y,out,w,h,d,color){
+      if(projection<.001)return;
+      out*=projection;d*=projection;
       const x=(wall.axis==='x'?along:wall.line)-wall.nx*out;
       const z=(wall.axis==='x'?wall.line:along)-wall.nz*out;
       box(x,y,z,w,h,d,color,angle);

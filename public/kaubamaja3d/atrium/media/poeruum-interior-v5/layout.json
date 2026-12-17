@@ -1,0 +1,233 @@
+{
+  "width": 12288,
+  "height": 288,
+  "tiles": 16,
+  "columns": 4,
+  "rows": 4,
+  "gutter": 8,
+  "tileWidth": 768,
+  "atlasWidth": 3136,
+  "atlasHeight": 1216,
+  "composition": {
+    "zones": [
+      {
+        "offset": 0,
+        "length": 20.759999999999998,
+        "axis": "x",
+        "line": -41.5,
+        "direction": 1,
+        "index": 0,
+        "aspect": 3.6104347826086958
+      },
+      {
+        "offset": 20.759999999999998,
+        "length": 22.1,
+        "axis": "z",
+        "line": 10.379999999999999,
+        "direction": 1,
+        "index": 1,
+        "aspect": 3.843478260869566
+      },
+      {
+        "offset": 42.86,
+        "length": 7.82,
+        "axis": "x",
+        "line": -19.4,
+        "direction": 1,
+        "index": 2,
+        "aspect": 1.3600000000000003
+      },
+      {
+        "offset": 50.68,
+        "length": 2.419999999999998,
+        "axis": "z",
+        "line": 18.2,
+        "direction": 1,
+        "index": 3,
+        "aspect": 0.42086956521739105
+      },
+      {
+        "offset": 53.099999999999994,
+        "length": 11.55,
+        "axis": "x",
+        "line": -16.98,
+        "direction": 1,
+        "index": 4,
+        "aspect": 2.0086956521739134
+      },
+      {
+        "offset": 64.65,
+        "length": 6.68,
+        "axis": "z",
+        "line": 29.75,
+        "direction": 1,
+        "index": 5,
+        "aspect": 1.1617391304347828
+      },
+      {
+        "offset": 71.33000000000001,
+        "length": 5.850000000000001,
+        "axis": "x",
+        "line": -10.3,
+        "direction": 1,
+        "index": 6,
+        "aspect": 1.0173913043478264
+      },
+      {
+        "offset": 77.18,
+        "length": 20.6,
+        "axis": "z",
+        "line": 35.6,
+        "direction": 1,
+        "index": 7,
+        "aspect": 3.5826086956521745
+      },
+      {
+        "offset": 97.78,
+        "length": 17.400000000000002,
+        "axis": "x",
+        "line": 10.3,
+        "direction": -1,
+        "index": 8,
+        "aspect": 3.02608695652174
+      },
+      {
+        "offset": 115.18,
+        "length": 0.29999999999999893,
+        "axis": "z",
+        "line": 18.2,
+        "direction": 1,
+        "index": 9,
+        "aspect": 0.052173913043478085
+      },
+      {
+        "offset": 115.48,
+        "length": 36.4,
+        "axis": "x",
+        "line": 10.6,
+        "direction": -1,
+        "index": 10,
+        "aspect": 6.330434782608696
+      },
+      {
+        "offset": 151.88,
+        "length": 0.22000000000000064,
+        "axis": "z",
+        "line": -18.2,
+        "direction": -1,
+        "index": 11,
+        "aspect": 0.03826086956521751
+      },
+      {
+        "offset": 152.1,
+        "length": 17.400000000000002,
+        "axis": "x",
+        "line": 10.379999999999999,
+        "direction": -1,
+        "index": 12,
+        "aspect": 3.02608695652174
+      },
+      {
+        "offset": 169.5,
+        "length": 20.759999999999998,
+        "axis": "z",
+        "line": -35.6,
+        "direction": -1,
+        "index": 13,
+        "aspect": 3.6104347826086958
+      },
+      {
+        "offset": 190.26,
+        "length": 17.400000000000002,
+        "axis": "x",
+        "line": -10.379999999999999,
+        "direction": 1,
+        "index": 14,
+        "aspect": 3.02608695652174
+      },
+      {
+        "offset": 207.66,
+        "length": 9.02,
+        "axis": "z",
+        "line": -18.2,
+        "direction": -1,
+        "index": 15,
+        "aspect": 1.5686956521739133
+      },
+      {
+        "offset": 216.68,
+        "length": 0.3999999999999986,
+        "axis": "x",
+        "line": -19.4,
+        "direction": 1,
+        "index": 16,
+        "aspect": 0.06956521739130411
+      },
+      {
+        "offset": 217.08,
+        "length": 0.6000000000000014,
+        "axis": "z",
+        "line": -17.8,
+        "direction": -1,
+        "index": 17,
+        "aspect": 0.10434782608695678
+      },
+      {
+        "offset": 217.68,
+        "length": 7.420000000000002,
+        "axis": "x",
+        "line": -20,
+        "direction": 1,
+        "index": 18,
+        "aspect": 1.2904347826086962
+      },
+      {
+        "offset": 225.10000000000002,
+        "length": 21.5,
+        "axis": "z",
+        "line": -10.379999999999999,
+        "direction": -1,
+        "index": 19,
+        "aspect": 3.7391304347826093
+      }
+    ],
+    "perimeter": 246.60000000000002
+  },
+  "labels": [
+    {
+      "x": 40,
+      "y": 12,
+      "width": 1249.4630088304045,
+      "height": 154,
+      "aspect": 8.113396161236393
+    },
+    {
+      "x": 40,
+      "y": 196,
+      "width": 1477.0692253322986,
+      "height": 154,
+      "aspect": 9.591358606053886
+    },
+    {
+      "x": 40,
+      "y": 380,
+      "width": 1655.8945440336445,
+      "height": 154,
+      "aspect": 10.752561974244445
+    },
+    {
+      "x": 40,
+      "y": 564,
+      "width": 1035.1641012961165,
+      "height": 154,
+      "aspect": 6.721844813611147
+    },
+    {
+      "x": 40,
+      "y": 748,
+      "width": 1520.9426995588196,
+      "height": 154,
+      "aspect": 9.876251295836491
+    }
+  ]
+}

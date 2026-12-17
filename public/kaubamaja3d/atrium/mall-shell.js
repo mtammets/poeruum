@@ -1,4 +1,5 @@
 import {rectangleIndex} from './mall-spatial.js';
+import {cafeAtriumBounds} from './mall-cafe-atrium.js';
 // The outside edge of the occupied floor plan, including the shops. Rectangles
 // share edges, so a new wing opens the connecting wall instead of overlapping it.
 const rounded=n=>Math.round(n*1e6)/1e6;
@@ -16,7 +17,7 @@ export function buildingShell(layout,{upper=false}={}){
   if(upper&&layout.cafe){
     // Continuous galleries above the shop roofs, including the gaps between
     // individual boutiques. Their atrium edge is behind the ground facades.
-    rectangles.push({...layout.cafe.bounds},{x0:-18.2,x1:-12.5,z0:-19.4,z1:layout.entrance.z},
+    rectangles.push(cafeAtriumBounds(layout.cafe),{x0:-18.2,x1:-12.5,z0:-19.4,z1:layout.entrance.z},
       {x0:12.5,x1:18.2,z0:-19.4,z1:layout.entrance.z},
       {x0:-18.2,x1:18.2,z0:-19.4,z1:-10});
     if(layout.corner)rectangles.push(...layout.corner.upperAdditions);

@@ -28,6 +28,48 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
   const mounted = near
 
   useEffect(() => {
+    const element = root.current
+    if (!element || !fullscreen.expanded) return
+    let timer = 0, wakeOnly = false
+    let keyboard = !!element.querySelector(':focus-visible') || element.matches(':focus-visible')
+    const reveal = () => {
+      window.clearTimeout(timer)
+      delete element.dataset.controlsHidden
+      if (!keyboard) timer = window.setTimeout(() => { element.dataset.controlsHidden = 'true' }, 2000)
+    }
+    const move = () => { keyboard = false; reveal() }
+    const press = () => {
+      wakeOnly = element.dataset.controlsHidden === 'true'
+      move()
+    }
+    const click = (event: MouseEvent) => {
+      // The first tap on an idle scene reveals its controls without muting it.
+      // WebKit can deliver that tap as a click without a preceding pointerdown.
+      if (element.dataset.controlsHidden === 'true') { wakeOnly = true; move() }
+      if (wakeOnly) { wakeOnly = false; event.preventDefault(); event.stopPropagation() }
+    }
+    const key = () => { keyboard = true; wakeOnly = false; reveal() }
+    const focus = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) key()
+    }
+    element.addEventListener('pointermove', move, { passive: true })
+    element.addEventListener('pointerdown', press, { passive: true })
+    element.addEventListener('click', click, true)
+    element.addEventListener('focusin', focus)
+    document.addEventListener('keydown', key, true)
+    reveal()
+    return () => {
+      window.clearTimeout(timer)
+      delete element.dataset.controlsHidden
+      element.removeEventListener('pointermove', move)
+      element.removeEventListener('pointerdown', press)
+      element.removeEventListener('click', click, true)
+      element.removeEventListener('focusin', focus)
+      document.removeEventListener('keydown', key, true)
+    }
+  }, [fullscreen.expanded])
+
+  useEffect(() => {
     if (!media.current) return
     const sound = new DirectoryMallRadio(media.current, (enabled, available) => {
       setSoundEnabled(enabled); setRadioAvailable(available)
@@ -79,7 +121,7 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
         if (!stopped) setActivity(unavailable)
       } finally {
         window.clearTimeout(timeout); controller = null
-        if (!stopped) timer = window.setTimeout(() => { void refresh() }, 10000 + Math.random() * 1000)
+        if (!stopped) timer = window.setTimeout(() => { void refresh() }, import.meta.env.DEV ? 1500 : 10000 + Math.random() * 1000)
       }
     }
     void refresh()

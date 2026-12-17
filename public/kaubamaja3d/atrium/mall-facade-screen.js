@@ -1,16 +1,16 @@
 import * as T from '../vendor/three.module.min.js';
 import {facadeScreenBounds} from './facade-screen-layout.js';
-import {exteriorLedView} from './mall-led-view.js';
 import {LED_SAMPLING_GLSL} from './led-sampling.js';
 
-// One ordinary H.264 film reuses the homepage's moving Christmas story.
+// One H.264 programme joins the Christmas village and a bespoke holiday
+// greeting, with both transitions already blended into the film.
 // LED gaps remain transparent; the interior has its own panoramic artwork.
 export async function createFacadeScreen(stage,layout){
   const bounds=facadeScreenBounds(layout.entrance),video=document.createElement('video');
   video.muted=true;video.defaultMuted=true;video.loop=true;video.playsInline=true;video.preload='none';
   video.setAttribute('muted','');video.setAttribute('playsinline','');
-  const source=new URL('./media/christmas-facade-v4.mp4',import.meta.url).href;
-  const poster=await new T.TextureLoader().loadAsync(new URL('./media/christmas-facade-v4.png',import.meta.url).href).catch(()=>{
+  const source=new URL('./media/christmas-facade-v6.mp4',import.meta.url).href;
+  const poster=await new T.TextureLoader().loadAsync(new URL('./media/christmas-facade-v6.png',import.meta.url).href).catch(()=>{
     const empty=new T.DataTexture(new Uint8Array(16),2,2);empty.needsUpdate=true;return empty;
   });
   poster.colorSpace=T.NoColorSpace;poster.minFilter=poster.magFilter=T.LinearFilter;poster.generateMipmaps=false;
@@ -39,7 +39,7 @@ export async function createFacadeScreen(stage,layout){
   }
   railsGeometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   const railMaterial=new T.MeshBasicMaterial({color:'#265344'}),rails=new T.Mesh(railsGeometry,railMaterial);rails.name='Facade LED mounting rails';stage.life.add(rails);
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)'),frustum=new T.Frustum(),matrix=new T.Matrix4();
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)'),frustum=new T.Frustum(),matrix=new T.Matrix4(),screenBox=new T.Box3().setFromObject(mesh);
   let active=true,visible=false,wanted=false,failed=false,disposed=false,starting=false,loaded=false;
   const stop=()=>{wanted=false;video.pause();};
   function sync(){
@@ -59,7 +59,9 @@ export async function createFacadeScreen(stage,layout){
   function update(){
     if(disposed)return;
     mesh.updateMatrixWorld();matrix.multiplyMatrices(stage.camera.projectionMatrix,stage.camera.matrixWorldInverse);frustum.setFromProjectionMatrix(matrix);
-    visible=exteriorLedView(stage.shot)&&stage.camera.position.z>bounds.z+.1&&frustum.intersectsObject(mesh);
+    // Interior overviews can film through the facade from outside. Show the
+    // real front face whenever it is in view, regardless of the shot's label.
+    visible=stage.camera.position.z>bounds.z+.1&&frustum.intersectsBox(screenBox);
     mesh.visible=visible;
     sync();
     if(!failed&&!reduced.matches&&video.readyState>=2)material.uniforms.film.value=movie;
@@ -68,7 +70,7 @@ export async function createFacadeScreen(stage,layout){
     bounds,visible,active,playing:!video.paused,ready:video.readyState>=2,failed,reducedMotion:reduced.matches,
     time:video.currentTime,duration:Number.isFinite(video.duration)?video.duration:null,muted:video.muted,
     decoded:video.getVideoPlaybackQuality?.().totalVideoFrames??0,dropped:video.getVideoPlaybackQuality?.().droppedVideoFrames??0,
-    resolution:[video.videoWidth,video.videoHeight],textureVersion:movie.version,drawCalls:2,source:'christmas-facade-v4',
+    resolution:[video.videoWidth,video.videoHeight],textureVersion:movie.version,drawCalls:2,source:'christmas-facade-v6',
   };},dispose(){
     disposed=true;stop();document.removeEventListener('visibilitychange',onVisibility);reduced.removeEventListener('change',onVisibility);video.removeEventListener('error',onError);
     movie.dispose();video.removeAttribute('src');video.load();poster.dispose();material.dispose();mesh.geometry.dispose();railsGeometry.dispose();railMaterial.dispose();stage.life.remove(mesh,rails);

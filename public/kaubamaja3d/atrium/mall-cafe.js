@@ -1,8 +1,9 @@
 import {glassMaterial} from './mall-glass.js';
 import * as T from '../vendor/three.module.min.js';
 import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
-import {CAFE_FLOOR, ESCALATOR_STEPS, ESCALATOR_STEP_DEPTH, escalatorHeight, escalatorStep} from './mall-cafe-layout.js';
+import {CAFE_FLOOR, ESCALATOR_STEPS, ESCALATOR_STEP_DEPTH, escalatorStep} from './mall-cafe-layout.js';
 import {cafeMaterials, cafeFloor} from './mall-cafe-materials.js';
+import {buildEscalators} from './mall-escalators.js';
 
 export function buildCafe(root, cafe, api) {
   const {texture}=api;let offsetX=0,offsetZ=0;
@@ -31,7 +32,6 @@ export function buildCafe(root, cafe, api) {
   }
   // Open fittings sit inside the building's continuous glass upper floor.
   // Match the centre's green metal and brass; keep the glazing visible behind.
-  box((cafe.bounds.x0+cafe.bounds.x1)/2,y+4.29,cafe.tables[0].z,cafe.bounds.x1-cafe.bounds.x0,.1,.14,'ink');
   offsetX=(cafe.counter.x0+cafe.counter.x1)/2;
   offsetZ=cafe.counter.z0+15.1;
   for(const x of[-4.45,0,4.45]){
@@ -93,9 +93,12 @@ export function buildCafe(root, cafe, api) {
   pane({x:1.45,y:y+1.5,z:-13.77},{x:3.55,y:y+1.5,z:-13.77},0,.55);box(2.5,y+2.08,-14.28,2.2,.045,1.1,'brass');
 
   offsetX=0;offsetZ=0;
-  const shade=new T.CylinderGeometry(.47,.59,.43,32);
   for(const t of cafe.tables){
-    round(t.x,y+.028,t.z,3.65,.035,4.62,m.rug,.015);
+    // Keep the rug centred on its table, with a clear timber border at every
+    // deck edge. The eastern table has less room beside the escalator void.
+    const rugWidth=Math.min(3.65,2*Math.min(t.x-cafe.bounds.x0,cafe.bounds.x1-t.x)-.5);
+    const rugDepth=Math.min(4.62,2*Math.min(t.z-cafe.bounds.z0,cafe.bounds.z1-t.z)-.5);
+    round(t.x,y+.028,t.z,rugWidth,.035,rugDepth,m.rug,.015);
     cyl(t.x,y+.085,t.z,.42,.12,'dark');cyl(t.x,y+.61,t.z,.1,1.05,'#6d624a');
     cyl(t.x,y+1.17,t.z,t.radius,.12,m.stone);cyl(t.x,y+1.1,t.z,t.radius-.025,.045,m.wood);
     for(const side of[-1,1]){
@@ -106,10 +109,7 @@ export function buildCafe(root, cafe, api) {
     cyl(t.x,y+1.34,t.z,.09,.23,'#967254');
     for(let i=0;i<4;i++)ball(t.x+Math.sin(i*2.4)*.08,y+1.55,t.z+Math.cos(i*2.4)*.08,.055,'leaf',.7,2,.5);
     cyl(t.x+.38,y+1.31,t.z,.065,.15,'#bd9b63');cyl(t.x+.38,y+1.405,t.z,.045,.035,'cream');
-    box(t.x,y+4.24,t.z,.22,.1,.22,'ink');cyl(t.x,y+3.61,t.z,.016,1.25,'brass');
-    add(shade,'ink',t.x,y+2.98,t.z);cyl(t.x,y+2.77,t.z,.575,.025,'cream');cyl(t.x,y+2.785,t.z,.59,.025,'brass');
   }
-  shade.dispose();
   for(const s of cafe.seats){
     const side=Math.cos(s.angle),x=s.hip.x,z=s.hip.z,color=side>0?m.cognac:m.moss;
     for(const dx of[-.35,.35])for(const dz of[-.29,.29])round(x+dx,y+.27,z+dz,.065,.52,.065,m.wood,.018);
@@ -131,42 +131,7 @@ export function buildCafe(root, cafe, api) {
     }
   }
   leaf.dispose();
-  // Local pools belong to the pendants; the dark room keeps their contrast.
-  for(const t of cafe.tables){
-    const light=new T.SpotLight('#ffc27a',24,6,.72,.72,2);
-    light.position.set(t.x,y+2.75,t.z);light.target.position.set(t.x,y+.25,t.z);
-    light.name='Cafe warm pool';root.add(light,light.target);
-  }
-  // Twin escalators occupy a single, explicit footprint on the ground floor.
-  for (const e of cafe.escalators) {
-    const segments = [e.bottom, e.bottom - 1.1, e.top + 1.1, e.top];
-    for (const side of [-1, 1]) {
-      const x = e.x + side * .79;
-      for (let i = 0; i < segments.length - 1; i++) {
-        const z0 = segments[i], z1 = segments[i + 1], y0 = escalatorHeight(z0), y1 = escalatorHeight(z1);
-        const length = Math.hypot(z1 - z0, y1 - y0), angle = -Math.atan2(y1 - y0, z1 - z0);
-        add(cube, 'steel', x, (y0 + y1) / 2 - .24, (z0 + z1) / 2, .2, .48, length, angle);
-        pane({x, y: y0, z: z0}, {x, y: y1, z: z1}, .22, 1.3);
-        beam({x, y: y0 + 1.34, z: z0}, {x, y: y1 + 1.34, z: z1}, .105, 'dark');
-        beam({x, y: y0 + .2, z: z0}, {x, y: y1 + .2, z: z1}, .045, 'brass');
-      }
-      for (const z of [e.bottom, e.top]) cyl(x, escalatorHeight(z) + .62, z, .07, 1.28, 'steel');
-    }
-    for (const z of [e.bottom + .3, e.top - .3]) {
-      box(e.x, escalatorHeight(z) - .01, z, 1.4, .05, .6, 'steel');
-      for (let x = -.6; x <= .6; x += .1) box(e.x + x, escalatorHeight(z) + .019, z, .018, .01, .55, 'dark');
-    }
-    for(const z of [e.bottom,e.top]){
-      const outside=z===e.bottom?1:-1;
-      box(e.x,escalatorHeight(z)+.017,z+outside*.025,1.39,.018,.07,'brass');
-    }
-    sign(e.direction === 1 ? '↑' : '↓', .42, e.x + .79, .84, e.bottom + .09, 1024);
-  }
-  for (const {x,z} of cafe.stairSupports) {
-    const height = escalatorHeight(z) - .4;
-    box(x, height / 2, z, .3, height, .35, 'ink');
-    box(x, height - .1, z, 3.6, .2, .4, 'steel');
-  }
+  glass.push(...buildEscalators(cafe,{add,box,round}));
   cube.dispose();
   const glassGeometry = mergeGeometries(glass);
   glass.forEach(g => g.dispose());

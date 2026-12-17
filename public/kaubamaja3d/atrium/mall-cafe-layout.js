@@ -23,7 +23,9 @@ export function makeCafeLayout() {
     footprint: {x0: 5.15, x1: 9.05, z0: top, z1: bottom},
     groundFootprint: {x0: 5.15, x1: 9.05, z0: -5.7, z1: bottom},
     stairSupports: [{x:7.1,z:-1.4},{x:7.1,z:-5.7}],
-    supports: [{x: -17.1, z: -11.2}, {x: -17.1, z: -18.7}, {x: -3.4, z: -18.7}],
+    // Keep the ceramic gallery clear; the former front post stood in its
+    // display aisle. The rear supports remain outside the shop footprint.
+    supports: [{x: -17.1, z: -18.7}, {x: -3.4, z: -18.7}],
     tables, seats, counter: {x0: -15.6, x1: -6.6, z0: -19.3, z1: -17.8},
     fixtures: [{x0: -5.8, x1: -2.9, z0: -19.9, z1: -19}],
     plants: [{x: -16.8, z: -11.4}, {x: -16.8, z: -18.1}, {x: -10.65, z: -10.9}, {x: -6.25, z: -10.9}],

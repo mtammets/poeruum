@@ -1,3 +1,7 @@
+import {CINEMA_SAMPLING_GLSL} from './mall-cinema-sampling.js';
+import {backgroundKey,cameraViewKey} from './mall-camera-view.js';
+import {CinemaRenderer} from './mall-cinema-renderer.js';
+import {cinemaSources} from './mall-cinema.js';
 import {roofCutaway} from './mall-upper-architecture.js';
 import {ShotVisibility} from './mall-visibility.js';
 import * as T from '../vendor/three.module.min.js';
@@ -5,6 +9,7 @@ import {RoomEnvironment} from '../vendor/RoomEnvironment.js';
 import {advanceFraming,cropProjection,motionFraming} from './mall-framing.js';
 import {drawingSize,backgroundSize} from './mall-quality.js';
 import {FrameTargets} from './mall-frame-cache.js';
+import {warmSceneTextures,yieldToBrowser} from './mall-media.js';
 export function createMallRenderer(container,{quality}){
   const renderer=new T.WebGLRenderer({antialias:quality.current.antialias,alpha:false,powerPreference:'high-performance'});
   renderer.localClippingEnabled=true;
@@ -23,25 +28,47 @@ export function createMallRenderer(container,{quality}){
   const copy=new T.ShaderMaterial({uniforms:{colorImage:{value:null},depthImage:{value:null},atmosphere:{value:new T.Color(1,1,1)},zoom:{value:1},pan:{value:new T.Vector2()}},vertexShader:vertex,
     fragmentShader:'uniform sampler2D colorImage;uniform sampler2D depthImage;uniform float zoom;uniform vec2 pan;uniform vec3 atmosphere;varying vec2 vUv;void main(){vec2 uv=(vUv-.5)/zoom+.5+pan;gl_FragColor=texture2D(colorImage,uv);gl_FragColor.rgb*=atmosphere;gl_FragDepth=texture2D(depthImage,uv).r;}',
     depthTest:true,depthWrite:true,depthFunc:T.AlwaysDepth,toneMapped:false});
-  const bake=new T.ShaderMaterial({uniforms:{colorImage:{value:null},depthImage:{value:null},toneMappingExposure:{value:.78}},vertexShader:vertex,
-    fragmentShader:`uniform sampler2D colorImage;uniform sampler2D depthImage;varying vec2 vUv;
+  const bake=new T.ShaderMaterial({uniforms:{colorImage:{value:null},depthImage:{value:null},cinemaSource:{value:false},toneMappingExposure:{value:.78}},vertexShader:vertex,
+    fragmentShader:`uniform sampler2D colorImage;uniform sampler2D depthImage;uniform bool cinemaSource;varying vec2 vUv;
       #include <tonemapping_pars_fragment>
-      void main(){vec4 c=texture2D(colorImage,vUv);vec3 linear=ACESFilmicToneMapping(c.rgb);vec3 high=1.055*pow(max(linear,vec3(0.0)),vec3(0.4166666667))-0.055;
-      gl_FragColor=vec4(mix(high,linear*12.92,step(linear,vec3(0.0031308))),1.0);gl_FragDepth=texture2D(depthImage,vUv).r;}`,
+      ${CINEMA_SAMPLING_GLSL}
+      void main(){float depth=texture2D(depthImage,vUv).r;vec4 c=cinemaSource?cinemaSample(colorImage,depthImage,vUv,cinemaDistance(depth)):texture2D(colorImage,vUv);vec3 linear=ACESFilmicToneMapping(c.rgb);vec3 high=1.055*pow(max(linear,vec3(0.0)),vec3(0.4166666667))-0.055;
+      gl_FragColor=vec4(mix(high,linear*12.92,step(linear,vec3(0.0031308))),1.0);gl_FragDepth=depth;}`,
     depthTest:true,depthWrite:true,depthFunc:T.AlwaysDepth,toneMapped:false});
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),copy);quad.frustumCulled=false;quadScene.add(quad);
   let current={id:'wide:0',x:0,z:-.7,width:28,offset:[7.5,15,23],height:1.2},width=0,height=0;
-  const sourceKey=shot=>shot.sourceId||shot.id;
-  const cache=new Map(),queued=[];let preparationSeconds=3.2,bakeCount=0,posedKey='',running=false,pending=null,tileBuffer=null;
+  const sourceKey=backgroundKey;
+  const cache=new Map(),queued=[];let preparationSeconds=3.2,bakeCount=0,posedKey='',running=false,pending=null,tileBuffer=null,priorityShot=null;
   let framingKey='',framingAge=0,framing={zoom:1,x:0,y:0},generation=0,displayed=null,held=null,priming=false,lost=false,restoring=false,leaving=false;
   const pool=new FrameTargets({budget:quality.current.cacheBytes,
     create(w,h){const target=new T.WebGLRenderTarget(w,h,{depthBuffer:true});target.depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType);return target;},
     destroy:target=>target.dispose(),
   });
+  const cinema=new CinemaRenderer({renderer,architecture,staticRoot,life,cache,aspect:()=>width/height});let requestedCinema=null;
+  function selectShot(shot){
+    // A cut supersedes any older request, even if its background is still
+    // baking. That image may finish caching, but cannot select a camera again.
+    if(pending)pending.activate=false;requestedCinema=null;
+    // A temporary bridge keeps the intended next edit. A real cut accepts a
+    // new selection, including a better visitor angle than the prepared one.
+    if(!shot.bridge||priorityShot?.id===shot.id)priorityShot=null;
+    if(current.id!==shot.id){framingKey='';cinema.restart();}
+    current=shot;posedKey='';pose(current);
+  }
   function recycle(target){if(target){target.viewport.set(0,0,target.width,target.height);target.scissorTest=false;pool.recycle(target);}}
   function releaseTile(){tileBuffer?.dispose();tileBuffer=null;bake.uniforms.colorImage.value=null;bake.uniforms.depthImage.value=null;}
+  function captureCinema(){
+    if(!displayed?.cinema||!cinema.ready(current))return;
+    pose(current);cinema.render(current,0,camera);
+    const size=renderer.getDrawingBufferSize(new T.Vector2()),protectedTargets=new Set(cinemaSources(current).map(s=>cache.get(sourceKey(s))?.target));
+    const target=pool.take(size.x,size.y,cache,protectedTargets);if(!target)return;
+    renderer.setRenderTarget(target);renderer.clear();renderer.render(cinema.scene,camera);renderer.setRenderTarget(null);
+    const {eye,aim}=cinema.state,displayShot={id:current.id+':retained',x:aim[0],height:aim[1],z:aim[2],offset:eye.map((v,i)=>v-aim[i]),perspective:true,fov:camera.fov,space:current.space};
+    displayed={target,displayShot,aspect:width/height,framing:{zoom:1,x:0,y:0}};
+  }
   function invalidate({retain=false}={}){
-    generation++;posedKey='';framingKey='';queued.length=0;pending=null;
+    if(retain)captureCinema();cinema.reset();requestedCinema=null;
+    generation++;posedKey='';framingKey='';queued.length=0;pending=null;priorityShot=null;
     held=retain&&displayed&&pool.owned.has(displayed.target)?{...displayed}:null;
     if(!held)displayed=null;
     cache.clear();pool.clear(held?.target);releaseTile();quality.reset();
@@ -51,15 +78,21 @@ export function createMallRenderer(container,{quality}){
     const size=drawingSize(w,h,window.devicePixelRatio,quality.current.pixels,renderer.capabilities.maxTextureSize);
     if(!size||lost)return;
     if(!force&&w===width&&h===height&&renderer.domElement.width===size.width&&renderer.domElement.height===size.height)return;
+    if(!force&&w===width&&h===height){
+      // Adaptive pixel density does not change the lens or aspect. Keep ready
+      // backgrounds, moving-camera geometry and the pending edit intact.
+      renderer.setPixelRatio(size.ratio);qualityRevision=quality.current.revision;return;
+    }
     // Keep one complete view and its projection while its replacement bakes.
     // Older spares and cached views are released before allocating anything new.
+    captureCinema();cinema.reset();
     if(displayed&&pool.owned.has(displayed.target))held={...displayed};
-    const keep=held?.target;cache.clear();pool.clear(keep);pending=null;queued.length=0;generation++;releaseTile();
+    const keep=held?.target;cache.clear();pool.clear(keep);pending=null;priorityShot=null;queued.length=0;generation++;releaseTile();
     width=w;height=h;renderer.setPixelRatio(size.ratio);renderer.setSize(width,height);
-    posedKey='';qualityRevision=quality.current.revision;quality.reset();if(running)pending=job(current,true);
+    posedKey='';qualityRevision=quality.current.revision;quality.reset();if(running){if(current.cinema)prefetch(current);else pending=job(current,true);}
   }
   function pose(shot,aspect=width/height){
-    const key=shot.id+':'+aspect;if(key===posedKey)return;posedKey=key;
+    const key=shot.id+':'+cameraViewKey(shot,aspect);if(key===posedKey)return;posedKey=key;
     // Keep the existing elevated interior cameras: only the opaque roof lifts
     // for an interior overview. Exterior views show the complete roof.
     staticRoot.traverse(object=>{if(object.isMesh)object.visible=object.userData.kind!=='roof'||!roofCutaway(shot);});
@@ -71,12 +104,12 @@ export function createMallRenderer(container,{quality}){
   function job(shot,activate=false){return{shot,activate,tile:0,generation,started:performance.now()};}
   function poseDisplay(){
     if(held&&!cache.has(sourceKey(current)))pose(held.displayShot,held.aspect);
-    else pose(current);
+    else pose(cache.get(sourceKey(current))?.shot||current);
   }
   function remember(work){
     const result={target:work.target,shot:work.shot.sourceShot||work.shot,used:performance.now(),aspect:width/height,generation};
-    cache.set(sourceKey(work.shot),result);bakeCount++;
-    if(work.activate)current=work.shot;
+    cache.set(sourceKey(work.shot),result);bakeCount++;if(work.shot.role==='cinema-source')cinema.readDepth(result);
+    if(work.activate)selectShot(work.shot);
     return result;
   }
   function bakeTile(work){
@@ -84,8 +117,21 @@ export function createMallRenderer(container,{quality}){
     if(!work.target){
       const size=renderer.getDrawingBufferSize(new T.Vector2());
       work.size=backgroundSize({width:size.x,height:size.y},work.shot,quality.current.pixels,pool.budget,renderer.capabilities.maxTextureSize);
-      work.target=pool.take(work.size.width,work.size.height,cache,new Set([displayed?.target,held?.target,cache.get(sourceKey(current))?.target]));
-      if(!work.target){quality.failure();resize(true);return false;}
+      // Preparing the second anchor must not evict the first. On a phone,
+      // reserved visitor views can otherwise crowd out every new drone pair.
+      const platePrefix=work.shot.role==='cinema-source'?work.shot.id.replace(/:plate:\d+$/,':plate:'):null;
+      const paired=platePrefix?[...cache].filter(([id])=>id.startsWith(platePrefix)).map(([,entry])=>entry.target):[];
+      // The next edit owns its ready anchors until it is shown or cancelled.
+      // Later lookahead must not evict them and send the director into bridges.
+      const priority=priorityShot?cinemaSources(priorityShot):[];
+      work.target=pool.take(work.size.width,work.size.height,cache,new Set([displayed?.target,held?.target,...paired,
+        ...priority.map(s=>cache.get(sourceKey(s))?.target),...cinemaSources(current).map(s=>cache.get(sourceKey(s))?.target)]));
+      if(!work.target){
+        // Optional lookahead can wait for the next cut to release old anchors.
+        // A full cache alone is not a GPU failure or a reason to lower quality.
+        if(priorityShot&&!work.activate&&!priority.some(s=>sourceKey(s)===sourceKey(work.shot)))return false;
+        quality.failure();resize(true);return false;
+      }
     }
     const {width:wTotal,height:hTotal}=work.size,columns=8,rows=6;
     const index=work.tile++,col=index%columns,row=Math.floor(index/columns);
@@ -98,9 +144,10 @@ export function createMallRenderer(container,{quality}){
       releaseTile();tileBuffer=new T.WebGLRenderTarget(tileWidth,tileHeight,{type:T.HalfFloatType,samples:0});
       tileBuffer.depthTexture=new T.DepthTexture(tileWidth,tileHeight,T.UnsignedIntType);
     }
-    pose(work.shot);camera.setViewOffset(wTotal,hTotal,x,hTotal-y-h,w,h);camera.updateProjectionMatrix();
+    pose(work.shot);camera.zoom=1;camera.setViewOffset(wTotal,hTotal,x,hTotal-y-h,w,h);if(camera.isPerspectiveCamera)camera.aspect=width/height;camera.updateProjectionMatrix();
     renderer.setRenderTarget(tileBuffer);renderer.clear();renderer.render(architecture,camera);
     bake.uniforms.colorImage.value=tileBuffer.texture;bake.uniforms.depthImage.value=tileBuffer.depthTexture;
+    bake.uniforms.cinemaSource.value=work.shot.role==='cinema-source';
     work.target.viewport.set(x,y,w,h);work.target.scissor.set(x,y,w,h);work.target.scissorTest=true;
     quad.material=bake;renderer.setRenderTarget(work.target);renderer.clear();renderer.render(quadScene,quadCamera);quad.material=copy;
     renderer.setRenderTarget(null);posedKey='';
@@ -110,19 +157,43 @@ export function createMallRenderer(container,{quality}){
     return true;
   }
   let qualityRevision=quality.current.revision;
+  function prefetch(shot,replace=false){
+    if(!shot)return;
+    if(replace){
+      priorityShot=shot;
+      const keys=new Set(cinemaSources(shot).map(sourceKey));
+      const missing=[...keys].some(key=>!cache.has(key));
+      if(missing&&pending&&!pending.activate&&!keys.has(sourceKey(pending.shot))&&pending.tile<8){recycle(pending.target);pending=null;}
+      queued.sort((a,b)=>Number(keys.has(sourceKey(b)))-Number(keys.has(sourceKey(a))));
+    }
+    if(shot?.cinema){cinema.request(shot);for(const source of cinemaSources(shot))prefetch(source,false);return;}
+    shot=shot.sourceShot||shot;
+    if(!running||cache.has(sourceKey(shot))||sourceKey(shot)===sourceKey(current)||pending&&sourceKey(pending.shot)===sourceKey(shot))return;
+    if(!pending){pending=job(shot);return;}
+    if(!queued.some(s=>sourceKey(s)===sourceKey(shot))){
+      if(replace||priorityShot&&cinemaSources(priorityShot).some(s=>sourceKey(s)===sourceKey(shot)))queued.unshift(shot);else queued.push(shot);
+      queued.splice(4);
+    }
+  }
   function prepareNext(elapsed=1000/30,usedMs=0){
+    if(current.cinema&&!cinema.ready(current))prefetch(current);
+    if(usedMs<6)cinema.prepareNext();
+    if(requestedCinema&&cinema.ready(requestedCinema))selectShot(requestedCinema);
     if(lost||priming||!running)return;
     quality.observe(elapsed);
-    if(!pending&&qualityRevision!==quality.current.revision){qualityRevision=quality.current.revision;resize(true);}
+    if(qualityRevision!==quality.current.revision){qualityRevision=quality.current.revision;resize();}
     resize();
-    if(!pending&&!cache.has(sourceKey(current)))pending=job(current,true);
+    if(!pending&&!current.cinema&&!cache.has(sourceKey(current)))pending=job(current,true);
     if(!pending){while(queued.length&&!pending){const shot=queued.shift();if(!cache.has(sourceKey(shot)))pending=job(shot);}}
     if(!pending||usedMs>8&&!pending.activate)return;
-    if(pending.cooldown){pending.cooldown=false;return;}pending.cooldown=true;
+    // At most one tile per frame. Use every frame while there is headroom;
+    // back off immediately when cadence or the current CPU work is strained.
+    const strained=elapsed>40||usedMs>5;
+    if(strained&&pending.cooldown){pending.cooldown=false;return;}pending.cooldown=strained;
     if(!pending.activate&&elapsed>50&&!pending.late){pending.late=true;return;}pending.late=false;
     const work=pending;
     if(bakeTile(work)&&work.tile===48){
-      preparationSeconds=Math.max(3.2,Math.min(6,preparationSeconds*.65+(performance.now()-work.started)/1000*.35));
+      preparationSeconds=Math.max(1.6,Math.min(6,preparationSeconds*.65+(performance.now()-work.started)/1000*.35));
       if(pending===work)pending=null;
     }
     posedKey='';poseDisplay();
@@ -135,30 +206,34 @@ export function createMallRenderer(container,{quality}){
   window.addEventListener('pagehide',()=>{leaving=true;invalidate();renderer.forceContextLoss();});
   window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
   return{renderer,architecture,life,staticRoot,get camera(){return camera;},invalidate,
-    setAtmosphere(color,amount){atmosphereColor.copy(color);atmosphereAmount=amount;copy.uniforms.atmosphere.value.setRGB(1,1,1).lerp(atmosphereColor,amount);movingLight.color.copy(baseKey).lerp(atmosphereColor,amount*.65);movingAmbient.color.copy(baseAmbient).lerp(atmosphereColor,amount);},
+    setAtmosphere(color,amount){atmosphereColor.copy(color);atmosphereAmount=amount;copy.uniforms.atmosphere.value.setRGB(1,1,1).lerp(atmosphereColor,amount);cinema.atmosphere(copy.uniforms.atmosphere.value);movingLight.color.copy(baseKey).lerp(atmosphereColor,amount*.65);movingAmbient.color.copy(baseAmbient).lerp(atmosphereColor,amount);},
     get quality(){return quality.current;},resetTiming:()=>quality.reset(),
-    get needsFrame(){return !lost&&(restoring||!!held||!cache.has(sourceKey(current)));},
+    get needsFrame(){return !lost&&(restoring||!!held||(current.cinema?!cinema.ready(current):!cache.has(sourceKey(current))));},
     addVisibilityGeometry:(geometry,material,meta)=>visibility.add(geometry,material,meta),
-    prepareArchitecture(){staticRoot.updateMatrixWorld(true);staticRoot.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false;});visibility.prepare();},
+    async prepareArchitecture(){
+      staticRoot.updateMatrixWorld(true);staticRoot.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false;});
+      await visibility.prepareAsync(yieldToBrowser);cinema.syncScene();await yieldToBrowser();
+      await warmSceneTextures(renderer,architecture);await renderer.compileAsync(architecture,camera);
+    },
     visibility:(shot,actor)=>visibility.check(shot,actor),
-    get readyShots(){return [...cache.values()].map(item=>item.shot);},
+    get readyShots(){return [...cache.values()].map(item=>item.shot).filter(shot=>shot.role!=='cinema-source');},
     get preparationSeconds(){return preparationSeconds;},
     setBounds(left,right,back=-20,front=20){const cx=(left+right)/2,cz=(back+front)/2;sun.position.set(cx-20,55,cz+35);sun.target.position.set(cx,0,cz);architecture.add(sun.target);const extent=Math.max(right-left,front-back)*.65+12;Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:180});sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;},
-    setShot(shot){if(running&&!cache.has(sourceKey(shot))&&(held||cache.has(sourceKey(current)))){if(pending?.shot.id!==shot.id){recycle(pending?.target);pending=job(shot,true);}else pending.activate=true;}else{recycle(pending?.target);pending=null;current=shot;}},
-    hasShot(shot){return cache.has(sourceKey(shot));},
+    setShot(shot){
+      requestedCinema=null;priorityShot=null;if(pending)pending.activate=false;
+      if(shot.cinema){if(cinema.ready(shot))selectShot(shot);else{requestedCinema=shot;prefetch(shot,true);}return;}
+      if(running&&!cache.has(sourceKey(shot))&&(held||cache.has(sourceKey(current)))){
+        if(!pending||sourceKey(pending.shot)!==sourceKey(shot)){recycle(pending?.target);pending=job(shot,true);}else pending.activate=true;
+      }else{recycle(pending?.target);pending=null;selectShot(shot);}
+    },
+    hasShot(shot){return shot.cinema?cinema.ready(shot):cache.has(sourceKey(shot));},
     // Automatic editing only commits a complete, freshly checked shot. A bake
     // finishing never decides when to cut or which visitor is on screen.
-    commitShot(shot){if(!cache.has(sourceKey(shot)))return false;current=shot;posedKey='';pose(current);return true;},
-    cancelPreload(){queued.length=0;if(pending&&!pending.activate){recycle(pending.target);pending=null;}},
-    preload(shot,replace=false){
-      shot=shot?.sourceShot||shot;
-      if(!running||!shot||cache.has(sourceKey(shot))||shot.id===current.id||pending?.shot.id===shot.id)return;
-      if(replace&&pending&&!pending.activate&&pending.tile<8){recycle(pending.target);pending=null;}
-      if(!pending){pending=job(shot);return;}
-      if(!queued.some(s=>s.id===shot.id)){if(replace)queued.unshift(shot);else queued.push(shot);queued.splice(2);}
-    },
+    commitShot(shot){if(shot.cinema?!cinema.ready(shot):!cache.has(sourceKey(shot)))return false;selectShot(shot);return true;},
+    cancelPreload(){requestedCinema=null;priorityShot=null;cinema.cancel();queued.length=0;if(pending&&!pending.activate){recycle(pending.target);pending=null;}},
+    preload:prefetch,
     async prepare(){
-      visibility.prepare();await renderer.compileAsync(life,camera);
+      visibility.prepare();await warmSceneTextures(renderer,life);await renderer.compileAsync(life,camera);await cinema.warm(camera);
       // Warm the actual cached-color/depth composite before opening the
       // curtain too; compiling only the people left its first draw on screen.
       if(!cache.has(sourceKey(current)))await this.prime(current);
@@ -166,6 +241,7 @@ export function createMallRenderer(container,{quality}){
     },
     prepareNext,
     async prime(shot){
+      if(shot.cinema){for(const source of cinemaSources(shot))await this.prime(source);await cinema.prime(shot);return;}
       if(cache.has(sourceKey(shot)))return;
       const work=job(shot);priming=true;
       try{while(work.tile<48&&work.generation===generation&&!lost){
@@ -175,10 +251,11 @@ export function createMallRenderer(container,{quality}){
     },
     render(subject=null,dt=1/30){
       if(lost)return false;
+      if(current.cinema&&cinema.ready(current)){pose(current);framing={zoom:1,x:0,y:0};cinema.render(current,dt,camera);displayed={cinema:true};if(held){pool.release(held.target);held=null;}if(restoring){restoring=false;renderer.domElement.dispatchEvent(new Event('mall:renderer-ready'));}return true;}
       const image=cache.get(sourceKey(current))||held;
       if(!image)return false;
-      const retaining=image===held,shot=retaining?held.displayShot:current;
-      pose(shot,image.aspect);camera.zoom=1;camera.updateProjectionMatrix();image.used=performance.now();
+      const retaining=image===held,view=retaining?held.displayShot:image.shot;
+      pose(view,image.aspect);camera.zoom=1;camera.updateProjectionMatrix();image.used=performance.now();
       let crop;
       if(retaining)crop=held.framing;
       else{
@@ -194,13 +271,13 @@ export function createMallRenderer(container,{quality}){
         renderer.setViewport((width-w)/2,(height-h)/2,w,h);
       }
       renderer.render(quadScene,quadCamera);renderer.render(life,camera);renderer.setViewport(0,0,width,height);
-      displayed={...image,displayShot:{...shot},framing:{...crop}};
+      displayed={...image,displayShot:{...view},framing:{...crop}};
       if(!retaining&&held){pool.release(held.target);held=null;}
       if(restoring&&!retaining){restoring=false;renderer.domElement.dispatchEvent(new Event('mall:renderer-ready'));}
       return true;
     },
     clearArchitecture(){visibility.clear();while(staticRoot.children.length){const o=staticRoot.children[0];o.traverse(child=>{child.geometry?.dispose();if(child.userData.ownedMaterial){child.material.map?.dispose();child.material.bumpMap?.dispose();child.material.dispose();}});staticRoot.remove(o);}invalidate({retain:true});},
     project(x,y,z){return new T.Vector3(x,y,z).project(camera);},
-    get aspect(){return width/height;},get shot(){return current;},get diagnostics(){return{atmosphere:{amount:atmosphereAmount,color:atmosphereColor.toArray()},cachedShots:cache.size,bakeCount,preparationSeconds,queuedShots:queued.map(s=>s.id),preparingShot:pending?.activate?pending.shot.id:null,prefetchingShot:pending&&!pending.activate?pending.shot.id:null,framing:{...framing},cameraType:camera.isPerspectiveCamera?'perspective':'orthographic',hiddenWalls:[...staticRoot.children].filter(o=>o.userData.kind==='wall'&&!o.visible).length,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,resolution:renderer.getDrawingBufferSize(new T.Vector2()).toArray(),backgroundResolution:displayed?[displayed.target.width,displayed.target.height]:null,quality:{...quality.current,antialias:renderer.getContext().getContextAttributes()?.antialias??false,cache:pool.diagnostics,tileBytes:tileBuffer?tileBuffer.width*tileBuffer.height*12:0,replacingView:!!held}};},
+    get aspect(){return width/height;},get shot(){return current;},get diagnostics(){return{cinema:current.cinema?{...cinema.state,worker:!!cinema.worker,preparing:cinema.pending?.id||null}:null,atmosphere:{amount:atmosphereAmount,color:atmosphereColor.toArray()},cachedShots:cache.size,bakeCount,preparationSeconds,queuedShots:queued.map(s=>s.id),preparingShot:pending?.activate?pending.shot.id:null,prefetchingShot:pending&&!pending.activate?pending.shot.id:null,framing:{...framing},cameraType:camera.isPerspectiveCamera?'perspective':'orthographic',hiddenWalls:[...staticRoot.children].filter(o=>o.userData.kind==='wall'&&!o.visible).length,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,resolution:renderer.getDrawingBufferSize(new T.Vector2()).toArray(),backgroundResolution:displayed?.target?[displayed.target.width,displayed.target.height]:null,quality:{...quality.current,antialias:renderer.getContext().getContextAttributes()?.antialias??false,cache:pool.diagnostics,tileBytes:tileBuffer?tileBuffer.width*tileBuffer.height*12:0,replacingView:!!held}};},
   };
 }

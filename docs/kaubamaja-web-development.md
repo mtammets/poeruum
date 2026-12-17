@@ -123,7 +123,7 @@ Tulemused ja pildid: `output/mall-layout-repair/verification.json`.
 
 ## Live-andmed ja koormus
 
-`GET /api/mall/live` annab avalike poodide külastusaktiivsuse: `version`, `state`,
+Avalikus tootmisvaates annab `GET /api/mall/live` avalike poodide külastusaktiivsuse: `version`, `state`,
 `observedAt`, `hall` ja `stores: [{id,count}]`. Vastuses pole külastajate tunnuseid,
 tootevaatamisi, tugitegevust, kontosid ega avaldamata poodide andmeid.
 
@@ -149,7 +149,88 @@ andmevoog lõpetab külastajate aktiivsuse ning laseb neil väljuda. Liikumine j
 brauserisse; server ei renderda videot ega saada iga animatsioonikaadrit võrku.
 Kataloog ja tootepildid tulevad eraldi avalikust kataloogist lehe laadimisel.
 
+### Kohaliku arendusvaate külastuste järgimine, 16.12.2026
+
+Veebikoopia varasem loenduspõhine ühendus kaotas seose konkreetse külastuse ja
+vaadatud toote vahel: `LivePopulation` andis simulatsioonile alati
+`product_id: null`. Selle tõttu ei järgnenud kohaliku 3D-vaate tegelane mobiiliga
+avalikus kaubamajas tehtud tootevalikutele. Serveri kümnesekundiline puhver ja
+brauseri 10–11-sekundiline päringusamm lisasid saabumisele viivituse.
+
+Vite arendusserver kasutab nüüd `localVisits: true` andmeprojektsiooni.
+Olemasolevast lugemisallikast saadakse kuni 24 aktiivse külastuse avalik pood ja
+toode ning tegevuse ajad. Külastus saab serveriprotsessi jooksul püsiva uue
+anonüümse tunnuse; lähteallika tunnuseid, kontosid, tugitegevust ja avaldamata
+tooteid ei edastata. Sama tegelane säilib saalist poodi ja ühelt tootelt teisele
+liikumisel. Kadunud külastus lõpetab tegevuse ning aegunud hetkeseisu ei
+esitata elavana. Lahkunud tegelaste abikirjete arv ja säilitusaeg on piiratud.
+
+Kohalik server jagab sama päringut kõigi lugejate vahel ning värskendab
+andmeid kuni kord 1,5 sekundi jooksul. Brauser küsib samuti 1,5-sekundilise
+sammuga; vastuse päis on `Cache-Control: private, no-store`.
+Korduv samade väärtustega `mall:playback` sõnum ei lähtesta enam animatsiooni
+kaadrikella; seda teeb ainult tegelik peatamine, jätkamine või nähtavuse muutus.
+Tootmisserveri vaikimisi ühendus ja selle koondvastus jäävad samaks.
+Mobiilis tuleb külastuse tekitamiseks avada avalik kaubamaja;
+arenduslehe enda vaatamine ei tekita külastajaliiklust.
+
+Kontrollid:
+
+- `node --test scripts/test-mall-live.mjs scripts/test-mall-local-visits.mjs`:
+  14 testi, sealhulgas sama külastuse kaks tootevahetust, kahe külastaja
+  eristamine sama poe loenduse korral, lahkumine, andmete piiramine,
+  päringute koondamine ning tegelase jõudmine mõlema tootepildi juurde.
+- `node scripts/check-mall-local-visits.mjs`: kohalikus päris 3D-vaates
+  vahetus filmilik üldplaan saabuva külastaja plaaniks 4,22 sekundiga.
+  Tootevalikud jõudsid tegelaseni 1,45 ja 1,35 sekundiga. Sama tegelane
+  kõndis mõlema tooteni ning kaamera näitas mõlema õiget tootepilti.
+  Katse kasutab kontrollitud külastust kohaliku lugemisühenduse sisendis;
+  välisesse andmebaasi testkülastusi ei kirjutata.
+- Tüübikontroll ja muudetud failide lint läbisid. Pi-d ei testitud ega muudetud.
+- `VISITS_CHECK=playback node scripts/check-mall-local-visits.mjs` kontrollib,
+  et sama esitusoleku kordamine ei muudaks kaadrikella. Kontroll ebaõnnestus
+  varasema käitumisega ning läbis pärast parandust.
+
+Brauserikatse andmed ja tootekaader:
+`output/mall-local-visits-20261216/verification.json` ja `product.png`.
+
 ## Siiruse live-heli
+
+### Kohalik eelvaade Pi võrguühenduseta
+
+17.12.2026 lisati Vite'i eelvaatele valikuline
+`MALL_RADIO_LOCAL_PREVIEW_URL=http://127.0.0.1:4179`. Selleks peab töötama kohalik
+muusikahaldus (`appzone/raspberry-pi/poeruum-kaubamaja`, `npm run preview`).
+Lugusid saab lisada ja eemaldada aadressil `http://127.0.0.1:4179/muusika`.
+Kui Pi otseülekanne on `unavailable`, kasutab veeb sama hallatava playlisti
+Siiruses ettevalmistatud helifaile ning oma kohalikku esitusajastust. Playlisti
+muutusi loetakse iga viie sekundi järel; segamine, kordus ja ülemineku pikkus
+võetakse playlisti ja peamise seadme seadetest. Tühi playlist peatab heli.
+Helifaili ei küsita enne helinupu vajutust.
+
+See varuühendus mängib playlisti muusikat; Pi teated ja kõllid kuuluvad
+otseülekandesse. Värske Pi otseülekanne, sealhulgas paus, saab alati eelistuse.
+Raadio käsitsi väljalülitamine keelab ka varuühenduse. Pi juhtkäske ega
+telemeetriat kohalik eelvaade ei kirjuta. Muusikahaldust kasutatakse ainult
+lugemiseks, seansiküpsis jääb Vite'i serverisse ja lubatud on ainult loopback-URL.
+Tootmisserver `server.mjs` seda arenduse moodulit ei impordi.
+
+Kontrollid: `npm run test:mall-radio`, muusikahalduse `tests/music-admin.test.mjs`
+ning töötava kohaliku eelvaate vastu `node scripts/check-mall-local-radio.mjs`.
+Brauserikontroll kasutab uut Chrome'i konteksti ja mõõdab tegelikku dekodeeritud
+helisignaali, vajutuseelset vaikust, esitluskoha edasiliikumist, baitvahemikke
+ning vaigistamist ja taaskäivitamist. Aruanne:
+`output/music-preview-fix-20261217/verification.json`.
+
+Pikem kontroll `node scripts/check-mall-local-radio.mjs --soak` mängib 190
+sekundit, nõuab üleminekut teisele loole ning jälgib muusikahalduse saadavust
+veel 70 sekundit pärast brauseri sulgemist. See katab 17.12.2026 leitud
+hilinenud helivoo aegumise, mis sulges Node 24 muusikahaldusserveri.
+Parandus asub kohaliku muusikahalduse `music/http.mjs` voolugemises ja päringu
+katkestuse edastamises. Aruanne:
+`output/music-preview-fix-20261217/sustained-verification.json`.
+
+### Otseülekande käitumine
 
 Veebikuulamine järgib Siiruse kaubamaja Pi mängija parajasti mängivat lugu ja
 esitluskohta. Helibaidid tulevad Siiruse olemasolevast valmis heliversioonist.
@@ -184,11 +265,15 @@ võrguviivitusega ega vali iseseisvalt järgmist lugu.
 
 Pi ruumikõla ei ole Siirusest tulevas helifailis: selle lisab Pi kohalik
 `radio/room-audio.js`. Veebis lisab `src/lib/mallRoomAudio.ts` nüüd sama
-kõlarifiltri, neli hajutatud summutatud peegeldust ja ruumipõhise summutuse.
+kõlarifiltri, neli hajutatud summutatud peegeldust ja sissepääsu eraldi heliseadistuse.
 Kaamera ruumi- ja sügavusemuutused jõuavad iframe'ist vanemlehele kontrollitud
 sama päritolu `mall:acoustics` sõnumiga, ainult väärtuse muutumisel.
-Aatriumi, sissepääsu ja poe seaded pärinevad Pi-st; poes sügavamale liikudes
-muutub muusika vaiksemaks ja tuhmimaks. Üleminekud silutakse.
+Pärast poodide lükanduste eemaldamist kasutavad avatud poed ja aatrium sama
+helitugevust, sagedusriba ja peegeldusi. Poe kaader ega kaamera sügavus ei
+summuta raadiot ning nende vahetus ei ajasta helifiltreid uuesti.
+Sissepääsu eraldi heliseade säilib, üleminek sinna silutakse.
+16.12.2026 muudatus tehti veebis ja kohalikus Pi-lähtekoopia helifailis;
+seadmele seda ei paigaldatud.
 Pi sammud ja nende ajal toimuv lühiajaline muusika summutamine veebiheli sisse
 ei kuulu. Siiruse valmis heliversioon ja esituskoha järgimine jäävad samaks.
 
@@ -203,7 +288,8 @@ Efekt töötab kuulaja brauseris ega lisa serverisse heli renderdamist.
 
 `node scripts/check-mall-room-audio.mjs` renderdab päris Web Audio ahelaga
 impulssi ja testtoone: kontrollitakse kajasaba vaibumist, stereopeegeldusi,
-ruumi/sügavuse mõju, sagedusriba, ühekordset helitugevust ja täielikku vaikust.
+avatud poodide ja aatriumi heli võrdsust, sisekaadrite vahetuste mõju puudumist,
+sagedusriba, ühekordset helitugevust ja täielikku vaikust.
 Tulemus: `output/mall-campaign/audio-response.json`.
 
 Ühenduse neli HTTP/vahemälu testi ja Siiruse 26 ligipääsu, klipivaliku ning

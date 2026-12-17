@@ -2,6 +2,10 @@ const sequence=[['off',12],['wood',36],['off',10],['coffers',36],['off',12],['sk
 export const CEILING_CYCLE=sequence.reduce((sum,entry)=>sum+entry[1],0);
 export const CEILING_SCENES=['off','wood','coffers','sky','sunset'];
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+export function coordinatedCeilingFrame(time,cycle){
+  const index=((cycle%4)+4)%4,progress=smooth((time-.5)/5);
+  return{scene:CEILING_SCENES[index+1],index,level:progress,progress,leaving:false,coordinated:true};
+}
 export function ceilingFrame(seconds){
   let time=((seconds%CEILING_CYCLE)+CEILING_CYCLE)%CEILING_CYCLE;
   for(const [scene,duration] of sequence){

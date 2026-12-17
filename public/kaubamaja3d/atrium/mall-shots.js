@@ -1,3 +1,5 @@
+import {productLabelSize} from './mall-product-labels.js';
+import {FRAME_EDGE} from './mall-gallery-layout.js';
 import {toWorld,toLocal,walkable} from './mall-layout.js';
 import {visualPosition} from './mall-leisure.js';
 import {workStation} from './mall-work.js';
@@ -136,6 +138,8 @@ export function productSide(shop,frame){
 }
 export function productShot(shop,frame,variant=0,compact=false,side=productSide(shop,frame),aspect=compact?.75:16/9){
   const nx=Math.sin(frame.rotation),nz=Math.cos(frame.rotation),detail=variant===1,medium=variant===2;
+  const label=productLabelSize(frame.width),caption=label.gap+label.height;
+  const display={y:frame.y-caption/2,width:frame.width+2*FRAME_EDGE,height:frame.height+2*FRAME_EDGE+caption};
   // The object insert separates the angles. Return on the side with room in
   // front of the visitor, so a corner never turns the reaction into a back view.
   if(medium)side=productSide(shop,frame);
@@ -143,21 +147,21 @@ export function productShot(shop,frame,variant=0,compact=false,side=productSide(
   const target={x:frame.x+nx*(detail?0:1.05),z:frame.z+nz*(detail?0:1.05)};
   const positionEye=n=>{const p=toLocal(shop,frame.x+nx*n+nz*lateral*side,frame.z+nz*n-nx*lateral*side);return toWorld(shop,clamp(p.x,-2.55,2.55),clamp(p.z,-shop.depth+.55,-.55));};
   const eye=positionEye(normal);
-  const height=detail?frame.y:medium?2.2:1.65,eyeY=detail?frame.y:medium?2.65:3.15;
+  const height=detail?display.y:medium?2.2:1.65,eyeY=detail?display.y:medium?2.65:3.15;
   let fov=medium?(compact?70:60):(compact?74:68);
   if(detail){
-    // Fit the real frame, including the near edge of an oblique view. The
+    // Fit the photograph and its caption, including the near oblique edge. The
     // eye is beside the visitor so the visitor cannot cover the product.
     const dx=target.x-eye.x,dz=target.z-eye.z,length=Math.hypot(dx,dz),fx=dx/length,fz=dz/length;
     let tangent=0;
     for(const edge of[-1,1]){
-      const x=frame.x+nz*frame.width/2*edge-eye.x,z=frame.z-nx*frame.width/2*edge-eye.z,depth=x*fx+z*fz;
-      tangent=Math.max(tangent,frame.height/2/depth,Math.abs(x*fz-z*fx)/aspect/depth);
+      const x=frame.x+nz*display.width/2*edge-eye.x,z=frame.z-nx*display.width/2*edge-eye.z,depth=x*fx+z*fz;
+      tangent=Math.max(tangent,display.height/2/depth,Math.abs(x*fz-z*fx)/aspect/depth);
     }
     fov=2*Math.atan(tangent/.78)*180/Math.PI;
   }
   return{id:`product:${shop.id}:${frame.product.id}:${side}:${Math.round(aspect*1000)}:${variant}`,...target,height,offset:[eye.x-target.x,eyeY-height,eye.z-target.z],width:7,interior:true,fov,aspect,storeId:shop.id,productId:frame.product.id,axisSide:side,role:'product',coverage:variant,
     framing:detail?'product':medium?'medium':'full',shotSize:detail?'detail':medium?'medium':'wide',minHold:detail?4.6:5.8,
-    productFrame:{x:frame.x,y:frame.y,z:frame.z,rotation:frame.rotation,width:frame.width,height:frame.height},
+    productFrame:{x:frame.x,z:frame.z,rotation:frame.rotation,...display},
     motion:motion(detail?1.025:medium?1.035:1.05,detail?5:9),composition:detail?'object':medium?'profile':'person-and-object'};
 }

@@ -13,25 +13,34 @@ function tree(items){
   const middle=items.length>>1;return{box,left:tree(items.slice(0,middle)),right:tree(items.slice(middle))};
 }
 
-function triangleTree(geometry){
+function* triangleTree(geometry){
   const p=geometry.attributes.position,index=geometry.index,count=(index?.count??p.count)/3;
   if(count<=64)return null;
-  const order=Uint32Array.from({length:count},(_,i)=>i),centres=new Float32Array(count*3);
-  for(let i=0;i<count;i++)for(let axis=0;axis<3;axis++){
-    let sum=0;for(let v=0;v<3;v++)sum+=p.array[(index?index.getX(i*3+v):i*3+v)*3+axis];centres[i*3+axis]=sum/3;
+  const order=Uint32Array.from({length:count},(_,i)=>i),centres=new Float32Array(count*3),bounds=new Float32Array(count*6);
+  let work=0;
+  // Read each triangle's vertices once. Deeper tree nodes can union these
+  // exact bounds instead of repeatedly walking all three vertices per axis.
+  for(let i=0;i<count;i++){
+    if(++work%256===0)yield;
+    for(let axis=0;axis<3;axis++){
+      const a=p.array[(index?index.getX(i*3):i*3)*3+axis],b=p.array[(index?index.getX(i*3+1):i*3+1)*3+axis],c=p.array[(index?index.getX(i*3+2):i*3+2)*3+axis];
+      centres[i*3+axis]=(a+b+c)/3;bounds[i*6+axis]=Math.min(a,b,c);bounds[i*6+axis+3]=Math.max(a,b,c);
+    }
   }
-  function build(start,end){
+  function* build(start,end){
     const box=new Box3();
-    for(let i=start;i<end;i++)for(let v=0;v<3;v++){
-      const offset=(index?index.getX(order[i]*3+v):order[i]*3+v)*3;
-      for(let axis=0;axis<3;axis++){const key=axes[axis],value=p.array[offset+axis];box.min[key]=Math.min(box.min[key],value);box.max[key]=Math.max(box.max[key],value);}
+    for(let i=start;i<end;i++){
+      if(++work%256===0)yield;
+      const offset=order[i]*6;
+      box.min.x=Math.min(box.min.x,bounds[offset]);box.min.y=Math.min(box.min.y,bounds[offset+1]);box.min.z=Math.min(box.min.z,bounds[offset+2]);
+      box.max.x=Math.max(box.max.x,bounds[offset+3]);box.max.y=Math.max(box.max.y,bounds[offset+4]);box.max.z=Math.max(box.max.z,bounds[offset+5]);
     }
     if(end-start<=16)return{box,start,end};
     box.getSize(size);const axis=size.x>=size.y&&size.x>=size.z?0:size.y>=size.z?1:2;
     order.subarray(start,end).sort((a,b)=>centres[a*3+axis]-centres[b*3+axis]);
-    const middle=(start+end)>>1;return{box,left:build(start,middle),right:build(middle,end)};
+    const middle=(start+end)>>1,left=yield*build(start,middle),right=yield*build(middle,end);return{box,left,right};
   }
-  return{root:build(0,count),order};
+  return{root:yield*build(0,count),order};
 }
 
 // Keep the original small architectural pieces for CPU visibility queries.
@@ -90,13 +99,26 @@ export class ShotVisibility{
     this.ray.ray.direction.copy(this.end).sub(this.ray.ray.origin).normalize();
     return !this.blocked(this.root);
   }
-  prepare(){if(!this.root){
-    this.root=tree([...this.items]);
+  *preparation(){if(!this.root){
+    const items=this.items,root=tree([...items]);yield;
     // Rounded columns and furnishings contain hundreds of triangles. Refine
     // their bounds once while loading so a grazing ray checks only its small
     // intersected part, with the original triangle test as the final decision.
-    for(const item of this.items)if(!this.triangles.has(item.geometry))this.triangles.set(item.geometry,triangleTree(item.geometry));
+    for(const item of items){
+      if(items!==this.items)return;
+      if(!this.triangles.has(item.geometry))this.triangles.set(item.geometry,yield*triangleTree(item.geometry));
+      yield;
+    }
+    if(items===this.items)this.root=root;
   }}
+  prepare(){if(!this.root)for(const step of this.preparation())void step;}
+  async prepareAsync(pause){
+    const items=this.items;let started=performance.now();
+    for(const step of this.preparation()){
+      void step;
+      if(performance.now()-started>4){await pause();if(items!==this.items)return;started=performance.now();}
+    }
+  }
   check(shot,actor){
     this.cutaway=roofCutaway(shot);
     this.prepare();

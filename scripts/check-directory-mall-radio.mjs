@@ -138,7 +138,7 @@ window.__radioRoomCamera=async room=>{manual=true;const shot=room==='shop'?insid
     assert.equal(await page.evaluate(() => window.__roomContexts.length), 1, 'Reuse one context across mute/fullscreen/visibility changes')
     assert.equal(await page.evaluate(() => window.__roomSources), 3, 'Each of the three persistent programme elements must be routed once')
     const frame = page.frames().find(frame => frame.url().includes('/kaubamaja3d/atrium/'))
-    for (const [room, cutoff] of [['shop', 1050], ['entrance', 2100], ['atrium', 2850]]) {
+    for (const [room, cutoff] of [['shop', 2850], ['entrance', 2100], ['atrium', 2850]]) {
       await frame.evaluate(room => window.__radioRoomCamera(room), room)
       await frame.waitForFunction(room => window.__atrium.state.acoustics.room === room, room)
       await page.waitForFunction(cutoff => {

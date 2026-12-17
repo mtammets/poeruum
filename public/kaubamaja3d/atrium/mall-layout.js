@@ -1,3 +1,5 @@
+import {shopEntranceWidth} from './mall-shopfront.js';
+import {shopGallery} from './mall-gallery-layout.js';
 import {rectangleIndex} from './mall-spatial.js';
 import {prepareGrid,searchGrid} from './mall-navigation.js';
 import {buildingShell,touchesShell} from './mall-shell.js';
@@ -10,19 +12,8 @@ import {configureArgentum,makeInfoDesk,blocksInfoDesk} from './mall-info-layout.
 export const SHOP_WIDTH=6.6,SHOP_FRONT=0,ENTRANCE_Z=10.6;
 export const toWorld=(s,x,z)=>({x:s.x+Math.cos(s.angle)*x+Math.sin(s.angle)*z,z:s.z-Math.sin(s.angle)*x+Math.cos(s.angle)*z});
 export const toLocal=(s,x,z)=>({x:Math.cos(s.angle)*(x-s.x)-Math.sin(s.angle)*(z-s.z),z:Math.sin(s.angle)*(x-s.x)+Math.cos(s.angle)*(z-s.z)});
-export function galleryFor(shop){
-  const products=shop.products||[],rear=Math.min(products.length,6),frames=[],rows=products.length>54?4:products.length>30?3:2;
-  const columns=Math.ceil(Math.max(0,products.length-rear)/(rows*2));
-  // Catalogue growth changes the display density, never the fixed room walls.
-  const spacing=columns>1?Math.min(1.95,(shop.depth-2.85)/(columns-1)):1.95;
-  for(let i=0;i<products.length;i++){
-    let x,y,z,rotation;
-    if(i<rear){const columns=Math.min(rear,3);x=((i%3)-(columns-1)/2)*1.85;y=rear>3?1.55+Math.floor(i/3)*1.95:2.45;z=-shop.depth+.16;rotation=0;}
-    else{const j=i-rear,side=j%2?1:-1,column=Math.floor(j/(2*rows)),row=Math.floor(j/2)%rows;x=side*2.99;y=rows===2?1.55+row*1.95:1.05+row*(3.3/(rows-1));z=-2.05-column*spacing;rotation=-side*Math.PI/2;}
-    const normal={x:Math.sin(rotation),z:Math.cos(rotation)},spot=toWorld(shop,x+normal.x*1.4,z+normal.z*1.4);
-    frames.push({product:products[i],...toWorld(shop,x,z),localX:x,localZ:z,y,rotation:rotation+shop.angle,localRotation:rotation,width:i<rear?1.55:Math.min(1.55,spacing*.85),height:i<rear||rows===2?1.65:rows===3?1.25:.85,spot:{...spot,angle:rotation+shop.angle+Math.PI}});
-  }return frames;
-}
+export const galleryFor=shopGallery;
+
 function placement(slot,starts={north:24.5,east:28.8,west:28.8}){
   const initial=[[-6,-10,0],[6,-10,0],[-12.5,-5.5,Math.PI/2],[12.5,-5.5,-Math.PI/2],[-12.5,5.5,Math.PI/2],[12.5,5.5,-Math.PI/2]];
   if(slot<6){const [x,z,angle]=initial[slot];return{x,z,angle,wing:'atrium'};}
@@ -66,10 +57,10 @@ export function makeLayout(stores,previous=[],building=null){
     entrance:{x:0,z:ENTRANCE_Z},spawn:{x:-.68,z:36},exit:{x:.68,z:36},
     approach:{x0:-3.2,x1:3.2,z0:24,z1:38},garden:{x:0,z:-1.3,rx:3.35,rz:1.95}};
   layout.corner=corner;layout.info=info;layout.totems=totemPlacements(layout.entrance);
-  // The relocated east shops leave an open passage beside the escalators.
-  // Its former storefront beam and two posts no longer belong in that aisle.
+  // The corner redevelopment leaves both wing entrances open. Its own
+  // shopfronts replace the former arcade beams and posts along the rear bays.
   layout.arcades=[-1,1].map(side=>{
-    const open=side===1&&!!corner;
+    const open=!!corner;
     return{side,x:side*12.55,z0:open?1.64:-10.75,z1:10.75,posts:open?[1.85,9.35]:[-9.35,-1.85,1.85,9.35]};
   });
   if(corner){const east=layout.totems.find(t=>t.x>10&&t.z<0);if(east)Object.assign(east,{x:26.55,z:-8.8});}
@@ -105,7 +96,7 @@ export function walkable(layout,x,z,r=.56){
     }
     if(Math.abs(p.x)<3.5&&p.z<.45&&p.z>-shop.depth-.4){
       if(Math.abs(p.x)>3.1-r||p.z< -shop.depth+.2+r)return false;
-      if(p.z>-.65)return Math.abs(p.x)<1.22-r;
+      if(p.z>-.65)return Math.abs(p.x)<shopEntranceWidth(shop)/2-r;
       if(shop.status==='construction'){
         if(Math.abs(p.x+.65)<1.1+r&&Math.abs(p.z+3)<.43+r)return false;
         if(Math.abs(p.x+1.85)<.8+r&&Math.abs(p.z+3.2)<.45+r)return false;

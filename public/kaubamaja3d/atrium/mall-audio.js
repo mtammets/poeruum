@@ -64,14 +64,14 @@ export function createAudio(stage){
     const t=ctx.currentTime,gate=cooldowns.get(kind)||0;if(t<gate)return;cooldowns.set(kind,t+(kind==='work'?.55:1.6));
     accentAt=t;
     const gain=ctx.createGain(),panner=ctx.createStereoPanner();panner.pan.value=location.pan;gain.connect(panner);panner.connect(bus);
-    const duration=kind==='door'?.48:kind==='arrival'?.38:.13;
-    const level=(kind==='door'?.27:kind==='arrival'?.09:.16)*location.level;
+    const duration=kind==='arrival'?.38:.13;
+    const level=(kind==='arrival'?.09:.16)*location.level;
     gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(level,t+.006);gain.gain.exponentialRampToValueAtTime(.001,t+duration);
     let source,filter;
     if(kind==='arrival'){source=ctx.createOscillator();source.type='sine';source.frequency.setValueAtTime(660,t);source.frequency.setValueAtTime(880,t+.16);source.connect(gain);}
     else{
       source=ctx.createBufferSource();source.buffer=noise;source.playbackRate.value=1+((steps%5)-2)*.035;
-      filter=ctx.createBiquadFilter();filter.type=kind==='door'?'lowpass':'bandpass';filter.frequency.value=kind==='door'?2200:kind==='work'?1700:1100;filter.Q.value=.65;source.connect(filter);filter.connect(gain);
+      filter=ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.value=kind==='work'?1700:1100;filter.Q.value=.65;source.connect(filter);filter.connect(gain);
     }
     if(kind==='work'){
       const heel=ctx.createOscillator(),weight=ctx.createGain();heel.frequency.setValueAtTime(260,t);heel.frequency.exponentialRampToValueAtTime(170,t+.06);
@@ -93,5 +93,5 @@ export function createAudio(stage){
     for(const id of workContacts.keys())if(!actors.some(a=>a.id===id))workContacts.delete(id);
     for(const a of actors){const work=workPose(a,time);if(work?.impact&&workContacts.get(a.id)!==work.impact){const previous=workContacts.get(a.id);workContacts.set(a.id,work.impact);if(previous&&time-lastWork>.7&&position(a)){effect('work',a);lastWork=time;}}}
   }
-  return{activate,update,moment(e){if(e.type==='arrival')effect('arrival',e.actor);else if(['enter_shop','exit_shop'].includes(e.type))effect('door',e.actor);},toggle(){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:.38,ctx.currentTime,.06);return muted;},get state(){let rms=0;if(meter){meter.getFloatTimeDomainData(samples);rms=Math.sqrt(samples.reduce((sum,n)=>sum+n*n,0)/samples.length);}return{status:ctx?.state||'awaiting-gesture',muted,steps,effects,activity:muted?0:activity(),rms,footstepSamples:footsteps.concrete.length+footsteps.wood.length,walkerId,recentSteps:[...recentSteps]};}};
+  return{activate,update,moment(e){if(e.type==='arrival')effect('arrival',e.actor);},toggle(){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:.38,ctx.currentTime,.06);return muted;},get state(){let rms=0;if(meter){meter.getFloatTimeDomainData(samples);rms=Math.sqrt(samples.reduce((sum,n)=>sum+n*n,0)/samples.length);}return{status:ctx?.state||'awaiting-gesture',muted,steps,effects,activity:muted?0:activity(),rms,footstepSamples:footsteps.concrete.length+footsteps.wood.length,walkerId,recentSteps:[...recentSteps]};}};
 }

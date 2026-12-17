@@ -85,21 +85,27 @@
     "test:company-preview": "node --test scripts/test-company-preview.mjs",
     "test:company-homepage-server": "node scripts/test-company-homepage-server.mjs",
     "dev:kaubamaja": "vite --host 127.0.0.1 --port 5177 --strictPort --open \"http://kaubamaja.localhost:5177/?theme=default&mall=3d\"",
-    "test:mall-live": "node --test scripts/test-mall-live.mjs",
+    "test:mall-live": "node --test scripts/test-mall-live.mjs scripts/test-mall-local-visits.mjs",
     "test:mall-building": "node --test scripts/test-mall-building.mjs",
+    "test:mall-interiors": "node --test scripts/test-mall-shop-interiors.mjs",
     "test:mall-lift": "node --test scripts/test-mall-lift.mjs",
     "test:mall-totems": "node --test scripts/test-mall-totems.mjs",
     "test:mall-quality": "node --test scripts/test-mall-quality.mjs",
-    "test:mall-radio": "node --test scripts/test-mall-radio.mjs scripts/test-mall-radio-cache.mjs",
+    "test:mall-cinema": "node --test scripts/test-mall-cinema.mjs scripts/test-mall-shop-cinema.mjs scripts/test-mall-cinema-worker.mjs scripts/test-mall-scenery.mjs",
+    "test:mall-radio": "node --test scripts/test-mall-radio.mjs scripts/test-mall-radio-cache.mjs scripts/test-mall-local-radio.mjs",
     "test:mall-radio-db": "node scripts/test-mall-radio-db.mjs",
     "test:mall-radio-load": "node scripts/check-mall-radio-load.mjs",
     "test:mall-facade": "node --test scripts/test-mall-facade.mjs",
     "render:mall-christmas": "node scripts/render-facade-christmas.mjs",
     "test:mall-panorama": "node --test scripts/test-interior-panorama.mjs",
     "test:mall-ceiling": "node --test scripts/test-mall-ceiling.mjs",
+    "test:mall-led-rest": "node --test scripts/test-mall-led-rest.mjs",
     "render:mall-panorama": "node scripts/render-interior-brand.mjs",
     "test:mall-lift-led": "node --test scripts/test-mall-lift-led.mjs",
-    "test:mall-lift-led-db": "node scripts/test-mall-lift-led-db.mjs"
+    "test:mall-lift-led-db": "node scripts/test-mall-lift-led-db.mjs",
+    "test:mall-interior-show": "node --test scripts/test-interior-show.mjs scripts/test-mall-led-rest.mjs",
+    "render:mall-interior-show": "node scripts/render-interior-show.mjs",
+    "test:mall-roof": "node --test scripts/test-mall-roof.mjs scripts/test-mall-ceiling.mjs scripts/test-cafe-atrium.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
@@ -120,7 +126,7 @@
     "react-dom": "^19.2.7",
     "three": "0.187.0",
     "typescript": "~6.0.2",
-    "vite": "^8.1.6"
+    "vite": "^8.1.7"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

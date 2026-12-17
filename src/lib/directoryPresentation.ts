@@ -48,6 +48,6 @@ export function publicMallCatalog(stores: StoreDirectoryEntry[]) {
   return stores.slice(0, 100).map(store => ({
     id: store.id, slug: store.slug, name: store.name.slice(0, 80), status: 'open' as const,
     logo: image(store.logoUrl), product_count: Math.min(store.products.length, 80),
-    products: store.products.slice(0, 80).map(product => ({ id: product.id, name: product.name.slice(0, 120), image: image(product.imageUrl) })),
+    products: store.products.slice(0, 80).map(product => ({ id: product.id, name: product.name.slice(0, 120), image: image(product.imageUrl), price: product.price, salePrice: product.salePrice })),
   }))
 }

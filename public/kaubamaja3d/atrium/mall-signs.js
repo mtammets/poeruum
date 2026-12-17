@@ -64,7 +64,7 @@ export function createSignLettering(name,faceWidth,fitWidth=faceWidth){
 }
 
 // Thin metal returns retain dimensional lettering without a heavy double edge.
-function letterEdges(source,back,front,worldWidth){
+export function letterEdges(source,back,front,worldWidth,worldHeight=SHOP_SIGN.height){
   const c=canvas(Math.round(source.width/2),Math.round(source.height/2));
   const ctx=c.getContext('2d');ctx.drawImage(source,0,0,c.width,c.height);
   const pixels=ctx.getImageData(0,0,c.width,c.height).data,positions=[];
@@ -73,7 +73,7 @@ function letterEdges(source,back,front,worldWidth){
   for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
     if(!solid(x,y))continue;
     const x0=x/c.width*worldWidth-worldWidth/2,x1=(x+1)/c.width*worldWidth-worldWidth/2;
-    const y0=SHOP_SIGN.height/2-y/c.height*SHOP_SIGN.height,y1=SHOP_SIGN.height/2-(y+1)/c.height*SHOP_SIGN.height;
+    const y0=worldHeight/2-y/c.height*worldHeight,y1=worldHeight/2-(y+1)/c.height*worldHeight;
     if(!solid(x,y-1))quad([x0,y0,back],[x0,y0,front],[x1,y0,front],[x1,y0,back]);
     if(!solid(x,y+1))quad([x0,y1,back],[x1,y1,back],[x1,y1,front],[x0,y1,front]);
     if(!solid(x-1,y))quad([x0,y0,back],[x0,y1,back],[x0,y1,front],[x0,y0,front]);

@@ -1,5 +1,10 @@
 import {CAFE_FLOOR} from './mall-cafe-layout.js';
 
+export function cafeAtriumShot(compact=false){
+  return{id:'scenery:cafe-atrium',x:-12.5,z:-17.5,height:10,offset:[9.1,-2,6.1],
+    perspective:true,fov:compact?78:64,role:'scenery',duration:26,motion:{zoom:1.025,seconds:24}};
+}
+
 export function cafeShot(compact = false) {
   return {id: 'scenery:cafe', x: -2.8, z: -11.2, height: CAFE_FLOOR + 1.45, offset: [9.4, 1.7, 8.7],
     perspective: true, fov: compact ? 72 : 60, role: 'scenery', duration: 24, motion: {zoom: 1.045, seconds: 22}};
