@@ -1,38 +1,7 @@
-import {liftShot} from './mall-lift-shots.js';
-import {cafeShot,escalatorShot} from './mall-cafe-shots.js';
+import {cinematicTour,cinemaSequence} from './mall-cinema.js';
 const quietSeconds=12,prepareSeconds=5;
 const scenic=(shot,duration=24,zoom=1.07)=>({...shot,role:'scenery',duration,motion:{zoom,seconds:duration-2}});
-// Keep the lens close on portrait screens too; widening it reveals the edge
-// of the finite set. Ultrawide screens retain the landscape horizontal frame.
 const lens=(angle,aspect)=>Math.atan(Math.tan(angle*Math.PI/360)*Math.min(1,(16/9)/aspect))*360/Math.PI;
-
-// Full-frame equivalent focal lengths on a 36 x 20.25 mm, 16:9 gate.
-// Open the vertical gate on narrow screens to keep both portal columns visible;
-// retain the vertical frame on ultrawide screens so the crest is never cropped.
-const filmLens=(focalLength,aspect)=>2*Math.atan(20.25*Math.max(1,1.3/aspect)/(2*focalLength))*180/Math.PI;
-function exteriorShot(layout,aspect,{id,eye,aim,focalLength,duration=24,zoom=1.025,overscan=1,motion}){
-  // Eye Z is a distance in front of the entrance. Aim X composes the doorway
-  // off centre in landscape and recentres it smoothly as the frame narrows.
-  const composition=Math.max(0,Math.min(1,(aspect-.9)/.4)),x=aim[0]*composition;
-  const shot=scenic({id:'scenery:'+id,x,z:layout.entrance.z,height:aim[1],
-    offset:[eye[0]-x,eye[1]-aim[1],eye[2]],perspective:true,
-    focalLength,overscan,fov:2*Math.atan(Math.tan(filmLens(focalLength,aspect)*Math.PI/360)*overscan)*180/Math.PI,space:'exterior'},duration,zoom);
-  // Narrow frames retain the doorway while keeping the same motion character.
-  const horizontal=Math.min(1,aspect/(16/9));
-  shot.motion={...shot.motion,ease:.35,...motion,seconds:duration-1,pan:motion.pan.map(([x,y])=>[x*horizontal,y])};
-  return shot;
-}
-
-function buildingOverview(layout,aspect){
-  // The main door is the subject of this elevated establishing shot. A small
-  // lateral offset gives the facade depth; the 35 mm view keeps its proportions
-  // calm and uses the forecourt's approach lines to lead towards the entrance.
-  const landscape=Math.max(0,Math.min(1,(aspect-.75)/.6));
-  // Bring narrow-screen previews closer so their wider vertical gate never
-  // reveals the foreground edge of the finite set. The door remains centred.
-  return exteriorShot(layout,aspect,{id:'building',eye:[-4-4*landscape,5.8,22+5.4*landscape],
-    aim:[0,2.8],focalLength:35,duration:26,overscan:1.26,motion:{name:'descending-drift',startZoom:1.18,zoom:1.48,pan:[[-.065,.045],[-.005,.012],[.055,-.035]]}});
-}
 
 export function facadeShot(layout,aspect=16/9){
   // Fit the complete upper LED surface on portrait screens as well. This one
@@ -44,35 +13,22 @@ export function facadeShot(layout,aspect=16/9){
 }
 
 export function overviewShot(layout,aspect=16/9,side=1){
-  return{id:'atrium:'+side,x:0,z:-3,height:4.8,offset:[side*9,6.1,18.5],perspective:true,fov:lens(56,aspect),role:'overview',motion:{zoom:1.035,seconds:11}};
+  // The recurring establishing/fallback camera is inside the front glazing.
+  // Close coverage through the LED belongs only to the short scenic accent.
+  return{id:'atrium:'+side,x:0,z:-5.6,height:4.6,offset:[side*8.4,5.2,14.2],perspective:true,fov:lens(64,aspect),role:'overview',motion:{startZoom:1.006,zoom:1.045,seconds:30,ease:0}};
 }
 
-// Quiet coverage belongs to the whole building. A particular shop or product
-// only becomes a subject when a visitor's activity takes the camera there.
-// Colour and depth follow the same slow path, keeping live screens and people
-// attached to the architecture without redrawing the building on every frame.
-export function sceneryShots(layout,aspect=16/9){
-  const fov=value=>lens(value,aspect);
-  const tree=scenic({id:'scenery:tree',x:layout.garden.x,z:layout.garden.z,height:3.4,offset:[7,1.5,10],perspective:true,fov:fov(48)},24,1.045);
-  // Three exterior setups stay on the same side of the entrance axis: establish
-  // the plaza, approach at eye level, then hold a tighter view through the doors.
-  const entrance=exteriorShot(layout,aspect,{id:'entrance',eye:[-3,1.8,17.4],aim:[-.2,3.4],focalLength:40,duration:26,overscan:1.25,motion:{name:'doorway-push',startZoom:1.08,zoom:1.30,pan:[[.022,-.016],[.012,0],[-.004,.012]]}});
-  const atrium=scenic({...overviewShot(layout,aspect,-1),id:'scenery:atrium'},26,1.055);
-  const forecourt=exteriorShot(layout,aspect,{id:'forecourt',eye:[-10.4,2.7,15.2],aim:[1,2.7],focalLength:28,overscan:1.3,motion:{name:'plaza-glide',startZoom:1.28,zoom:1.27,pan:[[-.09,-.018],[0,.04],[.09,-.012]]}});
-  const reverse=scenic({id:'scenery:atrium:reverse',x:0,z:2,height:2.8,offset:[-10.4,2.1,-10],perspective:true,fov:fov(52)},22,1.045);
-  // Low planting leads into the frame while the bench and bin stay to the edge;
-  // the entrance has breathing room through the complete push.
-  const frontage=exteriorShot(layout,aspect,{id:'frontage',eye:[-8,1.55,16.4],aim:[1,2.9],focalLength:35,overscan:1.25,motion:{name:'low-diagonal',startZoom:1.14,zoom:1.38,pan:[[.05,-.03],[.01,-.006],[-.045,.028]]}});
-  return[tree,cafeShot(aspect<1.5),facadeShot(layout,aspect),forecourt,atrium,escalatorShot(aspect<1.5),frontage,reverse,...(layout.lift?[liftShot(layout.lift,aspect<1.5)]:[]),entrance,buildingOverview(layout,aspect)];
-}
+// Idle coverage alternates architecture with open-shop fronts and interiors.
+// Visitor activity can still take over immediately, including product details.
+export function sceneryShots(layout,aspect=16/9){return cinematicTour(layout,aspect);}
 
 // A scenic shot starts its hold only when its background is ready and visible.
 // The activity director can cancel this sequence as soon as a person appears.
 export class SceneryDirector{
-  constructor(){this.cursor=0;this.quietSince=null;this.started=null;this.current=null;this.plan=null;this.forced=false;}
+  constructor(){this.cursor=0;this.quietSince=null;this.started=null;this.current=null;this.previous=null;this.plan=null;this.forced=false;this.bridges=0;}
   reset(stage,{forgetSequence=false}={}){
     if(this.quietSince!==null)stage.cancelPreload();
-    this.quietSince=null;this.started=null;this.current=null;this.plan=null;this.forced=false;
+    this.quietSince=null;this.started=null;this.current=null;this.previous=null;this.plan=null;this.forced=false;
     if(forgetSequence)this.cursor=0;
   }
   update(stage,shots,overview,time,{force=false}={}){
@@ -85,10 +41,37 @@ export class SceneryDirector{
       if(!stage.commitShot(overview))return false;
     }
     const due=this.current?this.started+this.current.duration:this.quietSince+quietSeconds;
-    if(!this.forced&&time<due-prepareSeconds)return false;
-    this.plan=shots[this.cursor%shots.length];stage.preload(this.plan,true);
-    if((!this.forced&&time<due)||!stage.commitShot(this.plan))return false;
-    this.current=this.plan;this.started=time;this.cursor++;this.plan=null;this.forced=false;
+    const sequence=shots.some(s=>s.cinema)?cinemaSequence(shots,Math.floor(this.cursor/shots.length)):shots;
+    const planned=sequence[this.cursor%shots.length];
+    const lead=planned.cinema?Math.max(prepareSeconds,(stage.preparationSeconds||3.2)*2+2):prepareSeconds;
+    if(!this.forced&&time<due-lead)return false;
+    this.plan=planned;stage.preload(this.plan,true);
+    // Keep a cheap, already lit wide angle available when an expensive next
+    // ride misses its deadline. Its source is shared with the opening view.
+    if(this.current?.cinema&&!stage.hasShot?.(overview))stage.preload(overview);
+    // Use spare preparation time in a wide shot to cover the short detail
+    // after it. Cuts still wait for complete images and geometry.
+    if(stage.hasShot?.(this.plan)){
+      const nextCursor=this.cursor+1,next=shots.some(s=>s.cinema)?cinemaSequence(shots,Math.floor(nextCursor/shots.length)):shots;
+      stage.preload(next[nextCursor%shots.length]);
+    }
+    if(!this.forced&&time<due)return false;
+    if(!stage.commitShot(this.plan)){
+      if(time<due||!this.current?.cinema&&!this.current?.bridge)return false;
+      // Never park a moving camera at its endpoint while a new view bakes.
+      // A prepared earlier ride can cover the wait; otherwise use the cached
+      // overview with a continuous crop move. The pending chapter keeps its
+      // cursor and preparation, so no shop disappears from the programme.
+      const source=[this.previous,overview].find(s=>s&&!s.rare&&s.id!==stage.shot.id&&stage.hasShot?.(s));
+      if(!source)return false;
+      const id='scenery:bridge:'+(++this.bridges),bridge=source.cinema
+        ?{...source,id,bridge:true,cinema:{...source.cinema,sourceId:source.cinema.sourceId||source.id,reverse:!source.cinema.reverse}}
+        :{...source,id,bridge:true,sourceId:source.sourceId||source.id,sourceShot:source.sourceShot||source,duration:6,
+          motion:{startZoom:1.012,zoom:1.055,seconds:24,ease:0}};
+      if(!stage.commitShot(bridge))return false;
+      this.previous=this.current;this.current=bridge;this.started=time;this.forced=false;return true;
+    }
+    this.previous=this.current;this.current=this.plan;this.started=time;this.cursor++;this.plan=null;this.forced=false;
     return true;
   }
   get state(){return{active:this.quietSince!==null,shot:this.current?.id||null,planned:this.plan?.id||null,started:this.started};}

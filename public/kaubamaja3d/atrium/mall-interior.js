@@ -1,5 +1,6 @@
 import {createLiftLed} from './mall-lift-led.js';
 import {createCeiling} from './mall-ceiling.js';
+import {createRoofLed} from './mall-roof-led.js';
 import {createFacadeScreen} from './mall-facade-screen.js';
 import {createInteriorPanorama} from './mall-interior-panorama.js';
 import {glassMaterial} from './mall-glass.js';
@@ -7,13 +8,13 @@ import {prepareUpperNavigation} from './mall-upper-layout.js';
 import * as T from '../vendor/three.module.min.js';
 import {RoundedBoxGeometry} from '../vendor/RoundedBoxGeometry.js';
 import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
-import {toWorld,ENTRANCE_Z} from './mall-layout.js';
+import {ENTRANCE_Z} from './mall-layout.js';
 import {createHoliday,createHolidayGlow} from './mall-holiday.js';
 import {buildExterior,eveningMaterial} from './mall-exterior.js';
 import {buildFacade,corridorGlassSides} from './mall-facade.js';
 import {buildCommonFloor,buildStoneFloor} from './mall-floor.js';
 import {buildShopSign} from './mall-signs.js';
-import {buildShopFascia,shopSignFaces,SHOP_FRONT_RISE,SHOP_GLASS_TOP} from './mall-shopfront.js';
+import {buildShopFront,buildShopFloorJoin,shopSignFaces} from './mall-shopfront.js';
 import {buildTotemFrames,createTotemScreens} from './mall-totems.js';
 import {buildLiftShaft,createLiftMotion} from './mall-lift.js';
 import {buildCafe,createCafeMotion} from './mall-cafe.js';
@@ -23,6 +24,12 @@ import {buildNordicLandscape} from './mall-landscape.js';
 import {createSnowfall} from './mall-weather.js';
 import {buildCornerShop} from './mall-corner.js';
 import {buildInfoDesk} from './mall-info-interior.js';
+import {createInfoMotion} from './mall-info-motion.js';
+import {shopMaterials} from './mall-shop-materials.js';
+import {buildFinishedWall,buildProductFrame,finishShopColumn} from './mall-shop-fitout.js';
+import {createProductLabels} from './mall-product-labels.js';
+import {buildWallBranding} from './mall-wall-branding.js';
+import {loadMallImage,yieldToBrowser} from './mall-media.js';
 
 const materials=new Map(),assets=new Map();
 const palette={stone:'#414e45',joint:'#344037',ivory:'#cfc5ac',cream:'#f4d8a1',ink:'#19352e',steel:'#596b62',brass:'#b5965d',wood:'#795938',walnut:'#483321',green:'#355b43',leaf:'#69885c',dark:'#10231e'};
@@ -32,17 +39,17 @@ function material(c,exterior=false,warm=false){if(c?.isMaterial)return c;c=palet
   const mat=c==='glass'?new T.MeshBasicMaterial({color:'#b8d2c4',opacity:.1,transparent:true,side:T.DoubleSide,depthWrite:false}):new T.MeshStandardMaterial({color:c,roughness:glazed?.18:.65,metalness:glazed?.48:c===palette.brass||c==='#c8a05b'?.45:.03,envMapIntensity:glazed?.65:.35,emissive:glow?c:'#000000',emissiveIntensity:c==='#ffe4ab'?1.5:glow?.4:0});
   materials.set(key,exterior?eveningMaterial(mat,warm):mat);
 }return materials.get(key);}
-function image(url){if(!url)return Promise.resolve(null);if(!assets.has(url))assets.set(url,new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.crossOrigin='anonymous';img.src=url;setTimeout(()=>resolve(null),8000);}));return assets.get(url);}
+function image(url,product=false){if(!url)return Promise.resolve(null);const key=(product?'product:':'')+url;if(!assets.has(key))assets.set(key,loadMallImage(url,{product}));return assets.get(key);}
 function texture(draw,w=1024,h=256){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 function contain(ctx,img,x,y,w,h){const s=Math.min(w/img.width,h/img.height);ctx.drawImage(img,x+(w-img.width*s)/2,y+(h-img.height*s)/2,img.width*s,img.height*s);}
 
-export async function buildInterior(stage,layout){
-  const [brand,...profiles]=await Promise.all([image('/kaubamaja3d/branding/poeruum.svg'),...layout.shops.map(async s=>{
-    if(s.status!=='open')return{id:s.id,products:[]};
-    return{id:s.id,products:await Promise.all((s.products||[]).map(p=>image(p.image)))};
-  })]);
-  const media=new Map(profiles.map(p=>[p.id,p]));prepareUpperNavigation(layout.upper);stage.clearArchitecture();
+export async function buildInterior(stage,layout,ledRest){
+  // Fetch appropriately sized photographs while the common architecture is
+  // being built. Each shop waits only for its own decoded pictures.
+  const media=new Map(layout.shops.map(s=>[s.id,Promise.all(s.status==='open'?(s.gallery||[]).map(f=>image(f.product.image,true)):[]).then(products=>({products}))]));
+  const brand=await image('/kaubamaja3d/branding/poeruum.svg');prepareUpperNavigation(layout.upper);stage.clearArchitecture();
   const root=stage.staticRoot,batches=new Map(),geometries=new Map(),glazing=[],obj=new T.Object3D(),scope=new T.Matrix4();
+  const shopFinishes=layout.shops.some(s=>s.status==='open')?shopMaterials(texture):null;
   let owner=null,tag=null,normal=null,shopScope=null;
   const cube=new T.BoxGeometry(1,1,1),sphere=new T.SphereGeometry(1,14,10),cylinder=new T.CylinderGeometry(1,1,1,32),pane=new T.PlaneGeometry(1,1);
   function metadata(){const n=normal&&{x:Math.cos(shopScope?.angle||0)*normal[0]+Math.sin(shopScope?.angle||0)*normal[1],z:-Math.sin(shopScope?.angle||0)*normal[0]+Math.cos(shopScope?.angle||0)*normal[1]};return{shopId:owner,kind:tag,wallNormal:n};}
@@ -57,11 +64,12 @@ export async function buildInterior(stage,layout){
     }
     if(!batches.has(key))batches.set(key,{mat,meta,parts:[]});batches.get(key).parts.push(part);stage.addVisibilityGeometry?.(part,mat,meta);
   }
-  const box=(x,y,z,w,h,d,c,ry=0)=>add(cube,c,x,y,z,w,h,d,0,ry);
+  const box=(x,y,z,w,h,d,c,ry=0,rx=0)=>add(cube,c,x,y,z,w,h,d,rx,ry);
   const round=(x,y,z,w,h,d,c,r=.08,ry=0)=>{const key=[w,h,d,r].join(':');if(!geometries.has(key))geometries.set(key,new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/3,h/3,d/3)));add(geometries.get(key),c,x,y,z,1,1,1,0,ry);};
   const ball=(x,y,z,r,c,sx=1,sy=1,sz=1)=>add(sphere,c,x,y,z,r*sx,r*sy,r*sz);
   const cyl=(x,y,z,r,h,c,sx=1,sz=1)=>add(cylinder,c,x,y,z,r*sx,h,r*sz);
-  function glassPanel(x,y,z,w,h,angle=0,kind='front',rx=0){
+  function glassPanel(x,y,z,w,h,angle=0,kind='front',rx=0,points=null){
+    if(points){glazing.push({points,shopId:owner,kind});return;}
     obj.position.set(x,y,z);obj.rotation.set(rx,angle,0);obj.scale.set(w,h,1);obj.updateMatrix();
     const matrix=new T.Matrix4().multiplyMatrices(scope,obj.matrix);let marking=null;
     if(y-h/2<1.45&&y+h/2>1.45){
@@ -74,6 +82,7 @@ export async function buildInterior(stage,layout){
     const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,transparent:true,side:T.FrontSide}));
     m.position.set(x,y,z);m.rotation.y=angle;m.updateMatrix();m.applyMatrix4(scope);Object.assign(m.userData,metadata(),{ownedMaterial:true});root.add(m);return m;
   }
+  const productLabels=createProductLabels({texture,picture,box,materials:shopFinishes});
   function tree(x,z,h=3.6,r=.65,planter=true){
     if(planter){cyl(x,.4,z,r,.8,'ink');cyl(x,.81,z,r+.035,.06,'brass');cyl(x,.85,z,r*.9,.02,'walnut');}
     cyl(x,h*.48,z,.075,h*.9,'walnut');
@@ -83,12 +92,13 @@ export async function buildInterior(stage,layout){
   layout.exterior.facade=buildFacade(layout,{box,band(positions,color){
     const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();
     tag='exterior-trim';add(geometry,color,0,0,0);tag='exterior';geometry.dispose();
-  }});tag=null;
+  }});tag=null;await yieldToBrowser();
   // One continuous tiled finish covers the joined atrium and corridor slabs.
   for(const f of layout.floors){
     round(f.x,-.24,f.z,f.w+.42,.48,f.d+.42,'dark',.15);
   }
   buildCommonFloor(root,layout);
+  await yieldToBrowser();
   // Glazed infill closes the gaps between boutiques and joins the corridors.
   // Shop backs and side walls already occupy their portions of this outline.
   tag='shell';
@@ -114,9 +124,10 @@ export async function buildInterior(stage,layout){
   tag='upper-frame';layout.upperLevel=buildUpperLevel(layout,{box,glassPanel});
   tag='shop-ceiling';layout.ceilings=buildShopCeilings(layout,{box});
   tag='upper-gallery';buildUpperGallery(layout,{box,round,cyl,ball,glassPanel,floor(rectangles,y){buildStoneFloor(root,rectangles,y,'upper-gallery');}});
-  tag='roof-frame';layout.roof=buildMallRoof(layout,{box,glassPanel});tag=null;
-  // Storefront framing follows the remaining shop fronts, leaving the
-  // redeveloped passage beside the escalators free of its old portal.
+  tag='roof-frame';layout.roof=buildMallRoof(layout,{box,glassPanel});tag=null;await yieldToBrowser();
+  // Retain arcade framing only along the remaining original shop bays.
+  // The corner shop and info desk already have complete fascia and ceilings;
+  // their former rear crossbars would project unsupported into the atrium.
   tag='arcade';
   for(const {side,x,z0,z1,posts} of layout.arcades){
     normal=[-side,0];
@@ -125,9 +136,6 @@ export async function buildInterior(stage,layout){
       round(x,2.5,z,.42,5,.42,'ink',.05);
       box(side*12.31,2.5,z,.035,4.75,.22,'brass');
     }
-  }
-  normal=[0,1];for(const side of[-1,1]){
-    box(side*6.7,5.03,-10,8.35,.2,.65,'ink');
   }
   tag=null;normal=null;
   // A recessed green plinth supports a bevelled timber seat and raised planter.
@@ -153,6 +161,7 @@ export async function buildInterior(stage,layout){
   tag='lift';buildLiftShaft(layout.lift,{box,glassPanel,picture,texture});
   tag='cafe';const cafeGlass=buildCafe(root,layout.cafe,{add,box,round,cyl,ball,picture,texture});tag=null;
   tag='info';buildInfoDesk(layout.info,layout.shell.walls,{add,box,round,cyl,picture,texture});tag=null;
+  await yieldToBrowser();
   for(const x of[-8.5,8.5])tree(x,7.6,3.55,.62);
   // Tall sidelights and a glazed transom share one slender bronze frame.
   // The moving leaves slide behind the fixed glass, on a recessed track.
@@ -197,17 +206,27 @@ export async function buildInterior(stage,layout){
   round(0,.072,ENTRANCE_Z,3.9,.07,2.15,'dark');for(let x=-1.8;x<1.9;x+=.16)box(x,.112,ENTRANCE_Z,.02,.008,1.94,'steel');
   for(const shop of layout.shops){
     shopScope=shop;scope.makeRotationY(shop.angle);scope.setPosition(shop.x,0,shop.z);owner=shop.id;
-    const d=shop.depth,open=shop.status==='open',profile=media.get(shop.id);
+    const d=shop.depth,open=shop.status==='open',profile=await media.get(shop.id);
     if(shop.corner){
-      buildCornerShop(shop,{box,round,cyl,glassPanel,surface(kind,n){tag=kind;normal=n;}});
+      buildCornerShop(shop,{box,round,cyl,glassPanel,materials:shopFinishes,surface(kind,n){tag=kind;normal=n;}});
       for(const face of shopSignFaces(shop))buildShopSign(root,shop,face);
+      if(open){
+        tag='column';normal=null;
+        for(const p of layout.cafe.supports)if(shop.corner.rectangles.some(r=>p.x>r.x0&&p.x<r.x1&&p.z>r.z0&&p.z<r.z1))finishShopColumn(p.x-shop.x,p.z-shop.z,{box,materials:shopFinishes});
+      }
     }else{
-    round(0,-.12,-d/2,6.6,.42,d+.25,'dark',.06);box(0,.11,-d/2,6.2,.06,d,'wood');
-    for(let z=-d+.25;z<0;z+=.32)box(0,.145,z,6.2,.008,.012,'walnut');
-    for(let z=-d+.5;z<0;z+=1.6)for(let x=-2.7;x<3;x+=1.8)box(x+(Math.round(z/1.6)%2)*.65,.147,z,.012,.008,.32,'walnut');
+    round(0,-.12,-d/2,6.6,.42,d+.25,'dark',.06);box(0,.11,-d/2,6.36,.06,d,open?shopFinishes.floor:'wood');
+    if(!open){
+      for(let z=-d+.25;z<0;z+=.32)box(0,.145,z,6.2,.008,.012,'walnut');
+      for(let z=-d+.5;z<0;z+=1.6)for(let x=-2.7;x<3;x+=1.8)box(x+(Math.round(z/1.6)%2)*.65,.147,z,.012,.008,.32,'walnut');
+    }
     // Display walls stay solid; empty passage-facing sides are framed glass.
-    normal=[0,1];tag='wall';round(0,2.65,-d,6.5,5.15,.22,open?'#95886d':'#677565',.04);
-    box(0,.37,-d+.14,6.2,.43,.06,'walnut');box(0,4.9,-d+.18,6.3,.2,.24,'walnut');box(0,4.78,-d+.28,5.9,.045,.12,'cream');
+    normal=[0,1];tag='wall';
+    if(open)buildFinishedWall({x:0,z:-d,length:6.5,normal,trimStart:.172,trimEnd:.172},{box,materials:shopFinishes});
+    else{
+      round(0,2.65,-d,6.5,5.15,.22,'#677565',.04);
+      box(0,.37,-d+.14,6.2,.43,.06,'walnut');box(0,4.9,-d+.18,6.3,.2,.24,'walnut');box(0,4.78,-d+.28,5.9,.045,.12,'cream');
+    }
     const glassSides=corridorGlassSides(layout,shop);
     for(const side of[-1,1]){
       normal=[-side,0];
@@ -215,6 +234,7 @@ export async function buildInterior(stage,layout){
         box(side*3.18,.205,-d/2,.2,.13,d,'ink');
         box(side*3.18,.255,-d/2,.22,.025,d,'brass');
         box(side*3.18,4.9,-d/2,.24,.2,d,'ink');
+        box(side*3.18,5.0925,-d/2,.24,.185,d,open?shopFinishes.trim:'ink');
         box(side*3.05,4.78,-d/2,.045,.045,d-.2,'cream');
         const bays=Math.max(1,Math.ceil(d/2.4)),bay=d/bays;
         for(let i=0;i<=bays;i++){
@@ -224,42 +244,38 @@ export async function buildInterior(stage,layout){
           if(i<bays)glassPanel(side*3.18,2.535,-(i+.5)*bay,bay-.12,4.53,Math.PI/2,'side');
         }
       }else{
-        box(side*3.18,2.65,-d/2,.18,5.15,d,'#858168');
-        box(side*3.06,.37,-d/2,.06,.43,d,'walnut');box(side*3.05,4.9,-d/2,.25,.2,d,'walnut');box(side*2.9,4.78,-d/2,.06,.045,d-.25,'cream');
+        if(open)buildFinishedWall({x:side*3.18,z:-d/2,length:d,normal,thickness:.18,
+          trimStart:side<0?.25:.122,trimEnd:side<0?.122:.25,joinStart:side>0,joinEnd:side<0},{box,materials:shopFinishes});
+        else{
+          box(side*3.18,2.65,-d/2,.18,5.15,d,'#858168');
+          box(side*3.06,.37,-d/2,.06,.43,d,'walnut');box(side*3.05,4.9,-d/2,.25,.2,d,'walnut');box(side*2.9,4.78,-d/2,.06,.045,d-.25,'cream');
+        }
       }
     }
     normal=[0,1];tag='facade';
-    buildShopFascia({width:shop.width},{box,round});
-    const rise=SHOP_FRONT_RISE;
-    for(const side of[-1,1]){
-      round(side*3,1.97+rise/2,0,.56,3.94+rise,.5,'ink',.04);
-      for(let k=0;k<3;k++)box(side*3-.14+k*.14,1.96+rise/2,.27,.025,3.75+rise,.035,'brass');
-      box(side*1.265,2.06+rise/2,.16,.09,3.8+rise,.16,'ink');
-      box(side*2.015,.205,.16,1.5,.13,.2,'ink');
-      for(const face of[-1,1]){
-        box(side*1.265,2.06+rise/2,.16+face*.09,.035,3.8+rise,.025,'brass');
-        box(side*2.015,.255,.16+face*.11,1.5,.025,.025,'brass');
-      }
-      if(open)glassPanel(side*2.015,(.27+SHOP_GLASS_TOP)/2,.16,1.41,SHOP_GLASS_TOP-.27);
-    }
-    box(0,3.935+rise,.16,5.56,.075,.19,'ink');
-    box(0,3.34,.1,2.53,.12,.28,'ink');
-    for(const face of[-1,1]){
-      box(0,3.935+rise,.16+face*.11,5.5,.025,.025,'brass');
-      box(0,3.29,.1+face*.155,2.44,.02,.025,'brass');
-      if(open)round(0,3.35,.1+face*.165,.16,.05,.04,'dark',.01);
-    }
-    if(open)glassPanel(0,(3.4+SHOP_GLASS_TOP)/2,.16,2.44,SHOP_GLASS_TOP-3.4);
+    buildShopFront(shop,{box,round,glassPanel});
     buildShopSign(root,shop);
-    tag=null;normal=null;round(0,.1,.35,2.3,.09,1.15,'dark',.05);
     }
-    for(let i=0;i<shop.gallery.length;i++){
-      const f=shop.gallery[i],img=profile.products[i];if(!img)continue;
+    tag='shop-floor-join';normal=null;
+    buildShopFloorJoin(shop,{box,material:open?shopFinishes.floor:'wood'});
+    for(let i=0;open&&i<shop.gallery.length;i++){
+      const f=shop.gallery[i],img=profile.products[i];
       normal=[Math.sin(f.localRotation),Math.cos(f.localRotation)];tag='wall';
-      const tex=texture((ctx,w,h)=>{ctx.fillStyle='#f8f2e3';ctx.fillRect(0,0,w,h);contain(ctx,img,22,22,w-44,h-44);},496,Math.round(496*f.height/f.width));
-      box(f.localX-normal[0]*.025,f.y,f.localZ-normal[1]*.025,f.width+.13,f.height+.13,.075,'brass',f.localRotation);
-      picture(tex,f.localX+normal[0]*.025,f.y,f.localZ+normal[1]*.025,f.width,f.height,f.localRotation);
+      const tex=texture((ctx,w,h)=>{
+        ctx.fillStyle='#f5f1e7';ctx.fillRect(0,0,w,h);
+        const margin=w*Math.min(.085/f.width,.12);
+        if(img)contain(ctx,img,margin,margin,w-2*margin,h-2*margin);
+        else{
+          ctx.fillStyle='#566055';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='500 24px Archivo,Arial';
+          ctx.fillText('Pilt lisamisel',w/2,h/2,w*.8);
+        }
+      },640,Math.round(640*f.height/f.width));
+      buildProductFrame(f,{box,materials:shopFinishes});
+      const print=picture(tex,f.localX,f.y,f.localZ,f.width,f.height,f.localRotation);
+      print.name='Product photograph: '+f.product.id;print.userData.productId=f.product.id;
+      productLabels.add(f);
     }
+    if(open)buildWallBranding(root,shop);
     tag=null;normal=null;
     if(!open){
       // Scaffolding and materials occupy the same blocked areas as navigation.
@@ -279,7 +295,9 @@ export async function buildInterior(stage,layout){
         box(side*2.15,1,.14,1.6,.26,.08,'#c7a355');for(let k=0;k<6;k++)add(cube,'ink',side*2.15-.65+k*.26,1,.19,.12,.27,.01,0,0,-.35);
       }
     }
+    await yieldToBrowser();
   }
+  let batchStarted=performance.now();
   for(const {mat,meta,parts} of batches.values()){
     const bounds=new T.Box3();let vertices=0;
     for(const part of parts){part.computeBoundingBox();bounds.union(part.boundingBox);vertices+=part.attributes.position.count;}
@@ -292,69 +310,74 @@ export async function buildInterior(stage,layout){
       if(!groups.has(key))groups.set(key,[]);groups.get(key).push(part);
     }
     for(const group of groups.values()){
-      const mesh=new T.Mesh(mergeGeometries(group,false),mat);Object.assign(mesh.userData,meta,{ownedMaterial:!!mat.userData.cafeOwned});
+      const mesh=new T.Mesh(mergeGeometries(group,false),mat);Object.assign(mesh.userData,meta,{ownedMaterial:!!(mat.userData.cafeOwned||mat.userData.shopOwned)});
       mesh.castShadow=!mat.transparent;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;root.add(mesh);
     }
     parts.forEach(p=>p.dispose());
+    if(performance.now()-batchStarted>6){await yieldToBrowser();batchStarted=performance.now();}
   }
   for(const g of geometries.values())g.dispose();for(const g of[cube,sphere,cylinder,pane])g.dispose();holiday.dispose();
   const grounds=layout.exterior;
   const landscape=buildNordicLandscape(stage,layout),weather=createSnowfall(stage,landscape.config);stage.landscape=landscape;
   stage.setBounds(grounds.left,grounds.right,grounds.back,grounds.front);stage.invalidate({retain:true});
-  const doors=createDoors(stage,layout,glazing),glow=createHolidayGlow(stage,treeLights),totems=await createTotemScreens(stage,layout),facade=await createFacadeScreen(stage,layout),panorama=await createInteriorPanorama(stage,layout),ceiling=createCeiling(stage,layout),cafe=createCafeMotion(stage,layout.cafe,cafeGlass),lift=createLiftMotion(stage,layout.lift),liftLed=createLiftLed(stage,layout.lift,{});
+  const displayLevel=ledRest?.displayLevel??{value:1};
+  const infoMotion=createInfoMotion(stage,layout.info),doors=createEntranceAndGlazing(stage,glazing),glow=createHolidayGlow(stage,treeLights);
+  const [totems,facade,panorama,roofLed]=await Promise.all([createTotemScreens(stage,layout),createFacadeScreen(stage,layout),createInteriorPanorama(stage,layout,ledRest),createRoofLed(stage,layout)]);
+  const ceiling=createCeiling(stage,layout,displayLevel,ledRest?.showClock),cafe=createCafeMotion(stage,layout.cafe,cafeGlass),lift=createLiftMotion(stage,layout.lift),liftLed=createLiftLed(stage,layout.lift,{});
   // Gallery canvases and screen thumbnails now own the pixels they use.
   // Release full-size source photographs, including products later removed.
   assets.clear();
-  stage.prepareArchitecture();
-  return{update(sim,dt,time=0){doors.update(sim,dt);glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update();ceiling.update(dt);liftLed.update(dt);},setPlayback(active){facade.setPlayback(active);panorama.setPlayback(active);ceiling.setPlayback(active);liftLed.setPlayback(active);},get facade(){return facade.state;},get panorama(){return panorama.state;},get liftLed(){return liftLed.state;},setLiftLed(settings){return liftLed.setSettings(settings);},get ceiling(){return ceiling.state;},setCeiling(mode){ceiling.setMode(mode);},seekCeiling(seconds){ceiling.seek(seconds);},dispose(){doors.dispose();glow.dispose();totems.dispose();facade.dispose();panorama.dispose();ceiling.dispose();liftLed.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;}};
+  await stage.prepareArchitecture();
+  return{refreshProducts(){if(productLabels.refresh())stage.invalidate({retain:true});},update(sim,dt,time=0){doors.update(sim,dt);infoMotion.update();glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update(dt);ceiling.update(dt);roofLed.update(dt);liftLed.update(dt);},setPlayback(active){facade.setPlayback(active);panorama.setPlayback(active);ceiling.setPlayback(active);roofLed.setPlayback(active);liftLed.setPlayback(active);},get facade(){return facade.state;},get panorama(){return panorama.state;},get liftLed(){return liftLed.state;},setLiftLed(settings){return liftLed.setSettings(settings);},get roofLed(){return roofLed.state;},setRoofLed(enabled){roofLed.setEnabled(enabled);},get ceiling(){return ceiling.state;},setCeiling(mode){ceiling.setMode(mode);},seekCeiling(seconds){ceiling.seek(seconds);},dispose(){doors.dispose();infoMotion.dispose();glow.dispose();totems.dispose();facade.dispose();panorama.dispose();ceiling.dispose();roofLed.dispose();liftLed.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;}};
 }
 
-function createDoors(stage,layout,glazing){
+function createEntranceAndGlazing(stage,glazing){
   const upperPanes=glazing.filter(p=>p.kind==='upper');glazing=glazing.filter(p=>p.kind!=='upper');
-  const doors=[{id:'entry',x:0,z:ENTRANCE_Z,angle:0,w:2.1,h:3.62,travel:2.2,open:0},...layout.shops.filter(s=>s.status==='open').map(s=>({...s,w:s.corner?1.6:1.17,h:3.28,travel:s.corner?1.7:1.3,open:0}))];
-  const frame=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial({color:'#b5965d'}),doors.length*10);
+  const entrance={x:0,z:ENTRANCE_Z,angle:0,w:2.1,h:3.62,travel:2.2,open:0};
+  const frame=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial({color:'#b5965d'}),10);
   const entranceMaterial=glassMaterial({color:'#c6dedb',opacity:.11,reflection:.09});
   // All shop and entrance glazing shares the live pass: moving visitors stay
   // visible behind every pane and receive the same tint as the architecture.
-  const glass=new T.InstancedMesh(new T.PlaneGeometry(1,1),entranceMaterial,(doors.length-1)*2);
   const shopGlass=new T.InstancedMesh(new T.PlaneGeometry(1,1),entranceMaterial,glazing.length);
   const upperMaterial=glassMaterial();
-  const upperGlass=new T.InstancedMesh(new T.PlaneGeometry(1,1),upperMaterial,upperPanes.length);
-  upperPanes.forEach((pane,i)=>upperGlass.setMatrixAt(i,pane.matrix));upperGlass.instanceMatrix.needsUpdate=true;upperGlass.name='Upper floor perimeter glass';
+  // The cafe's side panes taper to its sloping roof. Merge their actual corners
+  // with the ordinary rectangular glazing so the whole envelope stays one draw.
+  const upperPositions=[];
+  for(const p of upperPanes){
+    const points=p.points||[[-.5,-.5,0],[.5,-.5,0],[.5,.5,0],[-.5,.5,0]].map(v=>new T.Vector3(...v).applyMatrix4(p.matrix).toArray());
+    for(const i of[0,1,2,0,2,3])upperPositions.push(...points[i]);
+  }
+  const upperGeometry=new T.BufferGeometry();upperGeometry.setAttribute('position',new T.Float32BufferAttribute(upperPositions,3));upperGeometry.computeVertexNormals();
+  const upperGlass=new T.Mesh(upperGeometry,upperMaterial);upperGlass.name='Upper floor perimeter glass';
   const markedPanes=glazing.filter(p=>p.marking);
-  const shopMarkings=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:'#e4e6d9',opacity:.45,transparent:true,side:T.DoubleSide,depthWrite:false}),markedPanes.length+(doors.length-1)*2);
+  const shopMarkings=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:'#e4e6d9',opacity:.45,transparent:true,side:T.DoubleSide,depthWrite:false}),markedPanes.length);
   glazing.forEach((pane,i)=>shopGlass.setMatrixAt(i,pane.matrix));shopGlass.instanceMatrix.needsUpdate=true;
-  markedPanes.forEach((pane,i)=>shopMarkings.setMatrixAt(i,pane.marking));
+  markedPanes.forEach((pane,i)=>shopMarkings.setMatrixAt(i,pane.marking));shopMarkings.instanceMatrix.needsUpdate=true;
   shopGlass.userData.panes=glazing.map(({shopId,kind})=>({shopId,kind}));
-  glass.userData.shops=doors.slice(1).map(door=>door.id);
   const entryGlass=new T.InstancedMesh(new T.PlaneGeometry(1,1),entranceMaterial,2);
   const sidelights=new T.InstancedMesh(new T.PlaneGeometry(1,1),entranceMaterial,3);
   const markings=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:'#e4e6d9',opacity:.45,transparent:true,side:T.DoubleSide,depthWrite:false}),4);
-  frame.name='Sliding door frames';glass.name='Shop glazing';shopGlass.name='Shop fixed glazing';shopMarkings.name='Shop glass markings';entryGlass.name='Entry glazing';sidelights.name='Entrance fixed glazing';markings.name='Entrance glass markings';
-  const meshes=[frame,glass,shopGlass,shopMarkings,entryGlass,sidelights,markings,upperGlass];
+  frame.name='Entrance sliding door frames';shopGlass.name='Shop fixed glazing';shopMarkings.name='Shop glass markings';entryGlass.name='Entry glazing';sidelights.name='Entrance fixed glazing';markings.name='Entrance glass markings';
+  const meshes=[frame,shopGlass,shopMarkings,entryGlass,sidelights,markings,upperGlass];
   for(const mesh of meshes){mesh.frustumCulled=false;stage.life.add(mesh);}
   const o=new T.Object3D();
   function fixedPane(mesh,x,y,z,w,h,index){o.position.set(x,y,ENTRANCE_Z+z);o.rotation.set(0,0,0);o.scale.set(w,h,1);o.updateMatrix();mesh.setMatrixAt(index,o.matrix);}
   for(const [i,side] of[-1,1].entries())fixedPane(sidelights,side*3.005,2.305,.16,1.51,4.23,i);
   fixedPane(sidelights,0,4.1,.16,4.3,.64,2);sidelights.instanceMatrix.needsUpdate=true;
+  for(const [i,side] of[-1,1].entries())fixedPane(markings,side*3.005,1.45,.17,1.51,.028,i);
   function update(sim,dt){
-    frame.count=glass.count=entryGlass.count=markings.count=0;
-    shopMarkings.count=markedPanes.length;
-    for(const side of[-1,1])fixedPane(markings,side*3.005,1.45,.17,1.51,.028,markings.count++);
-    for(const door of doors){
-      const entry=door.id==='entry';
-      const target=door.id==='entry'?sim.entryOpen:sim.doorOpen(door);door.open+=(Number(target)-door.open)*Math.min(1,dt*5.5);
-      const piece=(mesh,x,y,z,w,h,d)=>{const p=toWorld(door,x,z);o.position.set(p.x,y,p.z);o.rotation.set(0,door.angle,0);o.scale.set(w,h,d);o.updateMatrix();mesh.setMatrixAt(mesh.count++,o.matrix);};
-      for(const side of[-1,1]){
-        const x=side*(door.w/2+.025+door.open*door.travel),z=-.08;
-        piece(entry?entryGlass:glass,x,door.h/2,z,door.w,door.h,1);
-        for(const dx of[-door.w/2,door.w/2])piece(frame,x+dx,door.h/2,z,.055,door.h,.07);
-        for(const y of[.12,door.h-.04])piece(frame,x,y,z,door.w,y<1?.1:.055,.07);
-        piece(entry?markings:shopMarkings,x,1.45,z+.01,door.w-.07,.028,1);
-        piece(frame,x-side*door.w*.41,1.55,z+.06,.035,.4,.045);
-      }
+    frame.count=entryGlass.count=0;markings.count=2;
+    entrance.open+=(Number(sim.entryOpen)-entrance.open)*Math.min(1,dt*5.5);
+    const piece=(mesh,x,y,z,w,h,d)=>{o.position.set(x,y,ENTRANCE_Z+z);o.rotation.set(0,0,0);o.scale.set(w,h,d);o.updateMatrix();mesh.setMatrixAt(mesh.count++,o.matrix);};
+    for(const side of[-1,1]){
+      const x=side*(entrance.w/2+.025+entrance.open*entrance.travel),z=-.08;
+      piece(entryGlass,x,entrance.h/2,z,entrance.w,entrance.h,1);
+      for(const dx of[-entrance.w/2,entrance.w/2])piece(frame,x+dx,entrance.h/2,z,.055,entrance.h,.07);
+      for(const y of[.12,entrance.h-.04])piece(frame,x,y,z,entrance.w,y<1?.1:.055,.07);
+      piece(markings,x,1.45,z+.01,entrance.w-.07,.028,1);
+      piece(frame,x-side*entrance.w*.41,1.55,z+.06,.035,.4,.045);
     }
-    for(const mesh of[frame,glass,entryGlass,markings,shopMarkings])mesh.instanceMatrix.needsUpdate=true;
+    for(const mesh of[frame,entryGlass,markings])mesh.instanceMatrix.needsUpdate=true;
   }
   return{update,dispose(){for(const mesh of meshes){stage.life.remove(mesh);mesh.geometry.dispose();}for(const material of new Set(meshes.map(mesh=>mesh.material)))material.dispose();}};
 }

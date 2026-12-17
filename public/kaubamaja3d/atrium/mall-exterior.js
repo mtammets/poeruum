@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {buildWinterPark} from './mall-park.js';
 import {TOTEM_SIZE} from './totem-data.js';
 
 const expand=(r,d)=>({x0:r.x0-d,x1:r.x1+d,z0:r.z0-d,z1:r.z1+d});
@@ -52,8 +53,8 @@ function groundTexture(snowy=false){
     }
     ctx.putImageData(pixels,0,0);
   }else{
-    ctx.fillStyle='#414e58';ctx.fillRect(0,0,512,512);
-    const stones=['#78838c','#859098','#7d8891','#6f7c86','#819099'];
+    ctx.fillStyle='#6d797e';ctx.fillRect(0,0,512,512);
+    const stones=['#8f999c','#929b9d','#8c979b','#939c9e','#91999b'];
     for(let row=0;row<4;row++)for(let col=-1;col<3;col++){
       const x=col*256+(row%2)*128,y=row*128;
       ctx.fillStyle=stones[(row*3+col+5)%stones.length];ctx.fillRect(x+2,y+2,252,124);
@@ -67,21 +68,21 @@ function groundTexture(snowy=false){
 
 export function buildExterior(root,layout,{add,box,round}){
   const footprint=layout.shell.rectangles;
-  const plaza={x0:-13,x1:13,z0:layout.entrance.z-.2,z1:24.6};
+  const plaza={x0:-16,x1:16,z0:layout.entrance.z-.2,z1:27.2};
   const bounds={left:Math.min(...footprint.map(r=>r.x0))-9,right:Math.max(...footprint.map(r=>r.x1))+9,
     back:Math.min(...footprint.map(r=>r.z0))-9,front:Math.max(29,layout.front+7)};
   const site={x0:bounds.left,x1:bounds.right,z0:bounds.back,z1:bounds.front};
   const approach={...layout.approach,z1:Math.max(bounds.front,layout.approach.z1)};
   const bicycleBay={x0:12.5,x1:20.1,z0:16.5,z1:20.9};
-  const paved=[...footprint.map(r=>expand(r,3.35)),plaza,approach,bicycleBay];
+  const terraces=[{x0:bounds.left+10,x1:-14,z0:13,z1:23.5},{x0:14,x1:bounds.right-10,z0:13,z1:23.5}];
+  const paved=[...footprint.map(r=>expand(r,3.35)),plaza,approach,bicycleBay,...terraces];
   const obstacles=[];
   function obstacle(x,z,w,d,angle=0){
     const c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle)),rx=(w*c+d*s)/2,rz=(w*s+d*c)/2;
     obstacles.push({x0:x-rx,x1:x+rx,z0:z-rz,z1:z+rz});
   }
   for(const t of layout.totems||[])if(t.outside)obstacle(t.x,t.z,TOTEM_SIZE.baseWidth,TOTEM_SIZE.baseDepth,t.angle);
-  const cx=(bounds.left+bounds.right)/2,cz=(bounds.back+bounds.front)/2;
-  round(cx,-.37,cz,bounds.right-bounds.left,.46,bounds.front-bounds.back,'#334251',.2);
+  // Snow continues into the landscape; there is no raised rectangular site slab.
 
   function surface(rectangles,y,color,map=null,scale=3.2,holes=[]){
     const positions=[],uvs=[],normals=[];
@@ -93,9 +94,11 @@ export function buildExterior(root,layout,{add,box,round}){
     const mesh=new T.Mesh(geometry,eveningMaterial(new T.MeshStandardMaterial({color,map,roughness:.85,envMapIntensity:.12})));
     mesh.receiveShadow=true;Object.assign(mesh.userData,{kind:'exterior',ownedMaterial:true});root.add(mesh);
   }
-  surface([expand(site,-.12)],.11,'#ffffff',groundTexture(true),5,paved);
   surface(paved.map(r=>expand(r,.18)),-.02,'#7e919f');
   surface(paved,.012,'#ffffff',groundTexture());
+  // A quiet stone runner follows the entrance axis and meets the park walk.
+  surface([{x0:-3.2,x1:3.2,z0:layout.entrance.z+.3,z1:27.2}],.023,'#d7cdb7',groundTexture());
+  for(const x of[-3.23,3.23])surface([{x0:x-.045,x1:x+.045,z0:layout.entrance.z+.3,z1:27.2}],.025,'#a8a796');
   // A narrow dark drainage strip separates the pale pavement from the walls.
   surface(footprint.map(r=>expand(r,.48)),.017,'#52616d');
 
@@ -171,21 +174,15 @@ export function buildExterior(root,layout,{add,box,round}){
     }
   }
 
-  // A generous, symmetrical forecourt keeps the doorway and approach unobstructed.
+  // Lighting belongs to the threshold and the promenade; the planted seat
+  // edges below furnish the outer forecourt without blocking the entrance.
   for(const side of[-1,1]){
-    planter(side*9.2,17.2,Math.PI/2);bench(side*6.9,17.2,-side*Math.PI/2);
-    lamp(side*11.7,12.6);lamp(side*11.7,22.9);bin(side*6.9,20.1);
+    lamp(side*13.8,13.2);lamp(side*18.6,20.8);bin(side*15.3,17.2);
     for(const z of[23.3,27]){
       obstacle(side*3.65,z,.25,.25);
       pole(side*3.65,.43,z,.1,.86,'ink');pole(side*3.65,.72,z,.108,.13,'#ffe4ab');
       pools.push({x:side*3.65,z,w:2.6,d:2.6});
     }
-    // Low planting beds continue the entrance composition out to the lawn.
-    obstacle(side*8.6,23.2,5.5,1.2);
-    round(side*8.6,.12,23.2,5.5,.4,1.2,'#647264',.06);
-    round(side*8.6,.35,23.2,5.48,.13,1.18,snow,.06);
-    for(let i=0;i<7;i++)shrub(side*8.6-2.25+i*.75,.52,23.2,i);
-    for(const z of[25.3,27.7])leaf(side*4.15,.17,z,.75,.22,1.15,snow);
   }
   for(let i=0;i<4;i++){
     const x=14.9+i*.95,z=18;
@@ -193,29 +190,7 @@ export function buildExterior(root,layout,{add,box,round}){
     for(const dz of[-.48,.48])pole(x,.39,z+dz,.032,.78,'brass');
     box(x,.79,z,.065,.065,1.02,'brass');box(x,.84,z,.09,.04,1.05,snow);
   }
-  // Small groves fill the courtyards between wings without covering paths.
-  for(let x=Math.ceil((bounds.left+5)/12)*12;x<bounds.right-4;x+=12){
-    for(let z=Math.ceil((bounds.back+5)/12)*12;z<bounds.front-4;z+=12){
-      if(paved.some(r=>contains(expand(r,2.5),x,z))||stations.some(p=>Math.hypot(p.x-x,p.z-z)<4))continue;
-      leaf(x,.12,z,1.5,.16,1.5,snow);tree(x,z,4.1+Math.abs(x+z)%3*.25,x-z);
-      for(let i=0;i<3;i++){const a=i*2.2;shrub(x+Math.cos(a)*1.13,.19,z+Math.sin(a)*1.13,i);}
-    }
-  }
-  // A clipped hedge and low stone edging give the site a finished boundary.
-  function snowyHedge(x,y,z,rx,ry,rz){
-    leaf(x,y,z,rx,ry,rz,'#355149');leaf(x,y+ry*.75,z,rx,ry*.45,rz,snow);
-  }
-  for(const x of[bounds.left+.65,bounds.right-.65]){
-    box(x,.13,cz,.85,.5,bounds.front-bounds.back-1.2,'#486442');
-    for(let z=bounds.back+1;z<bounds.front-1;z+=2)snowyHedge(x,.39,z,.44,.28,1.05);
-  }
-  box(cx,.13,bounds.back+.65,bounds.right-bounds.left-1.2,.5,.85,'#486442');
-  for(let x=bounds.left+1;x<bounds.right-1;x+=2)snowyHedge(x,.39,bounds.back+.65,1.05,.28,.44);
-  for(const side of[-1,1]){
-    const a=side<0?bounds.left+.6:4.2,b=side<0?-4.2:bounds.right-.6;
-    box((a+b)/2,.13,bounds.front-.65,b-a,.5,.85,'#486442');
-    for(let x=a+.5;x<b;x+=2)snowyHedge(x,.39,bounds.front-.65,1.05,.28,.44);
-  }
+  const park=buildWinterPark(root,layout,{add,box,paved,obstacle,pools,surfaceMaterial:eveningMaterial,pavingTexture:groundTexture});
   // Soft, static pools of amber light are baked into the same cached views.
   // The doorway spill stays below the interior floor and its raised threshold.
   for(const x of[-2.8,0,2.8])pools.push({x,z:12.5,w:5.2,d:8});
@@ -226,11 +201,11 @@ export function buildExterior(root,layout,{add,box,round}){
   const glow=new T.CanvasTexture(canvas);glow.colorSpace=T.SRGBColorSpace;
   const positions=[],uvs=[];
   for(const p of pools)for(const [u,v] of[[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]){
-    positions.push(p.x+(u-.5)*p.w,.027,p.z+(v-.5)*p.d);uvs.push(u,v);
+    positions.push(p.x+(u-.5)*p.w,.051,p.z+(v-.5)*p.d);uvs.push(u,v);
   }
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
   const lightPools=new T.Mesh(geometry,new T.MeshBasicMaterial({map:glow,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
   Object.assign(lightPools.userData,{kind:'exterior',ownedMaterial:true});root.add(lightPools);
   foliage.dispose();trunk.dispose();fir.dispose();
-  return{...bounds,trees,seatingAreas:stations.length+2,season:'winter',timeOfDay:'evening',navigation:{paved,obstacles}};
+  return{...bounds,park,trees:trees+park.trees.length,seatingAreas:stations.length+park.seatingAreas,season:'winter',timeOfDay:'evening',navigation:{paved,obstacles}};
 }

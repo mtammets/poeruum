@@ -1,9 +1,9 @@
 // Website policy. The Pi keeps its separately reviewed renderer and limits.
 const MiB=1024*1024,storageKey='poeruum:mall-quality:v1';
 const profiles={
-  desktop:{pixels:[800000,1150000,1600000,2200000,3000000],cacheBytes:192*MiB,posterWidth:1024},
-  tablet:{pixels:[800000,1150000,1600000,2200000,2700000],cacheBytes:128*MiB,posterWidth:768},
-  phone:{pixels:[650000,900000,1150000,1450000,1800000],cacheBytes:96*MiB,posterWidth:768},
+  desktop:{pixels:[800000,1150000,1600000,2200000,3000000],cacheBytes:192*MiB,posterWidth:1024,artworkScale:1},
+  tablet:{pixels:[800000,1150000,1600000,2200000,2700000],cacheBytes:128*MiB,posterWidth:768,artworkScale:.75},
+  phone:{pixels:[650000,900000,1150000,1450000,1800000],cacheBytes:96*MiB,posterWidth:768,artworkScale:.5},
 };
 
 export function drawingSize(width,height,dpr,pixels,maxSize=8192){
@@ -28,7 +28,7 @@ export function createQualityPolicy({touch=false,shortEdge=800,memory=0,recovery
   let level=ceiling,revision=0,lastChange=now(),warmUntil=now()+5000,bad=0,good=0,samples=[],sum=0;
   const antialias=!lowMemory&&!recovery?.withoutAntialias;
   const snapshot=()=>({kind,level,ceiling,revision,pixels:profile.pixels[level],
-    cacheBytes:lowMemory?64*MiB:profile.cacheBytes,antialias,posterWidth:lowMemory?512:profile.posterWidth});
+    cacheBytes:lowMemory?64*MiB:profile.cacheBytes,antialias,posterWidth:lowMemory?512:profile.posterWidth,artworkScale:lowMemory?.375:profile.artworkScale});
   function reset(){samples=[];sum=0;bad=good=0;warmUntil=now()+4000;}
   return{
     get current(){return snapshot();},reset,

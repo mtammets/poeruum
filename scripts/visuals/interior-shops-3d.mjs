@@ -1,141 +1,148 @@
 /* global document */
 import * as T from '/kaubamaja3d/vendor/three.module.min.js';
+import {streetFrame} from './interior-story-layout.mjs';
 
-const clamp=n=>Math.max(0,Math.min(1,n)),ease=n=>1-(1-clamp(n))**3;
-
-// Offline artwork only: the mall plays the resulting silent film. These rooms,
-// shadows and cameras never become geometry in the visitor's mall scene.
+// Offline art only. No added shop geometry, lights or shadows run in the mall.
 export function createInteriorShops3D({brand}){
-  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
-  renderer.setSize(640,368);renderer.setPixelRatio(1);
+  const W=960,H=552,renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
+  renderer.setSize(W,H);renderer.setPixelRatio(1);
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-  const material=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.65,...extra});
-  const green=material('#184a35'),brass=material('#bc9d5a',{metalness:.65,roughness:.28}),cream=material('#e4dcc7'),walnut=material('#70543b');
-  const glass=new T.MeshPhysicalMaterial({color:'#bee2d5',transparent:true,opacity:.085,roughness:.12,metalness:.15,depthWrite:false,side:T.DoubleSide});
+  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
+  const material=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.72,...extra});
+  const brass=material('#ac9264',{metalness:.35,roughness:.45}),cream=material('#efe1c9'),oak=material('#986e45');
+  const glass=new T.MeshPhysicalMaterial({color:'#d6e5dc',transparent:true,opacity:.035,roughness:.24,depthWrite:false,side:T.DoubleSide});
   function mesh(parent,geometry,mat,x=0,y=0,z=0){const m=new T.Mesh(geometry,mat);m.position.set(x,y,z);m.castShadow=!mat.transparent;m.receiveShadow=true;parent.add(m);return m;}
   const box=(p,w,h,d,x,y,z,m)=>mesh(p,new T.BoxGeometry(w,h,d),m,x,y,z);
-  const cylinder=(p,rt,rb,h,x,y,z,m)=>mesh(p,new T.CylinderGeometry(rt,rb,h,24),m,x,y,z);
-  function textTexture(lines,{background='#123b2b',color='#f4edda',width=1024,height=256}={}){
-    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const c=canvas.getContext('2d');
-    c.fillStyle=background;c.fillRect(0,0,width,height);c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';
-    const rows=lines.split('\n'),line=height/(rows.length+1),font=Math.min(line*.84,width/(Math.max(...rows.map(s=>s.length))*.66));c.font=`800 ${font}px Archivo`;
-    rows.forEach((s,i)=>c.fillText(s,width/2,line*(i+1),width*.91));
-    const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
+  const cylinder=(p,rt,rb,h,x,y,z,m)=>mesh(p,new T.CylinderGeometry(rt,rb,h,32),m,x,y,z);
+  const palettes=[
+    {name:'KERAAMIKA',frame:'#33594b',wall:'#dfb08e',back:'#be8062',floor:'#d2b798',accent:'#355f80'},
+    {name:'MOOD',frame:'#643d45',wall:'#ead8c7',back:'#b49086',floor:'#b18b67',accent:'#ad5a49'},
+    {name:'KODU',frame:'#8c6844',wall:'#d7d9c2',back:'#6e8976',floor:'#bdab8d',accent:'#bb774c'},
+    {name:'SINU POOD',frame:brand.green,wall:'#e8e4d3',back:'#b9c9b2',floor:'#d7c8ac',accent:'#57816a'},
+  ];
+  function sign(parent,words,w,h,x,y,z,color){
+    // Texture and sign have the same aspect ratio, with no text compression.
+    const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=Math.round(1536*h/w);
+    const c=canvas.getContext('2d');let size=canvas.height*.90;
+    c.font=`700 ${size}px Archivo`;size*=Math.min(1,canvas.width*.88/c.measureText(words).width);c.font=`700 ${size}px Archivo`;
+    const m=c.measureText(words);c.textAlign='center';c.textBaseline='alphabetic';c.fillStyle=color;
+    c.fillText(words,canvas.width/2,(canvas.height+m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
+    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+    return mesh(parent,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}),x,y,z);
   }
-  function sign(parent,words,w,h,x,y,z,options){
-    box(parent,w+.16,h+.16,.17,x,y,z-.11,brass);
-    const m=new T.MeshBasicMaterial({map:textTexture(words,options)});return mesh(parent,new T.PlaneGeometry(w,h),m,x,y,z);
-  }
-  const tiles=document.createElement('canvas');tiles.width=tiles.height=512;const tc=tiles.getContext('2d');
-  for(let y=0;y<8;y++)for(let x=0;x<8;x++){tc.fillStyle=(x+y)%2?'#b4ae98':'#d0c8b3';tc.fillRect(x*64,y*64,64,64);tc.strokeStyle='#7e8370';tc.lineWidth=1.3;tc.strokeRect(x*64,y*64,64,64);}
-  const floorTexture=new T.CanvasTexture(tiles);floorTexture.colorSpace=T.SRGBColorSpace;floorTexture.wrapS=floorTexture.wrapT=T.RepeatWrapping;floorTexture.repeat.set(2,2);floorTexture.anisotropy=8;
-  const floor=material('#ffffff',{map:floorTexture,roughness:.38});
   function plant(parent,x,z,size=1){
-    cylinder(parent,.28*size,.21*size,.5*size,x,.25*size,z,material('#bfae8a'));
-    for(let i=0;i<9;i++){
-      const a=i*2.4,py=(.6+i*.09)*size;
-      const leaf=mesh(parent,new T.SphereGeometry(1,12,8),material(i%2?'#3e6e45':'#6d8a4c'),x+Math.cos(a)*size*.23,py,z+Math.sin(a)*size*.19);
-      leaf.scale.set(size*.13,size*.38,size*.075);leaf.rotation.z=Math.sin(a)*.65;leaf.rotation.y=a;
+    cylinder(parent,.28*size,.23*size,.55*size,x,.275*size,z,material('#b99872'));
+    const leafMat=material('#3d7050');
+    for(let i=0;i<7;i++){
+      const a=i*2.4,leaf=mesh(parent,new T.SphereGeometry(1,16,12),leafMat,x+Math.cos(a)*size*.20,(.70+i*.09)*size,z+Math.sin(a)*size*.15);
+      leaf.scale.set(size*.17,size*.40,size*.085);leaf.rotation.z=Math.sin(a)*.5;leaf.rotation.y=a;
     }
   }
-  function vase(parent,x,y,z,size,color){
-    const points=[[.26,0],[.36,.15],[.40,.38],[.32,.67],[.14,.86],[.14,1]].map(([r,h])=>new T.Vector2(r*size,h*size));
-    mesh(parent,new T.LatheGeometry(points,32),material(color,{roughness:.3}),x,y,z);
+  function vase(parent,x,y,z,size,color,round=false){
+    const profile=round?[[.25,0],[.5,.15],[.55,.5],[.4,.85],[.22,1],[.22,1.08]]:[[.28,0],[.36,.1],[.38,.50],[.29,.82],[.18,.96],[.18,1.12]];
+    mesh(parent,new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r*size,h*size)),40),material(color,{roughness:.32}),x,y,z);
   }
-  function lamp(parent,x,z){
-    cylinder(parent,.28,.34,.08,x,.04,z,brass);cylinder(parent,.035,.035,2.1,x,1.05,z,brass);
-    cylinder(parent,.34,.56,.58,x,2.28,z,cream);
-    const light=new T.PointLight('#ffe3b2',9,4,2);light.position.set(x,1.96,z);parent.add(light);
-  }
-  function chair(parent,x,z,turn=0){
+  function chair(parent,x,z,turn,color){
     const g=new T.Group();g.position.set(x,0,z);g.rotation.y=turn;parent.add(g);
-    for(const a of[-.36,.36])for(const b of[-.33,.33])cylinder(g,.035,.045,.58,a,.29,b,walnut);
-    box(g,.95,.18,.9,0,.62,0,material('#b38468'));
-    const back=box(g,.95,.76,.14,0,1.06,-.4,material('#b38468'));back.rotation.x=-.12;
-    for(const a of[-.48,.48])box(g,.12,.16,.92,a,.88,0,walnut);
+    for(const a of[-.48,.48])for(const b of[-.4,.4])cylinder(g,.05,.06,.65,a,.325,b,oak);
+    box(g,1.3,.24,1.2,0,.72,0,material(color));const back=box(g,1.3,1.05,.24,0,1.32,-.5,material(color));back.rotation.x=-.14;
+    for(const x of[-.68,.68])box(g,.14,.16,1.2,x,1.12,0,oak);
   }
-  function outfit(parent,x,z,color){
-    const shape=new T.Shape();shape.moveTo(-.12,.56);shape.lineTo(-.4,.4);shape.lineTo(-.53,.03);shape.lineTo(-.32,-.05);shape.lineTo(-.23,.20);shape.lineTo(-.28,-.75);shape.lineTo(.28,-.75);shape.lineTo(.23,.20);shape.lineTo(.32,-.05);shape.lineTo(.53,.03);shape.lineTo(.4,.4);shape.lineTo(.12,.56);shape.closePath();
-    mesh(parent,new T.ExtrudeGeometry(shape,{depth:.10,bevelEnabled:true,bevelSize:.035,bevelThickness:.03,bevelSegments:2,steps:1}),material(color),x,2.0,z);
-    cylinder(parent,.014,.014,.35,x,2.62,z+.05,brass);
+  function outfit(parent,x,z,color,long=false){
+    const shape=new T.Shape(),bottom=long?-1.1:-.75;
+    shape.moveTo(-.12,.56);shape.lineTo(-.4,.4);shape.lineTo(-.57,.0);shape.lineTo(-.34,-.1);shape.lineTo(-.23,.20);shape.lineTo(-.36,bottom);shape.lineTo(.36,bottom);shape.lineTo(.23,.20);shape.lineTo(.34,-.1);shape.lineTo(.57,0);shape.lineTo(.4,.4);shape.lineTo(.12,.56);shape.closePath();
+    mesh(parent,new T.ExtrudeGeometry(shape,{depth:.13,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:3,steps:1}),material(color),x,2.4,z);
+    cylinder(parent,.022,.022,.5,x,3.15,z+.04,brass);
+  }
+  function arch(parent,x,y,z,w,h,mat){
+    const shape=new T.Shape(),r=w/2;shape.moveTo(-r,0);shape.lineTo(r,0);shape.lineTo(r,h-r);shape.absarc(0,h-r,r,0,Math.PI,false);shape.lineTo(-r,0);
+    return mesh(parent,new T.ShapeGeometry(shape,48),mat,x,y,z);
   }
   function sceneFor(kind){
-    const scene=new T.Scene();scene.background=new T.Color('#10291f');scene.add(new T.HemisphereLight('#edf4e5','#303c2a',1.45));
-    const key=new T.DirectionalLight('#fff0d3',3.3);key.position.set(-4,8,7);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-9;key.shadow.camera.right=9;key.shadow.camera.top=9;key.shadow.camera.bottom=-5;key.shadow.normalBias=.018;scene.add(key);
-    const warm=new T.PointLight('#ffdf9a',42,17,2);warm.position.set(1,4.6,-4.4);scene.add(warm);
-    const cool=new T.PointLight('#c3eadb',16,11,2);cool.position.set(-4,3,-1.7);scene.add(cool);
-    const camera=new T.PerspectiveCamera(49,640/368,.1,80);
-    box(scene,22,.20,25,0,-.12,-6,floor);
-    box(scene,10.2,5.7,.35,0,2.85,-8.4,cream);
-    box(scene,.35,5.7,9,-5.1,2.85,-4.2,cream);box(scene,.35,5.7,9,5.1,2.85,-4.2,cream);
-    box(scene,10.4,.2,9,0,5.65,-4.2,green);
-    // Receding ceiling ribs and light wells establish a deep vanishing point.
-    for(const z of[-1.3,-3.6,-5.9,-8]){
-      box(scene,10.1,.10,.12,0,5.44,z,brass);
-      box(scene,2.8,.04,.16,0,5.39,z,new T.MeshBasicMaterial({color:'#fff1ce'}));
-    }
-    for(const x of[-5,-1.75,1.75,5]){box(scene,.25,4.6,.45,x,2.3,.03,green);box(scene,.035,4.35,.49,x-.08,2.25,.04,brass);}
-    box(scene,10.4,1.15,.62,0,5.02,0,green);box(scene,10.4,.07,.68,0,4.43,.04,brass);box(scene,10.4,.07,.68,0,5.59,.04,brass);
-    sign(scene,['SINU LUGU','SINU STIIL','SINU IDEE','SINU POOD'][kind],8.4,.59,0,5.02,.34,{color:kind===3?brand.yellow:'#efe8d5'});
-    for(const x of[-3.38,3.38]){
-      mesh(scene,new T.PlaneGeometry(3.0,4.15),glass,x,2.2,.12);
-      box(scene,3.05,.13,.5,x,.11,.08,green);
-      const shine=mesh(scene,new T.PlaneGeometry(.035,3.65),new T.MeshBasicMaterial({color:'#f4fff5',transparent:true,opacity:.22,depthWrite:false}),x+.65,2.35,.14);shine.rotation.z=-.3;
-    }
-    const doors=[];
-    for(const side of[-1,1]){
-      const pivot=new T.Group();pivot.position.set(side*1.68,.04,.18);scene.add(pivot);doors.push({pivot,side});
-      const cx=-side*.81;
-      for(const x of[0,-side*1.62])box(pivot,.065,4.27,.14,x,2.135,0,brass);
-      for(const y of[.06,4.21])box(pivot,1.64,.075,.14,cx,y,0,brass);
-      mesh(pivot,new T.PlaneGeometry(1.54,4.1),glass,cx,2.13,.02);
-      cylinder(pivot,.033,.033,.64,-side*1.4,1.95,.16,brass);
-    }
+    const p=palettes[kind],frame=material(p.frame),wall=material(p.wall),floor=material(p.floor,{roughness:.78});
+    const scene=new T.Scene();scene.background=new T.Color('#06130e');scene.add(new T.HemisphereLight('#f5eee0','#494b40',1.8));
+    const key=new T.DirectionalLight('#fff0d4',2.4);key.position.set(-5,9,10);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.autoUpdate=false;key.shadow.needsUpdate=true;key.shadow.camera.left=-8;key.shadow.camera.right=8;key.shadow.camera.top=9;key.shadow.camera.bottom=-5;key.shadow.normalBias=.025;key.shadow.bias=-.0002;scene.add(key);
+    const fill=new T.DirectionalLight('#e7ede5',.7);fill.position.set(6,5,4);scene.add(fill);
+    const warm=new T.PointLight('#ffe3b5',16,15,2);warm.position.set(0,4.7,-3.3);scene.add(warm);
+    const camera=new T.PerspectiveCamera(43,W/H,.1,80);
+    box(scene,11,.16,10,0,-.1,-3.8,floor);
+    box(scene,10.2,5.7,.3,0,2.85,-7.3,material(p.back));
+    box(scene,.24,5.7,7.4,-5.05,2.85,-3.65,wall);box(scene,.24,5.7,7.4,5.05,2.85,-3.65,wall);
+    box(scene,10.3,.18,7.4,0,5.66,-3.65,wall);
+    // Broad, fixed seams replace the small high-contrast checkerboard floor.
+    const seam=material(new T.Color(p.floor).multiplyScalar(.90));
+    for(const z of[-1.5,-4,-6.5])box(scene,10,.012,.025,0,.001,z,seam);
+    if(kind===1||kind===2)for(const x of[-3.4,-1.7,0,1.7,3.4])box(scene,.022,.012,7.2,x,.005,-3.5,seam);
+    box(scene,10.5,.95,.5,0,5.08,0,frame);box(scene,10.5,.055,.55,0,4.60,.025,brass);
+    for(const x of[-5.08,5.08])box(scene,.24,4.6,.5,x,2.3,.04,frame);
+    sign(scene,p.name,9.3,.81,0,5.08,.27,kind===3?brand.yellow:'#f3eddf');
+    box(scene,10.5,.14,.64,0,.02,.1,frame);
+    const doorX=kind===1?-3.8:3.8,join=kind===1?-2.65:2.65;
+    box(scene,.12,4.6,.3,join,2.3,.1,frame);
+    const paneX=kind===1?1.18:-1.18;
+    mesh(scene,new T.PlaneGeometry(7.55,4.3),glass,paneX,2.27,.14);
+    const pivot=new T.Group();pivot.position.set(doorX-1.10,.08,.2);scene.add(pivot);
+    for(const x of[0,2.2])box(pivot,.08,4.3,.13,x,2.15,0,frame);
+    for(const y of[.02,4.28])box(pivot,2.2,.08,.13,1.1,y,0,frame);
+    mesh(pivot,new T.PlaneGeometry(2.12,4.2),glass,1.1,2.15,.015);cylinder(pivot,.045,.045,.62,1.97,1.95,.13,brass);
+    pivot.traverse(obj=>{if(obj.isMesh)obj.castShadow=false;});
     const props=new T.Group();scene.add(props);
-    // Plinths and merchandise occupy different depths; their shadows stay physical.
     if(kind===0){
-      for(const [x,z,h]of[[-3.0,-2.4,.75],[2.9,-4.0,1.2],[-1.8,-6.2,.9]]){
-        cylinder(props,.76,.85,h,x,h/2,z,green);cylinder(props,.80,.80,.08,x,h+.04,z,cream);
-        vase(props,x-.16,h+.08,z,.95,'#d7c6a6');vase(props,x+.38,h+.08,z+.12,.48,'#678e74');
+      arch(props,-1.35,.2,-7.10,5.0,4.9,material('#efd5b5'));
+      for(const [x,z,h,size,color]of[[-2.8,-1.7,1.1,1.30,p.accent],[-.2,-2.5,.65,1.05,'#c67a54'],[2,-4.8,1.45,.8,'#ebd1a1']]){
+        cylinder(props,.85,.85,h,x,h/2,z,material('#d4ad85'));cylinder(props,.88,.88,.10,x,h+.05,z,cream);vase(props,x,h+.10,z,size,color,true);
       }
-      for(const y of[1.2,2.4,3.6]){box(props,5,.12,.65,0,y,-7.9,walnut);for(let i=0;i<4;i++)vase(props,-1.65+i*1.1,y+.06,-7.8,.52+(i%2)*.14,i%2?'#e1d1b3':'#738a67');}
+      for(const y of[1.7,3.1]){box(props,4,.12,.65,-1.35,y,-6.8,oak);vase(props,-2.35,y+.06,-6.75,.72,'#3f6b83');vase(props,-.35,y+.06,-6.75,.85,'#d9b27b');}
     }else if(kind===1){
-      for(const z of[-3,-6.7]){
-        for(const x of[-3.6,-.7])cylinder(props,.035,.035,3,x,1.5,z,brass);
-        box(props,3.0,.07,.07,-2.15,3,z,brass);
-        for(let i=0;i<3;i++)outfit(props,-3.1+i*.92,z,['#c1ad8e','#697d62','#ac795e'][i]);
-      }
-      box(props,2.8,.9,1.7,2.5,.45,-3.2,green);box(props,2.9,.12,1.8,2.5,.96,-3.2,cream);
-      for(let i=0;i<3;i++)box(props,.68,.12,.72,1.65+i*.8,1.1,-3.2,material(['#c6bda8','#667f69','#ac795e'][i]));
+      arch(props,1.4,.3,-7.1,3.8,4.9,material('#f0e2d3'));
+      for(const x of[-1.5,3.5])cylinder(props,.055,.055,3.6,x,1.8,-3.1,brass);
+      box(props,5.05,.09,.09,1,3.6,-3.1,brass);
+      for(let i=0;i<4;i++)outfit(props,-.9+i*1.15,-3.1,['#bd6e53','#d5ba95','#3f5b50','#74464d'][i],i%2===0);
+      box(props,4.3,.75,1.5,1.1,.375,-1.2,material('#a47760'));box(props,4.4,.12,1.6,1.1,.81,-1.2,cream);
+      for(let i=0;i<3;i++)box(props,.85,.20,.8,-.25+i*1.35,1.0,-1.2,material(['#eee0ca','#b35e45','#405f51'][i]));
     }else if(kind===2){
-      box(props,6,.035,4.6,0,.015,-4.5,material('#ab8265'));
-      chair(props,-2,-3.7,.28);chair(props,1.8,-5.1,-.38);
-      cylinder(props,1.03,1.03,.12,.2,.75,-3.8,cream);cylinder(props,.16,.28,.71,.2,.36,-3.8,walnut);
-      vase(props,.2,.82,-3.8,.62,'#72957b');lamp(props,3.2,-4.7);lamp(props,-3.3,-6.8);
-      sign(props,'SINU\nIDEE',3.7,2.4,.7,3.1,-8.17,{width:768,height:512});
+      box(props,6.6,.03,4.5,-.4,.015,-3.7,material('#b68a65'));
+      chair(props,-2.35,-2.2,.18,'#c67b4c');chair(props,.25,-4.4,-.25,'#e1cf9f');
+      cylinder(props,1.0,1.0,.13,-.3,.82,-2.1,oak);cylinder(props,.35,.45,.75,-.3,.375,-2.1,oak);vase(props,-.3,.90,-2.1,.60,'#4c7467');
+      cylinder(props,.045,.045,2.5,2.5,1.25,-3.7,brass);cylinder(props,.6,.85,.8,2.5,2.85,-3.7,cream);
+      box(props,3.8,2.6,.12,-1.3,3.4,-7.1,material('#cbb58a'));mesh(props,new T.CircleGeometry(.80,48),material('#af6a45'),-1.4,3.5,-7.02);
     }else{
-      // An inviting empty shop: the viewer can imagine their own business here.
-      sign(props,'SINU\nPOOD',5.5,3.2,0,2.9,-8.15,{color:brand.yellow,width:1024,height:640});
-      box(props,3.5,.8,1.7,0,.4,-5.7,green);box(props,3.65,.1,1.82,0,.85,-5.7,cream);
-      plant(props,-3.4,-5.7,2.0);plant(props,3.5,-3.6,1.6);
+      arch(props,0,.15,-7.10,5.7,5.1,material('#d4deca'));
+      box(props,3.5,.95,1.5,-.7,.475,-4.8,frame);box(props,3.65,.12,1.65,-.7,1.01,-4.8,cream);
+      plant(props,-3.2,-3.3,1.9);plant(props,2.6,-5.8,1.8);
     }
-    plant(props,-3.9,-1.7,1.25);plant(props,4,-6.9,1.4);
-    const shutters=[];
-    for(const side of[-1,1]){const g=new T.Group();scene.add(g);box(g,5.45,6.1,.3,0,2.9,.62,green);box(g,.05,5.7,.35,-side*2.58,2.9,.65,brass);shutters.push({g,side});}
-    const buffer=document.createElement('canvas');buffer.width=640;buffer.height=368;
-    return{scene,camera,doors,props,shutters,buffer};
+    if(kind!==3)plant(props,kind===1?-3.7:4,-5.6,1.6);
+    // Stable architectural paths line up with the completed 3D façade.
+    const outlines=[],loop=points=>{for(let i=1;i<points.length;i++)outlines.push([points[i-1],points[i]]);};
+    const rect=(x0,y0,x1,y1,z)=>loop([[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],[x0,y0,z]]);
+    rect(-5.2,.02,5.2,5.55,.28);rect(-5.05,4.6,5.05,5.55,.3);rect(-4.9,.12,4.9,4.5,.2);
+    loop([[join,.12,.25],[join,4.5,.25]]);rect(doorX-1.1,.12,doorX+1.1,4.4,.26);
+    rect(-4.9,.10,4.9,5.5,-7.1);
+    for(const x of[-4.9,4.9])for(const y of[.1,4.5])loop([[x,y,.2],[x,y,-7.1]]);
+    props.updateMatrixWorld(true);
+    props.traverse(obj=>{
+      const p=obj.geometry?.parameters;if(obj.geometry?.type!=='BoxGeometry'||p.width<1.2||p.height<.3)return;
+      const edges=new T.EdgesGeometry(obj.geometry),a=edges.attributes.position;
+      for(let i=0;i<a.count;i+=2)outlines.push([new T.Vector3().fromBufferAttribute(a,i).applyMatrix4(obj.matrixWorld).toArray(),new T.Vector3().fromBufferAttribute(a,i+1).applyMatrix4(obj.matrixWorld).toArray()]);edges.dispose();
+    });
+    const buffer=document.createElement('canvas');buffer.width=W;buffer.height=H;
+    return{scene,camera,pivot,buffer,outlines};
   }
-  const rooms=[0,1,2,3].map(sceneFor);
+  const rooms=[0,1,2,3].map(sceneFor),project=new T.Vector3();
   return{render(t){
-    for(let i=0;i<rooms.length;i++){
-      const r=rooms[i],open=ease((t-.35-i*.17)/2.3),furnish=ease((t-2.6-i*.12)/2.4),door=ease((t-6-i*.15)/2.3),travel=ease((t-3.5)/9);
-      for(const{g,side}of r.shutters)g.position.x=side*(2.70+open*6.4);
-      r.props.position.z=-(1-furnish)*3.2;r.props.position.y=-(1-furnish)*.6;
-      for(const{pivot,side}of r.doors)pivot.rotation.y=side*door*1.42;
-      const sway=Math.sin((t/24)*Math.PI*1.2+i*.7)*.78;
-      r.camera.position.set(sway,3.15-travel*.38,8.0-travel*1.8);r.camera.lookAt(-sway*.20,2.62,-3.6);
-      renderer.render(r.scene,r.camera);r.buffer.getContext('2d').drawImage(renderer.domElement,0,0);
+    const f=streetFrame(t);
+    for(const r of rooms){
+      r.pivot.rotation.y=f.door*.72;
+      r.camera.position.set(.13*f.camera,2.82,8.65-f.camera*.16);r.camera.lookAt(0,2.78,-3.5);r.camera.updateMatrixWorld();
+      const c=r.buffer.getContext('2d');c.fillStyle='#06130e';c.fillRect(0,0,W,H);
+      if(f.material>0){renderer.render(r.scene,r.camera);c.globalAlpha=f.material;c.drawImage(renderer.domElement,0,0);c.globalAlpha=1;}
+      if(f.material<1){
+        const segments=r.outlines.map(pair=>pair.map(p=>{project.set(...p).project(r.camera);return[(project.x+1)*W/2,(1-project.y)*H/2];}));
+        let remaining=segments.reduce((n,[a,b])=>n+Math.hypot(b[0]-a[0],b[1]-a[1]),0)*f.sketch;
+        c.save();c.globalAlpha=1-f.material;c.strokeStyle='#d8c8a9';c.lineWidth=2.8;c.lineCap='round';c.lineJoin='round';c.beginPath();
+        for(const[a,b]of segments){const length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(remaining<=0)break;const progress=Math.min(1,remaining/Math.max(.001,length));c.moveTo(...a);c.lineTo(a[0]+(b[0]-a[0])*progress,a[1]+(b[1]-a[1])*progress);remaining-=length;}
+        c.stroke();c.restore();
+      }
     }
     return rooms.map(r=>r.buffer);
   }};

@@ -8,8 +8,8 @@ import {browsingGaze} from './mall-browsing.js';
 import {staffPose} from './mall-staff.js';
 export function createPeople(scene,max=256){
   const material=new T.MeshLambertMaterial({color:'#ffffff'});
-  const geometry={ball:new T.SphereGeometry(1,12,8),limb:new T.CapsuleGeometry(.16,.3,3,8),box:new RoundedBoxGeometry(1,1,1,2,.15),smile:new T.TorusGeometry(.058,.012,4,9,Math.PI)};
-  const counts={ball:22,limb:12,box:30,smile:1},meshes={};
+  const geometry={ball:new T.SphereGeometry(1,12,8),limb:new T.CapsuleGeometry(.16,.3,3,8),box:new RoundedBoxGeometry(1,1,1,2,.15),smile:new T.TorusGeometry(.058,.012,4,9,Math.PI),cup:new T.CylinderGeometry(1,.93,1,12),cupHandle:new T.TorusGeometry(1,.23,6,12)};
+  const counts={ball:22,limb:12,box:30,smile:1,cup:2,cupHandle:1},meshes={};
   for(const key of Object.keys(geometry)){const m=new T.InstancedMesh(geometry[key],material,max*counts[key]);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;scene.add(m);meshes[key]=m;}
   const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;const ctx=shadowCanvas.getContext('2d');const gradient=ctx.createRadialGradient(32,32,1,32,32,30);gradient.addColorStop(0,'rgba(24,32,35,.29)');gradient.addColorStop(1,'rgba(24,32,35,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);
   const shadow=new T.InstancedMesh(new T.PlaneGeometry(1.7,1.7),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}),max);shadow.frustumCulled=false;scene.add(shadow);
@@ -85,15 +85,20 @@ export function createPeople(scene,max=256){
       head('ball',0,1.535,.29,.056,.055,.054,skin);
       head('smile',0,1.455,.264,1,1,1,'#945d49',0,Math.PI);
       piece('box',0,1.1,.177,.025,.38,.028,a.builder?'#fff5b4':'#e5dbc9');
+      if(a.staff==='barista'){piece('box',0,.91,.18,.4,.52,.045,'#31584c');for(const side of[-1,1])piece('box',side*.17,1.23,.17,.055,.25,.03,'#31584c');}
       if(staff){
         piece('box',-.17,1.19,.19,.15,.075,.025,'#e3cf9b');
         if(staff.tray){
-          piece('box',0,.91,.18,.4,.52,.045,'#31584c');
-          for(const side of[-1,1])piece('box',side*.17,1.23,.17,.055,.25,.03,'#31584c');
           piece('box',0,1.065,.51,.64,.035,.43,'#927654');
           for(const x of[-.16,.16]){piece('ball',x,1.12,.52,.09,.075,.09,'#f1e4c9');piece('box',x,1.21,.52,.12,.17,.12,'#e9dcc0');piece('box',x,1.3,.52,.09,.008,.09,'#71543b');}
-        }else{
+        }else if(staff.clipboard){
           piece('box',-.03,1.035,.365,.36,.33,.045,'#9b7952',-.16);piece('box',-.03,1.045,.395,.29,.26,.008,'#e5dbc6',-.16);
+        }
+        if(staff.cup){
+          const c=staff.cup,tilt=c.tilt||0;
+          piece('cup',c.x,c.y,c.z,.09,.16,.09,'#f4f2e9',tilt);
+          piece('cup',c.x,c.y+Math.cos(tilt)*.082,c.z+Math.sin(tilt)*.082,.074,.005,.074,c.fill>0?'#62452e':'#ac9e84',tilt);
+          piece('cupHandle',c.x+.105,c.y,c.z,.045,.055,.045,'#f4f2e9',tilt);
         }
       }else if(cleaning){
         head('ball',0,1.86,-.025,.32,.17,.285,'#374f46');

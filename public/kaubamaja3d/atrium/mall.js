@@ -1,3 +1,5 @@
+import {createLedRest} from './mall-led-rest.js';
+import {exteriorLedView} from './mall-led-view.js';
 import {LivePopulation} from './live-population.js';
 import {makeBuildingLayout,validBuilding} from './mall-building.js';
 import {browsingWalkable} from './mall-leisure.js';
@@ -5,9 +7,11 @@ import {sceneSignature,refreshCatalogMetadata} from './mall-catalog.js';
 import {upperWalkingShots} from './mall-upper-shots.js';
 import {createMallRenderer} from './mall-renderer.js';
 import {createWebQuality} from './mall-quality.js';
+import {nextFrameDeadline} from './mall-frame-clock.js';
+import {yieldToBrowser} from './mall-media.js';
 import {buildInterior} from './mall-interior.js';
 import {createPeople} from './mall-people.js';
-import {makeLayout,toWorld,toLocal,prepareNavigation} from './mall-layout.js';
+import {makeLayout,toWorld,toLocal,prepareNavigation,walkable} from './mall-layout.js';
 import {MallSimulation} from './mall-simulation.js';
 import {createCounterReadings} from './mall-counters.js';
 import {ActivityDirector} from './mall-director.js';
@@ -26,7 +30,7 @@ import {actorIntersectsFrame} from './mall-entrance-framing.js';
 import {MallStaff} from './mall-staff.js';
 import {MallInterludes} from './mall-interludes.js';
 
-const stage=createMallRenderer(document.getElementById('screen'),{quality:createWebQuality()}),people=createPeople(stage.life);
+const stage=createMallRenderer(document.getElementById('screen'),{quality:createWebQuality()}),people=createPeople(stage.life),ledRest=createLedRest();
 // Public website views do not connect to a provisioned Siirus/Pi device.
 const audio={activate:async()=>{},toggle(){},moment(){},update(){},state:{enabled:false}};
 const params=new URLSearchParams(location.search),testMode=false,preview=false;
@@ -69,7 +73,7 @@ function moment(e){audio.moment(e);director.moment(e,time);}
 const onScreen=a=>actorIntersectsFrame((x,y,z)=>stage.project(x,y,z),a);
 const simulation=new MallSimulation(layout,moment,{cafe:true,canAppear:a=>!onScreen(a),canRetire:a=>!onScreen(a)});
 const caretaker=new MallCaretaker();
-const houseStaff=new MallStaff({canRelocate:a=>!onScreen(a)});
+const houseStaff=new MallStaff({canRelocate:a=>!onScreen(a),lift:simulation.lift});
 const cleaningRobot=new MallCleaningRobot(),robotView=createCleaningRobot(stage.life);
 simulation.ambientObstacles=[cleaningRobot.actor];
 async function apply(data){
@@ -78,9 +82,10 @@ async function apply(data){
   if(next!==signature&&!rebuilding){
     rebuilding=true;
     try{
-      const nextLayout=makeBuildingLayout(buildingPlan,data.stores),nextDoors=await buildInterior(stage,nextLayout);
-      prepareNavigation(nextLayout);prepareNavigation(nextLayout,browsingWalkable,[.56]);
-      doors?.dispose();doors=nextDoors;layout=nextLayout;counters=createCounterReadings(layout);counters.refresh(counts);cleaningRobot.setLayout(layout);houseStaff.setLayout(layout);simulation.ambientObstacles=[cleaningRobot.actor,...houseStaff.actors];simulation.setLayout(layout);caretaker.setLayout(layout);robotView.draw(cleaningRobot.actor);signature=next;
+      const nextLayout=makeBuildingLayout(buildingPlan,data.stores),nextDoors=await buildInterior(stage,nextLayout,ledRest);
+      for(const radius of[.56,.64]){prepareNavigation(nextLayout,walkable,[radius]);await yieldToBrowser();}
+      prepareNavigation(nextLayout,browsingWalkable,[.56]);await yieldToBrowser();
+      doors?.dispose();doors=nextDoors;layout=nextLayout;counters=createCounterReadings(layout);counters.refresh(counts);cleaningRobot.setLayout(layout);houseStaff.setLayout(layout);simulation.ambientObstacles=[cleaningRobot.actor,...houseStaff.actors,...(layout.info?[layout.info.attendant]:[])];simulation.setLayout(layout);caretaker.setLayout(layout);robotView.draw(cleaningRobot.actor);signature=next;
       if(!ready){
         stage.setShot(hero());for(const shot of[hero(),hero(-1),entry(),entranceShot(compact(),-1),welcomeShot(),welcomeShot(-1),walking({x:-4,z:5,path:[{x:-8,z:-4}],seed:1}),walking({x:4,z:5,path:[{x:8,z:-4}],seed:1})].filter(Boolean)){await stage.prime(shot);}
         people.draw([{x:0,z:4,angle:0,scale:1.45,seed:1,walked:0,moving:false,phase:'in_store'}],0);doors.update(simulation,0);await stage.prepare();people.draw([],0);
@@ -91,6 +96,7 @@ async function apply(data){
     }finally{rebuilding=false;}
   }
   refreshCatalogMetadata(layout,data.stores);
+  doors?.refreshProducts();
   if(liveActivity)livePopulation.update(liveActivity,Date.now(),new Set(layout.shops.filter(s=>s.status==='open').map(s=>s.id)));
   if(externalTest)simulation.observe(data);
 }
@@ -116,9 +122,12 @@ window.addEventListener('message',event=>{
     liveActivity=data.activity;livePopulation.update(liveActivity,Date.now(),new Set(layout.shops.filter(s=>s.status==='open').map(s=>s.id)));lastLiveTick=-1;
   }
   if(data?.type==='mall:playback'){
-    if(hostActive!==(data.active===true)||paused!==(data.paused===true))stage.resetTiming();
-    hostActive=data.active===true;paused=data.paused===true;
-    last=performance.now();nextFrame=last;
+    // Activity refreshes repeat this state. Only a real playback transition
+    // may reset the clock, otherwise faster presence polls interrupt motion.
+    if(hostActive!==(data.active===true)||paused!==(data.paused===true)){
+      stage.resetTiming();hostActive=data.active===true;paused=data.paused===true;
+      last=performance.now();nextFrame=last;
+    }
   }
 });
 stage.renderer.domElement.addEventListener('webglcontextlost',()=>notify('mall:error'));
@@ -256,7 +265,7 @@ function directCamera(force=false){
   }
   const candidates=simulation.people.filter(a=>!a.screenExitComplete&&!(a.phase==='leaving'&&a.z>26&&!onScreen(a)));
   const protect=visible&&(visible.transport||['settling','rising','packing','cafe_settling','cafe_rising'].includes(visible.phase)||director.productHold?.id===visible.id&&time<director.productHold.until);
-  if(interludes.update(stage,sceneryShots(layout,stage.aspect).filter(s=>s.space==='exterior'),candidates,time,{
+  if(interludes.update(stage,sceneryShots(layout,stage.aspect).filter(s=>s.space==='exterior'&&!s.rare),candidates,time,{
     subject:visible,queued:simulation.waiting.size>0,protectedAction:protect,
     canStart:!force&&editor.age>=6&&visible&&holdsAction(stage,stage.shot,visible,5),
     returnTo:()=>{
@@ -311,17 +320,15 @@ function advanceWorld(dt){
   houseStaff.advance(dt,simulation.people,[cleaningRobot.actor]);cleaningRobot.advance(dt,[...simulation.people,...houseStaff.actors]);
 }
 function frame(now){
-  requestAnimationFrame(frame);doors?.setPlayback(!document.hidden&&hostActive&&!paused);if(document.hidden||!hostActive||(paused&&presented&&!stage.needsFrame)){last=now;return;}if(now<nextFrame-1)return;
-  // A late frame must not trigger an immediate catch-up render and fill the
-  // GPU queue again. Movement still uses the actual elapsed time.
-  nextFrame=now+1000/30;
+  requestAnimationFrame(frame);ledRest.setPlayback(!document.hidden&&hostActive&&!paused);doors?.setPlayback(!document.hidden&&hostActive&&!paused);if(document.hidden||!hostActive||(paused&&presented&&!stage.needsFrame&&!ledRest.needsFrame)){last=now;nextFrame=now;return;}
+  const deadline=nextFrameDeadline(now,nextFrame);if(deadline===null)return;nextFrame=deadline;
   const elapsed=now-last,dt=Math.min(.16,elapsed/1000);last=now;if(!ready||rebuilding)return;
   if(!presented){stage.prepareNext();if(!stage.render())return;if(++warmFrames>=3){presented=true;frameTimes.length=0;last=performance.now();nextFrame=last;fpsStart=last;frames=0;document.getElementById('curtain').classList.add('ready');notify('mall:ready');sendAcoustics();}return;}
   const frameStarted=performance.now();
   frameTimes.push(elapsed);if(frameTimes.length>300)frameTimes.shift();
   if(!paused){time+=dt;liveTick();advanceWorld(dt);}
   if(!paused)directCamera();else if(editor.plan||scenery.forced)directCamera(true);
-  stage.prepareNext(elapsed,performance.now()-frameStarted);doors?.update(simulation,paused?0:dt,time);if(now-lastCountCheck>1000){counters?.refresh();lastCountCheck=now;}
+  stage.prepareNext(elapsed,performance.now()-frameStarted);ledRest.update(paused?0:dt,{interior:!exteriorLedView(stage.shot)});doors?.update(simulation,paused?0:dt,time);if(now-lastCountCheck>1000){counters?.refresh();lastCountCheck=now;}
   const actors=visiblePeople(),staff=[caretaker.actor,layout.info?.attendant,...houseStaff.actors].filter(a=>{if(!a)return false;const p=stage.project(a.x,(a.floorHeight??0)+1.4,a.z);return p.z>=-1&&p.z<=1&&Math.abs(p.x)<1.55&&Math.abs(p.y)<1.7;});
   people.draw([...actors,...staff],time);
   robotView.draw(cleaningRobot.actor);
@@ -348,11 +355,16 @@ Object.defineProperty(window.__atrium,'panorama',{get:()=>doors?.panorama});
 Object.defineProperty(window.__atrium,'totems',{get:()=>doors?.totems});
 Object.defineProperty(window.__atrium,'scenery',{get:()=>scenery.state});
 Object.defineProperty(window.__atrium,'staff',{get:()=>houseStaff.state});
+Object.defineProperty(window.__atrium,'staffCoffee',{get:()=>houseStaff.coffee?.state});
 Object.defineProperty(window.__atrium,'interludes',{get:()=>interludes.state});
 if(testMode)window.__mallTest={cameraOptions(){const a=simulation.actors.get(editor.subjectId)||simulation.people[0];return a?coverageShots(activityShots(a)).map(shot=>({grammar:cutGrammar(stage.shot,shot,measureShot(stage.shot,a,stage.aspect,stage.diagnostics.framing),measureShot(shot,a,stage.aspect)),holds:holdsAction(stage,shot,a,5),id:shot.id,ready:stage.hasShot(shot),now:assessShot(stage,shot,a),future:assessShot(stage,shot,forecast(a,3.4))})):[];},cafe(id){const a=simulation.actors.get(id);return a?simulation.cafe.visit(a):false;},upper(id){const a=simulation.actors.get(id);return a?simulation.cafe.visit(a,{tour:true}):false;},work(variant=0){const a=simulation.people.find(a=>a.phase==='working');if(a){manual=true;stage.setShot(buildingShot(a.targetShop,variant,compact()));}},recordCuts(value=true){captureCuts=value;},get cutFrames(){return cutFrames;},async feed(data){externalTest=true;await apply({...data,state:'live'});},pause(value=true){paused=value;},advance(seconds){for(let i=0;i<seconds*30;i++){time+=1/30;liveTick();advanceWorld(1/30);}},shot(id){manual=true;const s=layout.shops.find(s=>s.id===id||'inside:'+s.id===id);stage.setShot(s?(id.startsWith('inside:')?inside(s):shopView(s)):id==='cafe'?cafeShot(compact()):id==='escalators'?escalatorShot(compact()):id==='entry'?entry():id==='entry:reverse'?entry(true):id==='atrium:-1'?hero(-1):id==='promenade'?promenade():id==='master'?master():layout.wings.some(w=>w.id===id)?wing(layout.wings.find(w=>w.id===id)):hero());},product(storeId,productId){manual=true;const s=layout.shops.find(s=>s.id===storeId),f=s?.gallery.find(f=>f.product.id===productId);if(f)stage.setShot(product(s,f));},get snapshot(){return latest;},get layout(){return layout;}};
 
 Object.defineProperty(window.__atrium,'ceiling',{get:()=>doors?.ceiling});
+Object.defineProperty(window.__atrium,'roofLed',{get:()=>doors?.roofLed});
+window.__atrium.setRoofLed=enabled=>doors?.setRoofLed(enabled);
 window.__atrium.setCeiling=mode=>doors?.setCeiling(mode);
 window.__atrium.seekCeiling=seconds=>doors?.seekCeiling(seconds);
 
 Object.defineProperty(window.__atrium,'liftLed',{get:()=>doors?.liftLed});
+
+Object.defineProperty(window.__atrium,'ledRest',{get:()=>ledRest.state});

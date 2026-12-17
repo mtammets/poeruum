@@ -16,13 +16,16 @@ function edges(rectangles) {
   return result
 }
 
-// Retain the audited building fixture. The only approved floor change is the
-// small bridge to the lift, with a guarded perimeter and a gap for its doors.
+// Retain the audited rooms and circulation. The lift bridge and the cafe's
+// 0.24 m² exterior corner closure are the two local slab additions.
 export function assertMallGeometry(actual, baseline) {
   for (const key of ['rooms', 'wings', 'floors', 'walls']) assert.deepEqual(actual[key], baseline[key], key)
   assert.deepEqual(joinedRectangles(baseline.upperDecks, actual.upperDecks), [], 'No existing upper floor removed')
   const added = joinedRectangles(actual.upperDecks, baseline.upperDecks)
-  assert.deepEqual(added, [{ x0: 9.9, x1: 12.5, z0: -10.4, z1: -8.2 }], 'Only the lift bridge adds floor')
+  assert.deepEqual(added, [
+    { x0: -18.2, x1: -17.8, z0: -20, z1: -19.4 },
+    { x0: 9.9, x1: 12.5, z0: -10.4, z1: -8.2 },
+  ], 'Only the lift bridge and the aligned cafe window corner add floor')
   const expected = baseline.upperRailings.flatMap(r => {
     if (r.z0 !== -10.4 || r.z1 !== -10.4 || r.x1 <= 9.9 || r.x0 >= 12.5) return [r]
     return [{ ...r, x1: Math.min(r.x1, 9.9) }, { ...r, x0: Math.max(r.x0, 12.5) }].filter(e => e.x1 > e.x0)

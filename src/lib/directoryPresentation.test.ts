@@ -24,13 +24,14 @@ describe('directory presentation', () => {
     const stores = normalizeStoreDirectoryCatalog([{
       store_id: 'store-1', store_name: 'Keraamika', store_slug: 'keraamika',
       owner_email: 'private@example.invalid', visitors: [{ session: 'private-session' }],
-      products: Array.from({ length: 100 }, (_, index) => ({ id: `p-${index}`, name: `Toode ${index}`, image_url: 'https://example.invalid/product.webp', price: 99 })),
+      products: Array.from({ length: 100 }, (_, index) => ({ id: `p-${index}`, name: `Toode ${index}`, image_url: 'https://example.invalid/product.webp', price: 99, sale_price: 79 })),
     }])
     const [shop] = publicMallCatalog(stores)
     expect(shop.products).toHaveLength(80)
     expect(shop.product_count).toBe(80)
     expect(Object.keys(shop).sort()).toEqual(['id', 'slug', 'name', 'status', 'logo', 'product_count', 'products'].sort())
-    expect(Object.keys(shop.products[0]).sort()).toEqual(['id', 'name', 'image'].sort())
+    expect(Object.keys(shop.products[0]).sort()).toEqual(['id', 'name', 'image', 'price', 'salePrice'].sort())
+    expect(shop.products[0]).toMatchObject({ price: 99, salePrice: 79 })
     expect(JSON.stringify(shop)).not.toContain('private')
   })
 

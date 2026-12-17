@@ -246,7 +246,6 @@ export class MallSimulation{
         else if(a.blocked>5&&!a.intent.storeId&&['looking','to_seat'].includes(a.phase)){a.seat=null;this.wander(a);}}
     }
   }
-  doorOpen(shop){return [...this.actors.values()].some(a=>(a.floorHeight??0)<1&&Math.abs(toLocal(shop,a.x,a.z).x)<2.1&&Math.abs(toLocal(shop,a.x,a.z).z)<2);}
   get entryOpen(){return [...this.actors.values()].some(a=>(a.floorHeight??0)<1&&Math.abs(a.x)<2&&Math.abs(a.z-this.layout.entrance.z)<3);}
   get people(){return [...this.actors.values()];}
 }

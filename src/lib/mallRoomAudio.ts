@@ -1,8 +1,11 @@
 export type MallRoomEnvironment = { room: 'atrium' | 'shop' | 'entrance'; depth: number }
 
+// Open shop portals share the mall's indoor speaker mix. A camera cut into a
+// boutique must not sound like passing through a closed door.
+const indoor = { level: .115, cutoff: 2850, wet: .23, dry: .62 }
 const settings = {
-  atrium: { level: .115, cutoff: 2850, wet: .23, dry: .62 },
-  shop: { level: .037, cutoff: 1050, wet: .26, dry: .37 },
+  atrium: indoor,
+  shop: indoor,
   entrance: { level: .065, cutoff: 2100, wet: .20, dry: .48 },
 }
 
@@ -42,19 +45,19 @@ export function createMallRoomGraph(context: BaseAudioContext) {
   })
   sum.connect(occlusion); occlusion.connect(output); output.connect(limiter)
   limiter.connect(gate); gate.connect(context.destination)
-  let environment: MallRoomEnvironment | null = null, volume: number | null = null, audible = false
+  let environment: typeof indoor | null = null, volume: number | null = null, audible = false
   function setEnvironment(next: MallRoomEnvironment) {
-    if (environment?.room === next.room && environment.depth === next.depth) return
-    const config = settings[next.room], distance = next.room === 'shop' ? next.depth : 0
+    const config = settings[next.room]
+    if (environment === config) return
     const target = (param: AudioParam, value: number) => {
       if (!environment) param.value = value
       else { param.cancelScheduledValues(context.currentTime); param.setTargetAtTime(value, context.currentTime, .3) }
     }
-    target(output.gain, config.level * (1 - distance * .4))
-    target(occlusion.frequency, config.cutoff * (1 - distance * .35))
+    target(output.gain, config.level)
+    target(occlusion.frequency, config.cutoff)
     target(dry.gain, config.dry)
     for (const wet of reflections) target(wet.gain, config.wet)
-    environment = next
+    environment = config
   }
   setEnvironment({ room: 'atrium', depth: 0 })
   return {

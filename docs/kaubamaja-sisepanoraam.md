@@ -1,55 +1,72 @@
-# Poeruumi reklaam teise korruse panoraamil
+16.12.2026 kohalik täiendus: kohviku väljaulatuvad kõrged aknad ja ülaklaasid on sisepanoraamist vabastatud. Alles jääb 60 LED-paneeli tegeliku aknaklaasi kõrgustel 5,59–11,34; nende V7 kujunduse koordinaadid säilivad. Katuse välisküljel on eraldi läbipaistmatu katusematerjali kujutis ja bränding. Kohviku klaasiosale on kasutaja täpsustuse järgi lisatud ainult väljast nähtav klaasiimitatsioon. [Teostus ja kontrollid](kaubamaja-katuse-branding.md). **Muudatus on Pi-le paigaldamata.** Allpool olevad mõõdud ja Pi paigaldusaruanded kirjeldavad varasemaid versioone.
 
-Ülemise korruse siseklaasil mängib 72-sekundiline helita kava, milles vahelduvad kolm 24-sekundilist osa.
+Praegune versioon on V7: tumedate taustadega poeruumid, peenem LED-punktmuster ning valgust lisav läbipaistev kuvakiht. V6 ametlik animeeritud Poeruumi kotimärk, Manrope ja reklaamikava säilivad. Brändi ning kohviringi kirjeldus on [eraldi tööraportis](kaubamaja-kohviring-ja-sisereklaam.md). Allpool kirjeldatud V5 sujuv taasesitus ja paus jäävad aluseks.
 
-1. **Poeruumi brändireklaam.** Suured tähed avanevad, koonduvad ja liiguvad vastassuundadest kokku; logo kasvab ning selle ümarast ruudust tekivad avanevad raamid. Sõnumid on „RUUM”, „ON SINU”, „AVA OMA” ja „POERUUM.EE”. Iga sõnumi järel on loetav hoidmishetk.
-2. **Poe avamise lugu.** Rohelised fassaadipaneelid avanevad ning paljastavad päris 3D-geomeetriast renderdatud poeruumid. Kaamera liigub lähemale ja külgsuunas; põrandaplaadid, laeribid, varjud ning eri sügavustel vitriinid loovad perspektiivi. Sisustus liigub tagaseinast esiplaanile ja klaasuksed avanevad vaataja poole. Kaupluste mõõtkava järgib ülemise korruse klaasipinda. Näidisvitriinides on rõivad, keraamika ja disainiesemed; sildid „SINU IDEE”, „SINU LUGU”, „SINU STIIL” ja „SINU POOD” kuuluvad reklaami. Põhisõnum on „SIIN ON SINU POE KOHT”, lõpus „AVA OMA” ja „POERUUM.EE”.
-3. **Öine linnapanoraam.** Originaalne stiliseeritud linnavaade kasutab kolme eri kaugusel hoonerida, aeglast vaate nihkumist, sooja aknavalgust ja liikuvaid autotulesid. See osa on tekstita ega kujuta konkreetset päris linna.
+## Läbipaistva LED-i valguskäitumine, 16.12.2026
 
-LED-i kujutatud poed on reklaamigraafika. Kaubamaja tegelikku ruumiplaani või poodide kataloogi ei muudeta.
+Kasutaja täpsustas, et tumedad alad peavad laskma taustal läbi paista. Senine tavaline alpha-segamine tumendas ka vähest valgust esitavaid piksleid, sest kogu pildil oli peaaegu ühesugune katvus. Sisepanoraam kasutab nüüd valgust lisavat, piiratud heledusega screen-segamist: must piksel ei muuda tausta, tume piksel lisab vähe valgust ning hele detail jääb nähtavaks. Stseeni alpha säilib. Poeruumide piltidest tuletatakse valguse tugevus pärast sRGB dekodeerimist, et tume sein ei muutuks halliks katvaks pinnaks. Üleminek on pidev, ilma värviläve või liikuva väljalõikemaskita.
 
-## Kujunduse lähtekohad
+Peenem punktmuster, kaugvaate filter, klaasiraamid, 42-sekundiline kava ja ühine lõpuhajumine säilivad. Muutus ainult `interior-show-material.js`; meedia, totemite, välisfassaadi, lae, lifti, inimeste ja heli käitusfaile ei muudetud.
 
-- [DIA — Nike Statement House](https://dia.tv/project/nike-statement-house/): brändi ideest lähtuv suuremõõtmeline liikuv tüpograafia. Nike'i liikumine lähtub korvpallist; Poeruumi originaallahendus ruumi avamisest.
-- [Studio Dumbar — DEMO 2025](https://studiodumbar.com/work/demo-2025): logo ja tüpograafia on liikuva identiteedi keskmes ning kujundused arvestavad ekraanide erimõõtmeid.
-- [BUCK — Spotify Summer Campaign](https://www.buck.co/work/spotify-summer-campaign): ühise brändikeelega animatsioonid ja eraldi ülilaiale pinnale kujundatud tööd.
+`node scripts/check-interior-led-transparency.mjs` renderdab tegeliku materjali 45 juhul: kolm eri heledusega tausta, must/tume/hele pilt ja viis hajumise taset. Kontroll kinnitab, et pilt ei tumenda tausta, must ja väljalülitatud kuva säilitavad selle, hele detail eristub tumedast ning hajumine muudab valgust ühetaoliselt. Chromiumi tegelik kaubamajavaade läbis samuti kontrolli, 30 FPS ja p95 33,4 ms. Tõendid: `output/interior-emissive-led-20261216/`.
 
-Need on disainipõhimõtete viited. Nende kampaaniate pilte, fonte ega filme Poeruumi reklaamis ei kasutata.
+WebKiti telefoniprofiil, kaheksa olemasolevat kuva/pausi testi ja uue kontrollskripti ESLint läbisid. Pi-le muudeti varukoopiaga ainult sama materjalifail; teised käitusfailid ja kõik pildid säilisid. Pi täisring: 29,96 FPS, p95 35,6 ms, suurim kaadrivahe 67 ms, paus 29,978 sekundit. Vigu ei olnud; normaalne automaatvaade taastati ja Siiruse raadio mängib. Pi tõendid asuvad sama nimega väljundkaustas.
 
-Reklaami värvid ja logogeomeetria tulevad olemasolevast `totem-campaign.js`-ist: roheline `#265f43`, kollane `#e5f25a`, soe valge `#eeefea`. Kollane on logo ja liikuvate aktsentide värv. Tüpograafia kasutab projektis olemasolevat Archivo kirja. Logo jääb oma õigetes toonides ka suurendamisel.
+## Tumedad poeruumid ja peenem punktmuster, 16.12.2026
 
-## Paigutus
+Kasutaja eelistas varasemat tagasihoidlikumat punktmustrit ning soovis heleda taustaga poeanimatsiooni eemaldada või tumedamaks teha. Säilis joonistuv algus ja olemasolev 42-sekundiline ajastus. Uuesti renderdati poeruumide ja tühja kutseruumi pildid: tumerohelised ja süsihallid seinad, tumedad vitriinialused ja põrandad, puidutoonid ning kaupadele suunatud soe valgus. Taasesitus kasutab samu staatiliste piltide mõõte; uued valgustid töötavad ainult pildifailide ettevalmistamisel.
 
-Panoraam järgib `building-plan.json`-i tegelikku ülemise korruse välispiiri: 72 klaasiosa, 24 seinasegmenti ja ümbermõõt 246,6 stseeniühikut. See hõlmab esifassaadi, kohvikut ning kõiki tiibu. LED-kihi alumine serv on 5,565 ja ülemine 11,315, klaasi kogu kõrguses. Kiht asub klaasist 0,12 ühikut sissepoole ning on nähtav seest.
+Sisepanoraamil taastati täpselt tugevama punktmustri katsetusele eelnenud katvus ja värvikäsitlus: 20 punkti stseeniühiku kohta ning 115 rida, senine kaugvaate filter ja läbipaistvus. Kutseruumi shader arvestab nüüd juba tumedaks renderdatud taustaga. Muudatus ei puuduta totemeid, välisfassaadi, lifti, lage, töötajaid, kaameraid ega heli. Linna-, logo-, kirjade ja joonistus/sügavusatlased on V6 failidega identsed.
 
-`interior-panorama-layout.js` järjestab ühendatud hoone piirjoone. Ühine pildikoordinaat jätkub läbi kumerate ja nõgusate nurkade. Ühel joonel olevad seinasegmendid liidetakse reklaami komponeerimisel suuremateks tervikuteks: igasse klaasruutu ei paigutata eraldi plakatit. Lühikestel külgedel on logo, pikematel terviklik sõnum. Esifassaadi alumised tekstid ja väike logo paiknevad olemasoleva ümmarguse sissepääsumärgi kõrval, et märk neid ei kataks.
+V7 pildid asuvad `media/poeruum-interior-v7/`. `--branding-only` uuendab nüüd praeguse versiooni kirju ja logo, säilitades selles olevad ruumid. Kontrollid ja kaadrid: `output/interior-dark-rooms-20261216/`. Chromiumi arvutivaade töötas 30 FPS juures, p95 33,4 ms; WebKiti telefoniprofiil 29 FPS, p95 50 ms. See on brauseri telefoniprofiil, mitte füüsilise telefoni mõõtmine. Kaheksa ajastuse, paneelide ja pausi testi, muudetud skriptide ESLint ning rakenduse tootmisbuild läbisid kontrolli.
 
-LED-punktide vahed on läbipaistvad ning tumedad pildialad peaaegu läbipaistvad. Heledates kohtades on keskmine katvus alla 40%. Poed, käiguteed, trepid, lift, kohvik ja kaamerad säilitavad oma asukoha. Väljapoole suunatud fassaadiekraan näitab endiselt jõulufilmi.
+Pi-le paigaldati üheksa faili koos varukoopiaga. Ülejäänud käitusfailide kontrollsummad säilisid. Pi täisring: 29,98 FPS, p95 35,5 ms, suurim kaadrivahe 65,9 ms; paus 29,987 sekundit. JavaScripti ja shaderi vigu ei olnud. Välisfassaad ja lift töötasid sisevaate pausi ajal edasi. Tavaline automaatvaade taastati, Siiruse raadio jäi mängima ja ühtegi teenust ei taaskäivitatud. Pi kontrolli ning paigalduse aruanded asuvad Pi projekti `output/interior-dark-rooms-20261216/` kaustas.
 
-## Taasesitus ja koormus
+# Poeruumi sisepanoraam V5
 
-Panoraam kasutab ühte ühendatud geomeetriat (144 kolmnurka), ühte videotekstuuri ja ühte joonistuskäsku. Tähtede, logo ja ruumiliste poodide animatsioon renderdatakse valmis faili; seda ei arvutata külastaja seadmes uuesti.
+42-sekundiline helita reklaam kasutab kogu ülemise korruse siseklaasi ja laega ühist ajastust. See on kohalikus kaubamaja veebiarenduses ja Raspberry Pi vaates. Avalikku veebisaiti selle tööga ei avaldata.
 
-`poeruum-panorama-v3.mp4` on 72 sekundit, 30 FPS, H.264 High Level 3.1, ilma helirajata. Faili maht on 10 373 559 baiti; koos posteriga 10,04 MiB. Poeosa renderdatakse Three.js abil nelja eri sisustusega ruumist. Tekste, perspektiivi ja klaasi läbipaistvust kontrollitakse tegelikus 3D-vaates. Loogiline 6144 × 144 panoraam on pakitud kaheksa osana 1544 × 592 atlasfaili. Kahe piksli servavarud väldivad filtreerimise õmblusi. Pildi proportsioonid lähtuvad hoone tegelikust ümbermõõdust ja klaasi kõrgusest.
+## Sisu ja ajastus
 
-LED-punktivõrk arvestab pikslisuurust mõlemal teljel. Kui üksikute punktide jaoks jääb alla ligikaudu 2,4 ekraanipiksli, asendub võrk ühtlase 45,4% pindalaga katvusega. Lähivaates ilmuvad lahutatavad punktid sujuvalt tagasi. Sama kuvamisviisi kasutab välisfassaadi LED. Vähendatud videopildi peeni jooni silub nelja ruumilise proovi filter; iga proov kaardistatakse eraldi atlasruutu, mistõttu kõrvuti pakitud pildiosad ei segune.
+- 0–6,4 s: ruumid joonistuvad välja, seejärel avaneb materjalidega arhitektuur.
+- 5–12 s: väike sujuv lähenemine ja sügavusnihe. Keraamika-, moe- ning sisustusruumid kasutavad erinevaid materjale, mööblit ja detaile.
+- 11–18 s: avaneb tühi poeruum sõnumiga „SINU POOD VÕIKS OLLA SIIN”.
+- 18–31 s: Poeruumi roheline liikuv ruumigraafika, õiges rohelises ja kollases toonis logo ning järjest „RUUM ON SINU”, „AVA OMA” ja „POERUUM.EE”. Sõnumid ei vilgu ega pulseeri.
+- 31–42 s: sujuv üleminek tekstita öisesse linnapanoraami.
+- Pärast tegelikku lõppu: sisepanoraam ja lagi hajuvad ühiselt 3 sekundiga, jäävad 30 sekundiks välja ning ilmuvad järgmise ringiga 1,5 sekundiga tagasi.
 
-Ruumilise poeosa ajal kasutatakse väiksemat helendust ja tugevamat LED-punktide katvust, et heledad seinad ei põleks valgeks ning tumedam ruumisügavus säiliks. Punktide vahed on endiselt läbipaistvad.
+Lõpuhajumist juhib ainult `mall-led-rest.js`; linnapildi sisse pole teist musta lõppu tehtud. Esimene ring algab kohe. Väliskaadrid, peidetud leht, välja keritud live-vaade ja paus säilitavad sisekava ning vaikse vaate järelejäänud aja. Välisfassaad, lift ja totemid jätkavad oma programme.
 
-Video laetakse esimesel nähtaval sisevaatel. Taasesitus peatub väliskaadrites, panoraami puudumisel kaadrist, peidetud lehel, lehelt välja keritud live-vaates ja pausile pandud vaates. Vähendatud liikumise eelistuse või videovea korral kuvatakse tervikliku sõnumiga poster.
+Lael avaneb iga ringi alguses üks arhitektuurne keskkond: puit, kassettlagi, päevataevas või õhtutaevas. Keskkond püsib terve reklaamiringi, järgmine tuleb pärast ühist pausi. Lagi ei korda reklaami tekste. Katuseraamid ja klaasi läbipaistvus säilivad. Lifti kamina ja kingipaki katsetus võeti kasutaja soovil tagasi; lift kasutab varasemat visuaali.
 
-`mall-led-view.js` eristab sise- ja väliskaadreid ka kõrge üldvaate puhul, kus kaamera asub füüsiliselt esiklaasist väljaspool. Üldvaate sisu kuulub sellegipoolest sisemusele. Nii ei käivitu korraga kaks LED-videot ega kata väljapoole mõeldud jõulufilm siseüldkaadrit. Külastaja välissisenemise kaader kuulub välisvaatesse.
+## Paigutus ja teravus
 
-Versioonitud MP4 toetab serveris baitvahemikke (`206`), `HEAD`- ja tingimuslikke päringuid ning aastast brauserivahemälu. Korduvad silmused kasutavad sama faili. Avaldatud faili muutmisel tuleb versiooninumbrit tõsta. Siiruse helirada, ajastust ja juhtimist reklaam ei muuda.
+72 paneeli katavad sama 24-segmendilist välispiiri nagu enne, kõrgustel 5,565–11,315. Ühel joonel olevad osad ühendatakse 20 terviklikuks kujunduspinnaks. Arhitektuur täidab kogu klaasikõrguse; kitsad tagasipöörded kannavad sobivas mõõdus materjali, mitte kokkusurutud pisipoodi.
 
-## Taastootmine ja kontrollid
+Põhisõnumid on viiel laial pinnal. Kohviku riiuli taha jäävatel tagasipööretel jätkub kujundus ilma varjatud korduva tekstita. Tekstid on eraldi 2048 × 1024 atlasel, loomulikes proportsioonides. Need ei ole tihendatud madala video sisse. Värvid ja logo pärinevad olemasolevast Poeruumi reklaamikeelest; kasutusel on projekti Archivo font.
 
-Käivita arendusserver ning `npm run render:mall-panorama`. Vajalikud on Playwrighti Chrome ja H.264 toega FFmpeg. `MALL_ORIGIN` muudab arendusserveri aadressi; `--samples` loob näidiskaadrid ja posteri. Kujunduse lähtekood on `scripts/visuals/interior-brand.mjs`, `scripts/visuals/interior-stories.mjs` ja `scripts/visuals/interior-shops-3d.mjs`, atlase parameetrid `interior-panorama-media.js`. Hoone piirjoone muutmisel renderda sisu uue plaani järgi.
+Reklaami ruumid on pildiline illusioon, mitte uus käidav kaubamajageomeetria. Tegelike poodide, koridoride, lifti, infoleti, kaamerate ja inimeste teekondade asukohad ei muutu.
 
-`npm run test:mall-panorama` kontrollib kõiki klaase, kõrguseid, sissepoole asetust ja katkematut piirjoont nii tegeliku hoone kui ka 0, 6, 20 ja 60 poe paigutustes. Alla 0,00001 ühiku pikkused ümardusjäägid jäetakse välja.
+## Teostus ja koormus
 
-`node scripts/check-interior-panorama.mjs` kontrollib video ja tekstuuri kaadrite uuenemist, pausi, vähendatud liikumist, ekraanilt välja kerimist ning kohviku-, esi-, külg-, üld- ja välisvaadet. Kontroll seekib eraldi poetänava, kutse ja linnavaate osasse ning salvestab ekraanipildid. Siseüldkaadri kontroll kinnitab, et fassaadifilm ei mängi samal ajal. `PANORAMA_PROFILE=phone` ja `tablet` kasutavad WebKiti seadmeprofiile; need ei asenda katset füüsilise telefoni või tahvliga.
+Sisepanoraam ei kasuta videot. Keerukad ruumid, valgustus ja varjud renderdatakse ette; joonistumine, materjalide avanemine, sügavusnihe, tüpograafia ja üleminekud arvutatakse igas kuvatud kaadris samast kellast.
 
-Pi mõõtmised, paigalduse failikontroll ja varukoopia asukoht salvestatakse kohaliku Pi-projekti `output/led-stability-20261215/` kausta. Test kasutab otse CDP-d, et jätta taustal mängiva raadio nähtavus ja fookus muutmata. Pi tavavaade taastatakse pärast mõõtmist.
+Kasutusel on üks geomeetria, 144 kolmnurka ja üks joonistuskäsk. Kuus staatilist tekstuuri on `media/poeruum-interior-v5/` kaustas: ruumid, sügavus/jooned, tühi ruum, linn, kirjad ja logo. Loogiline panoraam on 12288 × 288, pakitud 16 osana 3136 × 1216 atlasesse kaheksa piksli servavarudega. Mip-kaardid ja anisotroopne filtreerimine vähendavad väikeste detailide värelust. Tekstuurid laaditakse üks kord; kaadri kaupa uut videopilti GPU-le ei saadeta. Komplekt võtab kettal ligikaudu 6 MB, GPU-l koos mip-kaartidega ligikaudu 90 MB.
 
-`node scripts/check-led-stability.mjs` reprodutseerib vana punktivõrgu ajalise väreluse GPU-l nelja eri kauguse ja vaatenurga korral. Test nihutab staatilise sisu ees võrku 60 faasi võrra: vana kuvamisviisi piksliheleduse RMS-kõikumine on 6,8–33,5%, uus kaugvaade jääb samas katses muutumatuks. Lähivaate kontroll kinnitab, et eristatavad LED-punktid ja läbipaistvus säilivad. See mõõdab punktivõrgu värelust eraldi video liikumisest ja seadme kaadrisagedusest.
+Graafikakihi katvus on ühtlane ning mõõdukalt läbipaistev. See väldib pildi heledusega koos hingavat nähtavust. Lae katvus ja raamide ettepoole paigutus säilivad. Animatsioon järgib vähendatud liikumise eelistust; meedia laadimistõrkel jäävad klaasid selgeks ja ülejäänud kaubamaja töötab edasi.
+
+Siiruse muusikat, reklaame, teateid, heliefekte ega mängijate seadistusi see muudatus ei puuduta. V4 lähtefailid ja meedia on tagasipöördumiseks säilitatud, kuid aktiivne sisepanoraam neid ei laadi.
+
+## Taastootmine ja kontroll
+
+Arendusserveri töötamise ajal: `npm run render:mall-interior-show`. Vajalikud on Playwrighti Chrome ja Three.js; FFmpeg ega Blender pole V5 jaoks vajalikud. Ruumide autorlus on `scripts/visuals/interior-show-scenes.mjs`, atlase loomine `scripts/render-interior-show.mjs`, ajastus `interior-show-program.js` ning GPU-animatsioon `interior-show-material.js`. Hoone kuju muutmisel tuleb atlas uuesti renderdada.
+
+`npm run test:mall-interior-show` kontrollib kõiki klaase, ajastust, siltide proportsioone, ühiseid üleminekuid ja pausi. `node scripts/check-interior-show.mjs` salvestab iga osa tegelikes kaameravaadetes ning kontrollib liikumist, pausi, vähendatud liikumist, välja kerimist ja välisvaadet. `SHOW_FULL_CYCLE=1` lisab kogu 42-sekundilise ringi, 30-sekundilise pausi ning järgmise laematerjali. `SHOW_PROFILE=phone` või `tablet` kasutab WebKiti seadmeprofiili; need ei asenda füüsilist seadet. `SHOW_OUTPUT` võimaldab aruanded eraldi säilitada. Senised brauserikäsklused `check-interior-panorama.mjs` ja `check-mall-led-rest.mjs` suunavad samale V5 kontrollile.
+
+Kujunduse audit ja kasutatud erialased lähtekohad: [LED-visuaalide audit](led-visuaalide-audit-20261216.md). Kontrollide andmed on veebiprojekti `output/interior-show-v5/` ja Pi-projekti `output/interior-show-v5-final/` kaustas. Pi kontroll kasutab otse CDP-d, jätab Siiruse raadio taustale ning taastab tavalise automaatvaate.
+
+## Mõõdetud tulemus, 16.12.2026
+
+Päris Pi täisring töötas 30 FPS juures, kaadriaja p95 oli 35,7 ms ja suurim vahe 50,3 ms. Ühine paus kestis 30,008 s. Minutilises automaatvaates nelja eri kaadriga oli FPS-i mediaan 30, vahemik 25–30 ja suurim vahe 66,7 ms. Seega ei ole kõik kaameravahetused täiesti ühesuguse kaadriajaga. Kaadrisse kuvatud sisekuva ei oota enam videodekoodri järgmist pilti.
+
+Chrome'i arvutivaade, WebKiti telefoni- ja tahvliprofiilid, 16 sisekuva/katvuse/lae/pausi ühiktesti, ESLint ning TypeScripti/Vite tootmisbuild läbisid. WebKiti profiilid töötasid ligikaudu 28–29 FPS juures (p95 49–50 ms, üksikud vahed kuni 99 ms); füüsilisi telefone ja tahvleid ei mõõdetud. Pi raadio jäi tööle ning tavapärane automaatvaade taastati.

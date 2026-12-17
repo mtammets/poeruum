@@ -2,17 +2,11 @@ import {joinedRectangles} from './mall-upper-layout.js';
 import {shopFootprint} from './mall-shell.js';
 import {CAFE_FLOOR} from './mall-cafe-layout.js';
 import {UPPER_TOP} from './mall-upper-level.js';
+import {cafeAtriumHeight} from './mall-cafe-atrium.js';
+import {roofStructure,ROOF_SECTION} from './mall-roof-layout.js';
 
 export const roofCutaway=shot=>shot.space!=='exterior'&&shot.height+shot.offset[1]>UPPER_TOP;
-export function roofLayout(layout){
-  const skylights=joinedRectangles(layout.upper.shell.rectangles);
-  const panes=[];
-  for(const s of skylights){
-    const nx=Math.max(1,Math.ceil((s.x1-s.x0)/4.8)),nz=Math.max(1,Math.ceil((s.z1-s.z0)/4.8)),dx=(s.x1-s.x0)/nx,dz=(s.z1-s.z0)/nz;
-    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)panes.push({x0:s.x0+i*dx+.025,x1:s.x0+(i+1)*dx-.025,z0:s.z0+j*dz+.025,z1:s.z0+(j+1)*dz-.025});
-  }
-  return{height:UPPER_TOP,glassHeight:UPPER_TOP+.13,frameBottom:UPPER_TOP+.055,skylights,panes,opaque:[]};
-}
+export const roofLayout=roofStructure;
 export function buildShopCeilings(layout,{box}){
   const ceilings=joinedRectangles(layout.shops.flatMap(shopFootprint));
   // Seal the wall heads to the gallery slab, including both arms of corner
@@ -50,19 +44,32 @@ export function buildUpperGallery(layout,{box,round,cyl,ball,glassPanel,floor}){
   }
 }
 export function buildMallRoof(layout,{box,glassPanel}){
-  const roof=roofLayout(layout),y=roof.height;
-  // The roof is glass throughout, just like the upper curtain wall.
-  // No opaque backing or pale suspended panels sit behind the LED.
+  const roof=roofLayout(layout),section=ROOF_SECTION;
+  // One shared plan owns the structural members, glazing and LED apertures.
   for(const p of roof.panes)glassPanel((p.x0+p.x1)/2,roof.glassHeight,(p.z0+p.z1)/2,p.x1-p.x0,p.z1-p.z0,0,'upper',Math.PI/2);
-  for(const s of roof.skylights){
-    const nx=Math.max(1,Math.ceil((s.x1-s.x0)/4.8)),nz=Math.max(1,Math.ceil((s.z1-s.z0)/4.8)),dx=(s.x1-s.x0)/nx,dz=(s.z1-s.z0)/nz;
-    for(let i=0;i<=nx;i++)box(s.x0+i*dx,y+.12,(s.z0+s.z1)/2,.05,.13,s.z1-s.z0,'ink');
-    for(let j=0;j<=nz;j++)box((s.x0+s.x1)/2,y+.12,s.z0+j*dz,s.x1-s.x0,.13,.05,'ink');
+  for(const r of roof.frames)box((r.x0+r.x1)/2,roof.height+section.topLift-r.depth/2,(r.z0+r.z1)/2,r.x1-r.x0,r.depth,r.z1-r.z0,'ink');
+  const a=roof.atrium;if(!a)return roof;
+  const slope=(a.height-a.frontHeight)/(a.z1-a.z0),tilt=Math.atan(slope),stretch=Math.hypot(1,slope);
+  for(const p of a.panes){
+    const z=(p.z0+p.z1)/2;
+    glassPanel((p.x0+p.x1)/2,cafeAtriumHeight(layout.cafe,z)+section.glassLift,z,p.x1-p.x0,(p.z1-p.z0)*stretch,0,'upper',Math.PI/2+tilt);
   }
-  for(const w of layout.upper.shell.walls){
-    const along=(w.start+w.end)/2,length=w.end-w.start,angle=w.axis==='x'?0:Math.PI/2;
-    const front=w.axis==='x'&&w.line===layout.entrance.z;
-    box(w.axis==='x'?along:w.line,y+.25,w.axis==='x'?w.line:along,length,front?.06:.18,front?.1:.2,'ink',angle);
+  // Rafters meet the same axes as the flat roof at the eaves. The front
+  // header belongs to the flat roof, so there is no second overlapping bar.
+  for(const [i,axis] of a.xAxes.entries()){
+    const edge=i===0||i===a.xAxes.length-1,depth=edge||axis.primary?section.primaryDepth:section.secondaryDepth;
+    const width=edge?section.edgeWidth:axis.primary?section.primaryWidth:section.secondaryWidth;
+    const z=(a.z0+a.z1)/2,y=cafeAtriumHeight(layout.cafe,z)+section.topLift-depth*stretch/2;
+    box(axis.value,y,z,width,depth,(a.z1-a.z0)*stretch,'ink',0,tilt);
+  }
+  // Cross members stop at the rafters; each intersection has one owner.
+  for(let j=0;j<a.zAxes.length-1;j++){
+    const z=a.zAxes[j].value,depth=j===0?section.primaryDepth:section.secondaryDepth,width=j===0?section.edgeWidth:.075;
+    for(let i=0;i<a.xAxes.length-1;i++){
+      const half=k=>(k===0||k===a.xAxes.length-1?section.edgeWidth:a.xAxes[k].primary?section.primaryWidth:section.secondaryWidth)/2;
+      const x0=a.xAxes[i].value+half(i),x1=a.xAxes[i+1].value-half(i+1);
+      box((x0+x1)/2,cafeAtriumHeight(layout.cafe,z)+section.topLift-depth*stretch/2,z,x1-x0,depth,width*stretch,'ink',0,tilt);
+    }
   }
   return roof;
 }

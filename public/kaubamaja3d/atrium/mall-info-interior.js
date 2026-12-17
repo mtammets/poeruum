@@ -31,14 +31,10 @@ export function buildInfoDesk(info,walls,{add,box,round,cyl,picture,texture}){
   band(1.48,.055,'walnut',.035,.01);
   band(1.555,.125,'#d4c8ad',0,.02);
 
-  // A closed side gate joins the shorter return to the back wall. It defines
-  // the staff entrance without adding a wall across either public passage.
-  const gateX=r.x1-r.thickness/2,gateZ=(r.back+r.returnEnd)/2;
-  round(gateX,.80,gateZ,.13,1.38,r.returnEnd-r.back-.15,'walnut',.025);
-  round(gateX+.075,.85,gateZ,.035,1.08,r.returnEnd-r.back-.33,'ink',.012);
-  round(gateX,1.51,gateZ,.19,.075,r.returnEnd-r.back-.13,'walnut',.018);
+  // The hinge post stays in the static building. The existing gate itself
+  // opens as a dynamic part when the receptionist uses the staff entrance.
+  const gateX=r.x1-r.thickness/2;
   round(gateX,.89,r.back+.055,.20,1.66,.15,'ink',.02);
-  box(gateX+.105,1.16,r.returnEnd-.28,.06,.05,.22,'brass');
 
   // The monitor stays on a lower worktop, leaving the attendant's face clear.
   round(6,1.29,-12.13,3.4,.12,.7,'walnut',.05);
@@ -46,6 +42,8 @@ export function buildInfoDesk(info,walls,{add,box,round,cyl,picture,texture}){
   box(6.85,1.58,-12.16,.055,.35,.055,'steel');
   round(6.85,1.79,-12.19,.78,.49,.055,'ink',.025);
   box(6.85,1.79,-12.226,.67,.38,.012,'#41594f');
+  round(6.85,1.372,-12.50,.70,.025,.23,'dark',.012);
+  for(let row=0;row<3;row++)box(6.85,1.387,-12.57+row*.055,.59,.006,.029,'steel');
   cyl(4.15,1.735,-11.48,.17,.045,'brass');cyl(4.15,1.96,-11.48,.025,.42,'brass');cyl(4.15,2.2,-11.48,.24,.14,'cream');
   round(7.25,1.735,-11.22,.42,.035,.3,'ivory',.015);
 }

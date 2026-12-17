@@ -11,31 +11,28 @@ export function ceilingTextures(){
     return map;
   }
   const wood=make((c,w)=>{
-    c.fillStyle='#372d20';c.fillRect(0,0,w,w);
-    for(let i=0;i<8;i++){
-      const x=i*w/8,p=w/8,v=Math.floor(random()*15),g=c.createLinearGradient(x,0,x+p,0);
-      g.addColorStop(0,`rgb(${177+v},${133+v},${82+v})`);g.addColorStop(.08,`rgb(${198+v},${157+v},${104+v})`);g.addColorStop(.8,`rgb(${182+v},${139+v},${88+v})`);g.addColorStop(1,'#84613e');
-      c.fillStyle=g;c.fillRect(x+2,0,p-4,w);
-      c.save();c.beginPath();c.rect(x+2,0,p-4,w);c.clip();
-      for(let j=0;j<90;j++){
-        const at=x+random()*p,phase=random()*Math.PI*2,amp=random()*2.2;
-        c.beginPath();for(let y=0;y<=w;y+=8){const xx=at+Math.sin(y/w*Math.PI*4+phase)*amp;y?c.lineTo(xx,y):c.moveTo(xx,y);}
-        c.strokeStyle=j%3?'rgba(75,42,18,.10)':'rgba(255,230,174,.14)';c.lineWidth=.4+random()*.65;c.stroke();
+    c.fillStyle='#c1a076';c.fillRect(0,0,w,w);
+    // Seamless grain is material, not another slatted roof. Every line wraps
+    // both texture edges and stays too subtle to read as a structural seam.
+    for(let i=0;i<850;i++){
+      const x=random()*w,phase=random()*Math.PI*2,amp=1+random()*5,lineWidth=.35+random()*.7;
+      for(const wrap of[-w,0,w]){
+        c.beginPath();for(let y=0;y<=w;y+=4){const xx=x+wrap+Math.sin(y/w*Math.PI*2+phase)*amp;y?c.lineTo(xx,y):c.moveTo(xx,y);}
+        c.strokeStyle=i%3?'rgba(91,59,32,.065)':'rgba(255,235,190,.11)';c.lineWidth=lineWidth;c.stroke();
       }
-      const joint=[0,224,384,96][i%4];c.fillStyle='rgba(68,44,22,.45)';c.fillRect(x+2,joint,p-4,2);c.restore();
     }
   });
   const coffers=make((c,w)=>{
-    c.fillStyle='#54645e';c.fillRect(0,0,w,w);
-    c.fillStyle='#b8bdb2';c.fillRect(5,5,w-10,w-10);
-    c.fillStyle='#f0eee3';c.fillRect(8,8,w-24,20);c.fillRect(8,8,20,w-24);
-    c.fillStyle='#8c978e';c.fillRect(w-28,28,20,w-36);c.fillRect(28,w-28,w-36,20);
-    const g=c.createLinearGradient(36,36,w-36,w-36);g.addColorStop(0,'#939f94');g.addColorStop(.16,'#d9ddcf');g.addColorStop(.84,'#e3e3d6');g.addColorStop(1,'#b4beb1');c.fillStyle=g;c.fillRect(34,34,w-68,w-68);
-    c.fillStyle='#b1bcaf';c.fillRect(44,44,w-88,3);c.fillRect(44,44,3,w-88);
-    // A recessed warm strip makes the virtual cassette depth legible.
-    c.shadowColor='#fff5cb';c.shadowBlur=14;c.fillStyle='#fff9e0';c.fillRect(54,w-52,w-108,5);c.shadowBlur=0;
-    for(let i=0;i<2600;i++){const x=48+random()*(w-96),y=48+random()*(w-108);c.fillStyle='rgba(75,85,72,.07)';c.fillRect(x,y,1,1);}
+    // A broad, borderless wash sits inside the real mullions. No painted
+    // mouldings, nested rectangles, virtual crossbars or repeated 2.4 m grid.
+    const data=c.createImageData(w,w);
+    for(let y=0;y<w;y++)for(let x=0;x<w;x++){
+      const u=(x+.5)/w,v=(y+.5)/w,light=Math.sin(Math.PI*u)*Math.sin(Math.PI*v),i=(y*w+x)*4;
+      data.data[i]=191+39*light;data.data[i+1]=195+34*light;data.data[i+2]=185+32*light;data.data[i+3]=255;
+    }
+    c.putImageData(data,0,0);
   });
+  coffers.wrapS=coffers.wrapT=T.ClampToEdgeWrapping;
   const clouds=make((c,w)=>{
     c.clearRect(0,0,w,w);
     for(let i=0;i<28;i++){

@@ -128,7 +128,9 @@ export function createMallRadioCache({ stream, directory = join(tmpdir(), `poeru
         request.signal?.removeEventListener('abort', abort)
         await file?.close().catch(() => {})
         if (!entry.users && !entry.done) entry.controller.abort()
-        if (entry.error) await remove(entry)
+        // A retry must not reuse the partial path while the failed fill is
+        // still closing or removing it.
+        if (entry.error) { await entry.task; await remove(entry) }
       }
       const abort = () => { void release() }
       request.signal?.addEventListener('abort', abort, { once: true })

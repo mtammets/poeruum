@@ -52,6 +52,21 @@
 .directory-mall__fullscreen:hover,
 .directory-mall__sound:hover .directory-mall__sound-icon { background: #081321e6; }
 
+.directory-mall__sound,
+.directory-mall__fullscreen { transition: opacity 180ms ease, visibility 0s; }
+.directory-mall[data-fullscreen='true'][data-controls-hidden='true'],
+.directory-mall[data-fullscreen='true'][data-controls-hidden='true'] * { cursor: none !important; }
+.directory-mall[data-fullscreen='true'][data-controls-hidden='true'] > :is(.directory-mall__sound, .directory-mall__fullscreen) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition-delay: 0s, 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .directory-mall__sound,
+  .directory-mall__fullscreen { transition: none; }
+}
+
 @media (max-width: 40rem) {
   .directory-mall { --mall-gutter: .85rem; height: clamp(25rem, 64svh, 32rem); }
   .directory-mall:is(:fullscreen, [data-fullscreen='true']) { height: 100dvh; }

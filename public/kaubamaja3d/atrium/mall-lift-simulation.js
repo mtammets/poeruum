@@ -9,15 +9,20 @@ export class MallLift {
   constructor(simulation) {
     this.sim = simulation;
     this.ticket = 0;
+    this.staff = new Map();
     this.state = {phase: 'idle', floor: 0, target: 0, y: LIFT_FLOORS[0], door: 0, elapsed: 0, passenger: null};
   }
+  // Ambient staff share the cabin and its queue, without entering visitor
+  // analytics, the visitor actor map or the camera director.
+  registerStaff(actor, callbacks) { this.staff.set(actor.id, {actor, ...callbacks}); }
+  get passengers() { return [...this.sim.people, ...[...this.staff.values()].map(s => s.actor)]; }
   request(a, from) {
     if (!this.available(from) || a.liftTrip) return false;
     a.liftTrip = {from, to: 1 - from, ticket: this.ticket++, mode: 'approach', queueKey: null};
     return true;
   }
   available(from) {
-    return !!this.sim.layout.lift && this.sim.people.filter(a => a.liftTrip?.from === from && a.liftTrip.mode === 'approach').length < this.sim.layout.lift.waiting.length;
+    return !!this.sim.layout.lift && this.passengers.filter(a => a.liftTrip?.from === from && a.liftTrip.mode === 'approach').length < this.sim.layout.lift.waiting.length;
   }
   cancel(a) {
     if (a.liftTrip?.mode !== 'approach') return false;
@@ -28,13 +33,21 @@ export class MallLift {
     const lift = this.sim.layout.lift;
     if (!lift) return;
     for (const floor of [0, 1]) {
-      const queue = this.sim.people.filter(a => a.liftTrip?.mode === 'approach' && a.liftTrip.from === floor)
-        .sort((a, b) => a.liftTrip.ticket - b.liftTrip.ticket);
+      const queue = this.passengers.filter(a => a.liftTrip?.mode === 'approach' && a.liftTrip.from === floor)
+        .sort((a, b) => Number(!!b.liftTrip.readyStaff) - Number(!!a.liftTrip.readyStaff) || a.liftTrip.ticket - b.liftTrip.ticket);
+      // An ambient worker already waiting may use an idle landing while the
+      // guest holding its reservation is still far away. Never swap people
+      // who are approaching each other on the landing.
+      if (queue[0] && distance(queue[0], lift.waiting[0]) > 4) {
+        const waitingStaff = queue.findIndex((a, i) => i > 0 && this.staff.has(a.id) && !a.path.length && distance(a, lift.waiting[i]) < .08);
+        if (waitingStaff > 0) {const [ready] = queue.splice(waitingStaff, 1); ready.liftTrip.readyStaff = true; queue.unshift(ready);}
+      }
       queue.forEach((a, i) => {
         const goal = lift.waiting[i], key = floor + ':' + i;
         if (a.liftTrip.queueKey === key && a.goal?.x === goal.x && a.goal?.z === goal.z) return;
         a.liftTrip.queueKey = key;
-        if (floor === 0) this.sim.send(a, goal, 'to_cafe');
+        if (this.staff.has(a.id)) this.staff.get(a.id).walk(a, goal, floor);
+        else if (floor === 0) this.sim.send(a, goal, 'to_cafe');
         else this.sim.cafe.walk(a, goal);
       });
     }
@@ -42,7 +55,7 @@ export class MallLift {
   advance(dt) {
     const s = this.state, lift = this.sim.layout.lift;
     if (!lift) return;
-    const passenger = this.sim.actors.get(s.passenger);
+    const passenger = this.sim.actors.get(s.passenger) || this.staff.get(s.passenger)?.actor;
     if (s.phase === 'moving') {
       s.elapsed = Math.min(LIFT_TRAVEL_SECONDS, s.elapsed + dt);
       s.y = liftHeight(s.floor, s.target, s.elapsed);
@@ -74,7 +87,7 @@ export class MallLift {
       return;
     }
     if (passenger) return; // Hold the door until the person has cleared it.
-    const next = this.sim.people.filter(a => a.liftTrip?.mode === 'approach' && distance(a, lift.waiting[0]) < .08)
+    const next = this.passengers.filter(a => a.liftTrip?.mode === 'approach' && distance(a, lift.waiting[0]) < .08)
       .sort((a, b) => a.liftTrip.ticket - b.liftTrip.ticket)[0];
     if (!next) {
       if (s.phase === 'open') {s.target = s.floor; s.phase = 'closing';}
@@ -107,7 +120,8 @@ export class MallLift {
       if (actors.some(b => b !== a && sameLevel(a, b) && distance({x, z}, b) < a.radius + b.radius + .045)) return true;
       const angle = Math.atan2(next.x - a.x, next.z - a.z);
       a.x = x; a.z = z; a.moving = true; a.walked += length;
-      a.angle += Math.atan2(Math.sin(angle - a.angle), Math.cos(angle - a.angle)) * Math.min(1, dt * 7);
+      const turn = Math.atan2(Math.sin(angle - a.angle), Math.cos(angle - a.angle)) * Math.min(1, dt * 7);
+      a.angle += this.staff.has(a.id) ? Math.max(-dt * 2.7, Math.min(dt * 2.7, turn)) : turn;
       return true;
     }
     if (trip.mode === 'boarding') {
@@ -115,7 +129,8 @@ export class MallLift {
     } else {
       s.passenger = null;
       a.liftTrip = null; a.transport = null; a.liftMotion = null;
-      this.sim.cafe.arrive(a, trip.to);
+      if (this.staff.has(a.id)) this.staff.get(a.id).arrive(a, trip.to);
+      else this.sim.cafe.arrive(a, trip.to);
     }
     return true;
   }
