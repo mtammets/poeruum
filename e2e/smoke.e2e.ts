@@ -152,7 +152,7 @@ test('landing page opens and login navigation works', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Logi sisse', exact: true })).toBeVisible()
   await expect(page.getByLabel('E-posti aadress')).toBeVisible()
   await expect(page.getByLabel('Parool', { exact: true })).toBeVisible()
-  const submitButton = page.getByRole('button', { name: /Jätka oma poega/ })
+  const submitButton = page.getByRole('button', { name: 'Logi sisse', exact: true })
   await expect(submitButton).toBeEnabled()
   expect(await page.evaluate(() => {
     const turnstileWindow = window as typeof window & {

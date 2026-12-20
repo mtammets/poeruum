@@ -1701,43 +1701,35 @@ function PlatformFlow() {
     </footer>
   </main>
 
-  if (screen === 'login') return <main className="auth-page auth-page--login">
+  if (screen === 'login') return <main className="auth-page">
     <FlowHeader onBack={() => setScreen('landing')} />
-    <div className="auth-flow auth-flow--login">
-      <div className="auth-content">
-        <aside className="auth-intro auth-intro--login">
-          <span className="platform-eyebrow">Tere tulemast tagasi</span>
-          <h1>Jätka sealt,<br />kus pooleli jäi.</h1>
-        </aside>
-        <section className="auth-card auth-card--login">
-          <h1>Logi sisse</h1><p>Tagasi oma poe haldusesse.</p>
-          <form onSubmit={signIn}>
-            <label>E-posti aadress<input required type="email" value={email} onChange={(event) => { setEmail(event.target.value); setAuthError(''); setAuthNotice(''); setNeedsEmailConfirmation(false); setConfirmationResendCooldown(0); setIsConfirmationRateLimited(false) }} onBlur={restoreLoginScrollAfterKeyboard} placeholder="sina@ettevote.ee" autoComplete="username" enterKeyHint="next" autoFocus /></label>
-            <PasswordInput key="login-password" label="Parool" required name="password" placeholder="Sinu parool" autoComplete="current-password" enterKeyHint="done" onBlur={restoreLoginScrollAfterKeyboard} />
-            <button className="auth-password-link" type="button" onClick={() => { setAuthError(''); setAuthNotice(''); setScreen('forgot-password') }}>Unustasid parooli?</button>
-            <Turnstile key={`login-${captchaResetKey}`} action="login" onToken={handleCaptchaToken} size="responsive" />
-            {needsEmailConfirmation && <div className="auth-confirmation-prompt" role="alert">
-              <span><strong>{authError || 'Kinnita e-posti aadress'}</strong><small>{isConfirmationRateLimited ? 'Kasuta kõige uuemat saabunud kirja või proovi umbes tunni pärast uuesti.' : 'Kasuta kõige uuemat kirja, mille Poeruum sulle saatis.'}</small></span>
-              <button type="button" disabled={isAuthBusy || !isCaptchaReady || isConfirmationRateLimited || confirmationResendCooldown > 0} onClick={resendConfirmation}>
-                {isAuthBusy ? 'Saadan…' : isConfirmationRateLimited ? 'Proovi hiljem' : confirmationResendCooldown > 0 ? `Proovi ${confirmationResendCooldown} s pärast` : 'Saada kiri uuesti'}
-              </button>
-            </div>}
-            {authError && !needsEmailConfirmation && <p className="add-product-error" role="alert">{authError}</p>}
-            {authNotice && !needsEmailConfirmation && <p className="auth-notice" role="status">{authNotice}</p>}
-            <button type="submit" disabled={isAuthBusy}>{isAuthBusy ? 'Login sisse…' : 'Jätka oma poega'} <span>→</span></button>
-          </form>
-          <div className="auth-switch"><span>Pole veel kontot?</span><button type="button" onClick={() => setScreen('account')}>Loo pood</button></div>
-          <small>Turvaline sisselogimine. Sinu andmed on kaitstud.</small>
-        </section>
-      </div>
+    <div className="auth-flow">
+      <section className="auth-card">
+        <h1>Logi sisse</h1>
+        <form onSubmit={signIn}>
+          <label>E-posti aadress<input required type="email" value={email} onChange={(event) => { setEmail(event.target.value); setAuthError(''); setAuthNotice(''); setNeedsEmailConfirmation(false); setConfirmationResendCooldown(0); setIsConfirmationRateLimited(false) }} onBlur={restoreLoginScrollAfterKeyboard} placeholder="sina@ettevote.ee" autoComplete="username" enterKeyHint="next" autoFocus /></label>
+          <PasswordInput key="login-password" label="Parool" required name="password" placeholder="Sinu parool" autoComplete="current-password" enterKeyHint="done" onBlur={restoreLoginScrollAfterKeyboard} />
+          <button className="auth-password-link" type="button" onClick={() => { setAuthError(''); setAuthNotice(''); setScreen('forgot-password') }}>Unustasid parooli?</button>
+          <Turnstile key={`login-${captchaResetKey}`} action="login" onToken={handleCaptchaToken} size="responsive" />
+          {needsEmailConfirmation && <div className="auth-confirmation-prompt" role="alert">
+            <span><strong>{authError || 'Kinnita e-posti aadress'}</strong><small>{isConfirmationRateLimited ? 'Kasuta kõige uuemat saabunud kirja või proovi umbes tunni pärast uuesti.' : 'Kasuta kõige uuemat kirja, mille Poeruum sulle saatis.'}</small></span>
+            <button type="button" disabled={isAuthBusy || !isCaptchaReady || isConfirmationRateLimited || confirmationResendCooldown > 0} onClick={resendConfirmation}>
+              {isAuthBusy ? 'Saadan…' : isConfirmationRateLimited ? 'Proovi hiljem' : confirmationResendCooldown > 0 ? `Proovi ${confirmationResendCooldown} s pärast` : 'Saada kiri uuesti'}
+            </button>
+          </div>}
+          {authError && !needsEmailConfirmation && <p className="add-product-error" role="alert">{authError}</p>}
+          {authNotice && !needsEmailConfirmation && <p className="auth-notice" role="status">{authNotice}</p>}
+          <button type="submit" disabled={isAuthBusy}>{isAuthBusy ? 'Login sisse…' : 'Logi sisse'} <span aria-hidden="true">→</span></button>
+        </form>
+        <div className="auth-switch"><span>Pole veel kontot?</span><button type="button" onClick={() => setScreen('account')}>Loo konto</button></div>
+      </section>
     </div>
   </main>
 
-  if (screen === 'forgot-password') return <main className="auth-page auth-page--login">
+  if (screen === 'forgot-password') return <main className="auth-page">
     <FlowHeader onBack={() => { setAuthError(''); setAuthNotice(''); setScreen('login') }} />
-    <div className="auth-flow auth-flow--login"><div className="auth-content">
-      <aside className="auth-intro auth-intro--login"><span className="platform-eyebrow">Parooli taastamine</span><h1>Saadame sulle turvalise lingi.</h1><p>Lingi kaudu saad valida uue parooli. Sinu pood ja andmed jäävad alles.</p></aside>
-      <section className="auth-card auth-card--login">
+    <div className="auth-flow">
+      <section className="auth-card">
         <h1>Unustasid parooli?</h1><p>Sisesta oma konto e-posti aadress.</p>
         <form onSubmit={requestPasswordReset}>
           <label>E-posti aadress<input required type="email" value={email} onChange={(event) => { setEmail(event.target.value); setAuthError(''); setAuthNotice('') }} placeholder="sina@ettevote.ee" autoComplete="email" autoFocus /></label>
@@ -1748,14 +1740,13 @@ function PlatformFlow() {
         </form>
         <div className="auth-switch"><span>Parool tuli meelde?</span><button type="button" onClick={() => setScreen('login')}>Logi sisse</button></div>
       </section>
-    </div></div>
+    </div>
   </main>
 
-  if (screen === 'reset-password') return <main className="auth-page auth-page--login">
+  if (screen === 'reset-password') return <main className="auth-page">
     <FlowHeader onBack={() => void leavePasswordRecovery('login')} />
-    <div className="auth-flow auth-flow--login"><div className="auth-content">
-      <aside className="auth-intro auth-intro--login"><span className="platform-eyebrow">Uus parool</span><h1>Taasta ligipääs oma poele.</h1><p>Vali uus tugev parool, mida sa mujal ei kasuta.</p></aside>
-      <section className="auth-card auth-card--login">
+    <div className="auth-flow">
+      <section className="auth-card">
         <h1>Vali uus parool</h1><p>{email ? `Konto: ${email}` : 'Sisesta uus parool.'}</p>
         <form onSubmit={completePasswordReset}>
           <PasswordInput key="reset-password" label="Uus parool" required name="password" minLength={PASSWORD_MIN_LENGTH} placeholder={`Vähemalt ${PASSWORD_MIN_LENGTH} märki`} autoComplete="new-password" autoFocus hint={PASSWORD_REQUIREMENTS_TEXT} />
@@ -1765,42 +1756,29 @@ function PlatformFlow() {
         </form>
         {isAuthResolved && !isPasswordRecoveryReady && <div className="auth-switch"><button type="button" disabled={isAuthBusy} onClick={() => void leavePasswordRecovery('forgot-password')}>Telli uus taastamislink</button></div>}
       </section>
-    </div></div>
+    </div>
   </main>
 
   if (screen === 'account') return <main className="auth-page">
     <FlowHeader onBack={() => setScreen('landing')} />
     <div className="auth-flow">
       <SetupProgress screen="account" />
-      <div className="auth-content">
-        <aside className="auth-intro">
-          <span className="platform-eyebrow">Sinu pood, sinu moodi</span>
-          <h1>Alustamine on lihtne!</h1>
-          <p>Poeruum juhib sind samm-sammult ideest avaldatud e-poeni. Tehnilisi oskusi pole vaja.</p>
-          <ul>
-            <li><i>✓</i><span><strong>Kõik vajalik ühes kohas</strong><small>Tooted, maksed, tarne ja tellimused.</small></span></li>
-            <li><i>✓</i><span><strong>Alusta ilma kuutasuta</strong><small>Maksad ainult siis, kui päriselt müüd.</small></span></li>
-            <li><i>✓</i><span><strong>Valmis ka telefonis</strong><small>Pildista toode ja lisa see kohe poodi.</small></span></li>
-          </ul>
-          <footer><span>1</span><p><strong>Konto</strong><small>Esimene samm viiest</small></p></footer>
-        </aside>
-        <section className="auth-card">
-          <h1>Loo konto</h1>
-          <form onSubmit={signUp}>
-            <label>E-posti aadress<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="sina@ettevote.ee" autoFocus /></label>
-            <PasswordInput key="signup-password" label="Parool" required name="password" minLength={PASSWORD_MIN_LENGTH} placeholder={`Vähemalt ${PASSWORD_MIN_LENGTH} märki`} autoComplete="new-password" hint={PASSWORD_REQUIREMENTS_TEXT} />
-            <label className="auth-consent">
-              <input required type="checkbox" />
-              <span className="auth-checkbox" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.5 8.2 2.8 2.8 6.2-6.2" /></svg></span>
-              <span>Nõustun <a href="/kasutustingimused" target="_blank" rel="noreferrer">kasutustingimustega</a> ja olen tutvunud <a href="/privaatsus" target="_blank" rel="noreferrer">privaatsuspoliitikaga</a>.</span>
-            </label>
-            <Turnstile key={`signup-${captchaResetKey}`} action="signup" onToken={handleCaptchaToken} />
-            {authError && <p className="add-product-error" role="alert">{authError}</p>}
-            <button type="submit" disabled={isAuthBusy || !isCaptchaReady}>{isAuthBusy ? 'Loon kontot…' : 'Loo konto ja jätka'} <span>→</span></button>
-          </form>
-          <div className="auth-switch"><span>Konto juba olemas?</span><button type="button" onClick={() => setScreen('login')}>Logi sisse</button></div>
-        </section>
-      </div>
+      <section className="auth-card">
+        <h1>Loo konto</h1>
+        <form onSubmit={signUp}>
+          <label>E-posti aadress<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="sina@ettevote.ee" autoFocus /></label>
+          <PasswordInput key="signup-password" label="Parool" required name="password" minLength={PASSWORD_MIN_LENGTH} placeholder={`Vähemalt ${PASSWORD_MIN_LENGTH} märki`} autoComplete="new-password" hint={PASSWORD_REQUIREMENTS_TEXT} />
+          <label className="auth-consent">
+            <input required type="checkbox" />
+            <span className="auth-checkbox" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.5 8.2 2.8 2.8 6.2-6.2" /></svg></span>
+            <span>Nõustun <a href="/kasutustingimused" target="_blank" rel="noreferrer">kasutustingimustega</a> ja olen tutvunud <a href="/privaatsus" target="_blank" rel="noreferrer">privaatsuspoliitikaga</a>.</span>
+          </label>
+          <Turnstile key={`signup-${captchaResetKey}`} action="signup" onToken={handleCaptchaToken} size="responsive" />
+          {authError && <p className="add-product-error" role="alert">{authError}</p>}
+          <button type="submit" disabled={isAuthBusy || !isCaptchaReady}>{isAuthBusy ? 'Loon kontot…' : 'Loo konto'} <span aria-hidden="true">→</span></button>
+        </form>
+        <div className="auth-switch"><span>Konto juba olemas?</span><button type="button" onClick={() => setScreen('login')}>Logi sisse</button></div>
+      </section>
     </div>
   </main>
 
