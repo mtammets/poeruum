@@ -142,7 +142,7 @@ export function startMallPresence(storeId?: string, fallback = false) {
     } catch { /* Optional display telemetry must never affect navigation. */ }
     finally { inFlight = false; if (again && !stopped) { again = false; previous = 0; void send(true) } }
   }
-  const visible = () => { previous = 0; void send(true) }
+  const visible = () => { previous = 0; void send(readingUsers > 0) }
   const leave = () => {
     if (!stopped) void fetch(`${base}/functions/v1/mall-presence`, { method:'POST', credentials:'omit', keepalive:true,
       headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:payload(true) }).catch(() => {})

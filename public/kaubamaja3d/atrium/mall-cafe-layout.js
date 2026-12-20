@@ -47,7 +47,7 @@ export function coffeeStation(cafe) {
     // Wait beyond the counter end, leaving the chair approaches and the
     // served customer's route through the gap between tables clear.
     queue:[{x:machine.x+1.03,z:cafe.counter.z1+.75},
-      ...Array.from({length:5},(_,i)=>({x:cafe.counter.x1+1.15+i*1.45,z:cafe.counter.z1-.1}))]};
+      ...Array.from({length:5},(_,i)=>({x:cafe.counter.x1+5.8+i*1.45,z:cafe.counter.z1-1.4}))]};
 }
 
 export function blocksCafeGround(cafe, x, z, radius) {

@@ -21,7 +21,7 @@ export class CafeOrders{
     if(!this.customer){
       if(this.reserved)return;
       const a=this.cafe.sim.people.filter(a=>a.cafeVisit?.reading&&a.cafeVisit.mode==='order'&&a.intent.reading&&!a.departed
-        &&a.phase==='cafe_order'&&distance(a,station.queue[0])<.1).sort((a,b)=>a.cafeVisit.orderTicket-b.cafeVisit.orderTicket)[0];
+        &&['cafe_walk','cafe_order'].includes(a.phase)&&a.goal&&distance(a.goal,station.queue[0])<.01).sort((a,b)=>a.cafeVisit.orderTicket-b.cafeVisit.orderTicket)[0];
       if(!a)return;
       this.customer=a;this.cup={owner:'machine',position:station.guestCup,fill:0};this.set('approach');routine.walk(b,station.guestService);
     }
@@ -35,7 +35,12 @@ export class CafeOrders{
     const age=now-this.started;
     if(this.phase==='approach'){
       routine.move(b,dt);
-      if(routine.arrived(b)){this.set('brew');routine.action(b,'make',station.guestControl);}
+      // Move out of the pickup approach before the customer reaches it.
+      // Waiting at the usual right-hand group otherwise blocks the queue head.
+      if(routine.arrived(b)){this.set('wait_customer');routine.action(b,'wait');}
+    }else if(this.phase==='wait_customer'){
+      routine.turn(b,a,dt);
+      if(a.phase==='cafe_order'&&distance(a,station.queue[0])<.1){this.set('brew');routine.action(b,'make',station.guestControl);}
     }else if(this.phase==='brew'){
       routine.turn(b,station.guestCup,dt);
       if(age>=4){this.cup.owner=b.id;this.cup.fill=1;b.coffeeHeld=this.cup;routine.action(b,'take',station.guestCup,1.3);this.set('take');}

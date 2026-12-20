@@ -314,7 +314,10 @@ Kontrollid: `node --test scripts/test-mall-reading.mjs`,
 `npx vitest run src/lib/mallReading.test.ts src/lib/mallJourney.test.ts`,
 `node scripts/test-mall-reading-db.mjs` (eraldi ajutine PostgreSQL andmebaas) ja
 `node scripts/check-mall-reading.mjs` (Chrome'i tegelik 3D-voog, tootmisesse
-testkülastusi kirjutamata). Brauseripildid ja raport: `output/mall-reading/`.
+testkülastusi kirjutamata). `node scripts/check-mall-reading-client.mjs`
+kontrollib brauseris olemasoleva „Loe edasi” artikli avamist/sulgemist,
+horoskoopi ning sama teekonna säilimist eraldi artiklilehel ja tagasi tulles.
+Brauseripildid ja raport: `output/mall-reading/`.
 
 ## Siiruse veebiraadio
 

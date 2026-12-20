@@ -18,7 +18,7 @@ export class CafeVisits {
       if(visit.after||visit.mode==='exit')return true;
       const seat=visit.tour?this.sim.layout.cafe.seats.find(s=>!this.sim.people.some(b=>b!==a&&b.cafeVisit?.seat?.id===s.id)):visit.seat;
       if(!seat)return false;
-      a.upperVisit=null;a.cafeVisit=visit;Object.assign(visit,{seat,reading:true,tour:false,mode:'order',orderTicket:this.ticket++});
+      a.upperVisit=null;a.cafeVisit=visit;Object.assign(visit,{seat,reading:true,tour:false,mode:'order',orderTicket:null});
       a.targetShop=null;a.focusProduct=null;
       if(a.transport||a.liftTrip||a.phase==='to_cafe')return true;
       if(a.sit>0){visit.resumeOrder=true;a.phase='cafe_rising';a.transitionAt=this.sim.time;a.sitFrom=a.sit;a.path=[];}
@@ -38,7 +38,7 @@ export class CafeVisits {
     const entry = useLift ? sim.layout.lift.waiting[0] : cafe.escalators[0].lower;
     const path=route(sim.layout,a,entry);if(!path.length)return false;
     sim.send(a,entry,'to_cafe',path);
-    a.cafeVisit = {seat, tour, reading, via: useLift ? 'lift' : 'escalator', mode: reading?'order':'seat', after: null, blocked: 0, ticket: null,orderTicket:reading?this.ticket++:null};
+    a.cafeVisit = {seat, tour, reading, via: useLift ? 'lift' : 'escalator', mode: reading?'order':'seat', after: null, blocked: 0, ticket: null,orderTicket:null};
     if(useLift)sim.lift.request(a,0);
     a.targetShop = null; a.focusProduct = null;
     return true;
@@ -46,9 +46,13 @@ export class CafeVisits {
   prepare() {
     const sim = this.sim, lane = sim.layout.cafe.escalators[0], actors = sim.people;
     const station=coffeeStation(sim.layout.cafe);
-    const ordering=actors.filter(a=>a.cafeVisit?.reading&&a.cafeVisit.mode==='order'&&!a.liftTrip&&!a.transport
-      &&a.floorHeight===CAFE_FLOOR&&['cafe_walk','cafe_order'].includes(a.phase)).sort((a,b)=>a.cafeVisit.orderTicket-b.cafeVisit.orderTicket);
-    const clearing=actors.some(a=>a.cafeVisit?.reading&&['receive','clear_counter'].includes(a.cafeVisit.mode));
+    const arriving=actors.filter(a=>a.cafeVisit?.reading&&a.cafeVisit.mode==='order'&&!a.liftTrip&&!a.transport
+      &&a.floorHeight===CAFE_FLOOR&&['cafe_walk','cafe_order'].includes(a.phase));
+    // Join at the queue entrance, in physical arrival order. A slower lift
+    // passenger must not take a place ahead of someone already being served.
+    for(const a of arriving.filter(a=>a.cafeVisit.orderTicket===null&&distance(a,station.queue.at(-1))<2.4).sort((a,b)=>distance(a,station.queue.at(-1))-distance(b,station.queue.at(-1))))a.cafeVisit.orderTicket=this.ticket++;
+    const ordering=arriving.filter(a=>a.cafeVisit.orderTicket!==null).sort((a,b)=>a===this.orders?.customer?-1:b===this.orders?.customer?1:a.cafeVisit.orderTicket-b.cafeVisit.orderTicket);
+    const clearing=actors.some(a=>a.cafeVisit?.reading&&a.cafeVisit.received&&!['cafe_seated','cafe_rising'].includes(a.phase)&&a.cafeVisit.mode!=='exit');
     ordering.forEach((a,i)=>{
       const goal=station.queue[i+Number(clearing)];
       if(goal&&(a.goal?.x!==goal.x||a.goal?.z!==goal.z))this.walk(a,goal);
