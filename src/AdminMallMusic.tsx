@@ -28,6 +28,7 @@ export default function AdminMallMusic() {
   const active = useRef(true), working = useRef(false), refreshing = useRef(false), player = useRef<HTMLAudioElement>(null)
   const preview = useRef<{ url?: string; controller?: AbortController }>({}), files = useRef<HTMLInputElement>(null)
   const polling = useRef<AbortController | null>(null)
+  const refreshIssue = useRef(false)
 
   function stopPreview() {
     preview.current.controller?.abort()
@@ -41,8 +42,8 @@ export default function AdminMallMusic() {
     const controller = new AbortController(); polling.current = controller
     try {
       const next = await jsonRequest('/status', { signal: controller.signal }) as Status
-      if (active.current) { setData(next); if (clear) setError('') }
-    } catch (e) { if (active.current && !controller.signal.aborted) setError(e instanceof Error ? e.message : 'Loendit ei saanud laadida.') }
+      if (active.current) { setData(next); if (clear || refreshIssue.current) setError(''); refreshIssue.current = false }
+    } catch (e) { if (active.current && !controller.signal.aborted) { refreshIssue.current = true; setError(e instanceof Error ? e.message : 'Loendit ei saanud laadida.') } }
     finally { refreshing.current = false; if (polling.current === controller) polling.current = null }
   }
   useEffect(() => {

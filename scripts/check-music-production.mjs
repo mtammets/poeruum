@@ -7,7 +7,7 @@ try{
   for(const width of [1440,390]){
     const page=await browser.newPage({viewport:{width,height:950},serviceWorkers:'block'}),errors=[],requests=[];
     page.on('pageerror',e=>errors.push(e.message));
-    let status={name:'Poeruumi muusika',revision:'1',tracks:[{id:'one',title:'Esimene lugu',creator:'Poeruum',duration:180},{id:'two',title:'Teine lugu',creator:'Poeruum',duration:160}],jobs:[],removed:[],options:{shuffle:false,repeat:true},maxBytes:67108864,connectionError:null};
+    let status={name:'Poeruumi muusika',revision:'1',tracks:[{id:'one',title:'Esimene lugu',creator:'Poeruum',duration:180},{id:'two',title:'Teine lugu',creator:'Poeruum',duration:160}],jobs:[],removed:[],options:{shuffle:false,repeat:true},maxBytes:67108864,connectionError:null},reads=0;
     await page.route('**/__music-admin',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:0}</style><div id="root" class="admin-shell" style="display:block;padding:20px;box-sizing:border-box"></div><script type="module">
       import RefreshRuntime from '/@react-refresh'; RefreshRuntime.injectIntoGlobalHook(window); window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;window.__vite_plugin_react_preamble_installed__=true;
       const {default: React}=await import('/node_modules/.vite/deps/react.js');const client=await import('/node_modules/.vite/deps/react-dom_client.js');const createRoot=client.createRoot??client.default.createRoot;
@@ -17,7 +17,7 @@ try{
     await page.route('**/api/admin/music/**',async route=>{
       const request=route.request(),path=new URL(request.url()).pathname.replace('/api/admin/music','');
       assert.equal(request.headers().authorization,'Bearer fixture-admin');
-      if(path==='/status')return route.fulfill({json:status});
+      if(path==='/status')return ++reads===1?route.fulfill({status:503,json:{error:'Ühendus taastub.'}}):route.fulfill({json:status});
       const body=path==='/playlist'||request.method()==='DELETE'&&path.startsWith('/tracks/')?request.postDataJSON():null;
       requests.push({path,body});
       if(path==='/playlist'){assert.equal(body.revision,status.revision);status={...status,tracks:body.trackIds.map(id=>status.tracks.find(t=>t.id===id)),options:body.options};}
@@ -29,7 +29,9 @@ try{
     });
     await page.goto('http://127.0.0.1:5177/__music-admin');
     await expect(page.getByRole('heading',{name:'Muusika',exact:true})).toBeVisible();
-    await expect(page.getByRole('button',{name:'Kuula Esimene lugu'})).toBeVisible();
+    await expect(page.getByText('Ühendus taastub.',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Kuula Esimene lugu'})).toBeVisible({timeout:10000});
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await page.getByRole('button',{name:'Liiguta alla: Esimene lugu'}).click();
     await expect(page.locator('.mall-music__tracks li').first()).toContainText('Teine lugu');
     await page.getByLabel('Juhuslik järjekord').check();await expect(page.getByRole('button',{name:'Liiguta alla: Teine lugu'})).toBeDisabled();
@@ -43,7 +45,7 @@ try{
     assert.ok(requests.some(r=>r.path==='/uploads'));assert.deepEqual(errors,[]);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'No horizontal overflow');
     await mkdir('output/music-admin',{recursive:true});await page.screenshot({path:`output/music-admin/production-${width}.png`,fullPage:true});
-    console.log(JSON.stringify({width,passed:true,checks:['authenticated requests','reorder','shuffle','remove','restore','upload processing','layout']}));
+    console.log(JSON.stringify({width,passed:true,checks:['connection recovery','authenticated requests','reorder','shuffle','remove','restore','upload processing','layout']}));
     await page.close();
   }
 }finally{await browser.close();}
