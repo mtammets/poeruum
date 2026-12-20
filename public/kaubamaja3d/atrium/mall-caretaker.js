@@ -168,15 +168,97 @@ export class MallCaretaker{
   get state(){const a=this.worker;return{phase:a.phase,x:a.x,z:a.z,round:this.round,completed:this.completed,moving:a.moving};}
 }
 
+export const CARETAKER_BROOM=Object.freeze({
+  shaftLength:1.42,shaftRadius:.019,
+  headWidth:.76,headHeight:.1,headDepth:.19,
+  bristleWidth:.085,bristleHeight:.085,bristleDepth:.17,bristleY:-.07,
+  groundY:.1075,cycle:2.2,pushFraction:.58,liftEnd:.68,returnEnd:.91,
+  rightGrip:.92,leftGrip:.67,leftSlide:.08,armLength:.35,
+});
+
+const unit=v=>{const length=Math.hypot(v.x,v.y,v.z);return{x:v.x/length,y:v.y/length,z:v.z/length};};
+// The socket leans toward the operator in the head's fore/aft plane, not
+// sideways along its width. Technique references: docs/caretaker-sweeping.md.
+const workAxis=unit({x:0,y:1,z:-1}),carryAxis=unit({x:-.1,y:.97,z:-.22});
+const interpolate=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
+const subtract=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const offset=(p,d,n)=>({x:p.x+d.x*n,y:p.y+d.y*n,z:p.z+d.z*n});
+
+export function caretakerBodyPoint(body,p){
+  const y=p.y-.78,c=Math.cos(body.pitch),s=Math.sin(body.pitch);
+  return{x:p.x,y:.78+body.y+y*c-p.z*s,z:body.z+y*s+p.z*c};
+}
+
+function broomRotation(direction){
+  const x=workAxis.y*direction.z-workAxis.z*direction.y;
+  const y=workAxis.z*direction.x-workAxis.x*direction.z;
+  const z=workAxis.x*direction.y-workAxis.y*direction.x;
+  const w=1+workAxis.x*direction.x+workAxis.y*direction.y+workAxis.z*direction.z;
+  const length=Math.hypot(x,y,z,w);
+  return{x:x/length,y:y/length,z:z/length,w:w/length};
+}
+
+function jointBetween(start,end,upper,lower,guide){
+  const delta=subtract(end,start),length=Math.hypot(delta.x,delta.y,delta.z),direction=unit(delta);
+  const along=dot(guide,direction);
+  const bend=unit({x:guide.x-along*direction.x,y:guide.y-along*direction.y,z:guide.z-along*direction.z});
+  const reach=(upper*upper-lower*lower+length*length)/(2*length);
+  return offset(offset(start,direction,reach),bend,Math.sqrt(Math.max(0,upper*upper-reach*reach)));
+}
+
+function grippingArm(hand,shoulder,side,direction){
+  const guide={x:side*.13,y:-.3,z:-.04},length=CARETAKER_BROOM.armLength;
+  const elbow=jointBetween(shoulder,hand,length,length,guide);
+  const towardWrist=subtract(elbow,hand),along=dot(towardWrist,direction);
+  const radial=unit(offset(towardWrist,direction,-along)),palm=offset(hand,radial,.034);
+  return{palm,radial,elbow:jointBetween(shoulder,palm,length,length,guide)};
+}
+
 export function caretakerPose(actor,time){
   if(!actor.caretaker)return null;
-  const age=time-(actor.sweepStarted??time),duration=actor.sweepDuration||10;
+  const age=Math.max(0,time-(actor.sweepStarted??time)),duration=actor.sweepDuration||10;
   const amount=actor.phase==='sweeping'?smooth(age/.8)*smooth((duration-age)/.8):0;
-  const sweep=Math.sin(age*Math.PI*1.2)*amount;
-  const mix=(a,b)=>a+(b-a)*amount;
-  const bottom={x:mix(.46,.22+sweep*.34),y:mix(.37,.22),z:mix(.18,.88)};
-  const top={x:mix(.36,.02+sweep*.12),y:mix(1.58,1.43),z:mix(.08,.34)};
-  const grip=t=>({x:bottom.x+(top.x-bottom.x)*t,y:bottom.y+(top.y-bottom.y)*t,z:bottom.z+(top.z-bottom.z)*t});
-  const upper=grip(.75),left={x:mix(-.31,upper.x),y:mix(.78,upper.y),z:mix(0,upper.z)};
-  return{amount,sweep,bottom,top,left,right:grip(.46)};
+  const cycle=(Math.max(0,age-.8)/CARETAKER_BROOM.cycle)%1;
+  const pushing=cycle<=CARETAKER_BROOM.pushFraction,progress=cycle/CARETAKER_BROOM.pushFraction;
+  // Lift before returning, then set the full bristle bed down before pushing.
+  let stroke,lift;
+  if(pushing){stroke=smooth(progress);lift=0;}
+  else if(cycle<CARETAKER_BROOM.liftEnd){stroke=1;lift=.075*smooth((cycle-CARETAKER_BROOM.pushFraction)/(CARETAKER_BROOM.liftEnd-CARETAKER_BROOM.pushFraction));}
+  else if(cycle<CARETAKER_BROOM.returnEnd){stroke=1-smooth((cycle-CARETAKER_BROOM.liftEnd)/(CARETAKER_BROOM.returnEnd-CARETAKER_BROOM.liftEnd));lift=.075;}
+  else{stroke=0;lift=.075*(1-smooth((cycle-CARETAKER_BROOM.returnEnd)/(1-CARETAKER_BROOM.returnEnd)));}
+  const contact=amount>.999999&&pushing;
+  const floor=CARETAKER_BROOM.groundY-CARETAKER_BROOM.bristleY+CARETAKER_BROOM.bristleHeight/2;
+  // Tip the carried broom forward beside the body, then place it in front.
+  const place=smooth((amount-.15)/.85),tilt=smooth(amount/.55);
+  // Lift around the upper grip, keeping the handle end below the chin.
+  const y=workAxis.y-lift/(CARETAKER_BROOM.shaftLength*CARETAKER_BROOM.rightGrip);
+  const workingDirection={x:0,y,z:-Math.sqrt(1-y*y)};
+  const upper=offset({x:.12,y:floor,z:1.2+.26*stroke},workAxis,CARETAKER_BROOM.shaftLength*CARETAKER_BROOM.rightGrip);
+  const workingBottom=offset(upper,workingDirection,-CARETAKER_BROOM.shaftLength*CARETAKER_BROOM.rightGrip);
+  const bottom=interpolate({x:.72,y:.34,z:.18},workingBottom,place);
+  const direction=unit(interpolate(carryAxis,workingDirection,tilt));
+  const top=offset(bottom,direction,CARETAKER_BROOM.shaftLength);
+  const body={y:-.015*amount,z:(-.04+.16*stroke)*amount,pitch:(.12+.04*stroke)*amount};
+  const leftShoulder=caretakerBodyPoint(body,{x:-.195,y:1.245,z:0}),rightShoulder=caretakerBodyPoint(body,{x:.195,y:1.245,z:0});
+  const leftGrip=CARETAKER_BROOM.leftGrip+CARETAKER_BROOM.leftSlide*stroke;
+  const rightGrip=.64+(CARETAKER_BROOM.rightGrip-.64)*smooth((amount-.35)/.65);
+  // Bring the free hand forward before reaching across to the placed handle.
+  const grasp=smooth((amount-.65)/.35);
+  const ready=interpolate({x:-.31,y:.78,z:0},{x:-.3,y:.96,z:.33},smooth(amount/.6));
+  const left=interpolate(ready,interpolate(bottom,top,leftGrip),grasp);
+  const right=interpolate(bottom,top,rightGrip);
+  const l=grippingArm(left,leftShoulder,-1,direction),r=grippingArm(right,rightShoulder,1,direction);
+  const feet={};
+  for(const side of[-1,1]){
+    const step=smooth(side===1?amount*2:(amount-.5)*2);
+    const foot={x:side*(.13+.05*step),y:.2+.065*Math.sin(Math.PI*step),z:(side===1?-.14:.18)*step};
+    const hip=caretakerBodyPoint(body,{x:side*.125,y:.79,z:0});
+    const knee=jointBetween(hip,{x:foot.x,y:foot.y+.045,z:foot.z},.3,.3,{x:0,y:0,z:1});
+    feet[side]={...foot,hip,knee:interpolate({x:side*.13,y:.48,z:0},knee,amount)};
+  }
+  return{amount,stroke,lift,contact,push:contact?Math.sin(progress*Math.PI)**2:0,bottom,top,left,right,leftGrip,rightGrip,
+    body,feet,grasp,headPitch:.14*amount,rotation:broomRotation(direction),direction,leftShoulder,rightShoulder,
+    leftPalm:interpolate(left,l.palm,grasp),rightPalm:r.palm,leftRadial:l.radial,rightRadial:r.radial,
+    leftElbow:interpolate({x:-.31,y:1.035,z:.02},l.elbow,amount),rightElbow:r.elbow};
 }

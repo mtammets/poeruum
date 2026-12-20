@@ -7,6 +7,75 @@
 - Kaubamaja live-teema: <http://kaubamaja.localhost:5177/?theme=default&mall=3d>.
 - Tavavaade: <http://kaubamaja.localhost:5177/?theme=default&mall=standard>.
 
+## Tegelaste töövaade
+
+<http://kaubamaja.localhost:5177/tegelased> avaneb sama kohaliku arendusserveriga.
+Valikus on infoleti teenindaja, barista, saali- ja galeriitöötaja, kojamees,
+ehitaja näidis ning koristusrobot. Külastajate K001–K120 valik katab olemasoleva
+mudeli kõik 120 korduvat välimuskombinatsiooni. Püsiv nimi ja number sobivad
+välimuse muudatuste kirjeldamiseks.
+
+Hiirega lohistamine pöörab, rullik suumib ning parem hiirenupp või Shift koos
+lohistamisega nihutab. Telefonis töötab ühe sõrmega pööramine ning kahe sõrmega
+suumimine ja nihutamine. Fookuses 3D-vaadet juhivad ka nooleklahvid, +, − ja Home.
+Olemas on neli otsevaadet, näo lähivaade, poosid, liikumise paus, automaatne
+pööramine, taustavalik ja ruudustik. „Salvesta pilt” annab tegelase numbriga PNG;
+linginupp kopeerib tegelase, poosi, kaamera, pausihetke ja taustaga kohaliku URL-i.
+
+Töövaade kasutab otse `mall-people.js` ja `mall-cleaning-robot-view.js` mudeleid
+ning töötajate olemasolevaid kirjeldusi. See ei käivita kaubamaja simulatsiooni,
+raadiot ega külastuste päringuid. Failid asuvad `tools/character-viewer/`; Vite
+teenindab eraldi `/tegelased` rada. Töövaade ei kuulu avalikku tootmisbuildi.
+
+Brauserikontroll: `node scripts/check-character-viewer.mjs`. Kontroll katab kõik
+127 valikut, poosid, hiire ja puute juhtimise, pildi salvestamise ning vaate
+taastamise lingist. Kontrollpildid ja aruanne: `output/character-viewer/`.
+
+### Sujuvamad tegelasevormid, 20.12.2026
+
+Varrukad ja püksisääred on nüüd terviklikud painduvad pinnad. Põlvede ja
+küünarnukkide juures ei lõpe need enam eraldi kapslitena. Õlad on ümardatud,
+keha järgib riideeseme kuju ning jalatsitel on ümar nina ja õhuke tald.
+Juuksed moodustavad ühe pea kuju järgiva pinna; näo ja käte pinnad on sujuvamad.
+Värvid, töötajate rollid, külastajate variandid ja olemasolevad tegevuspoosid säilivad.
+
+`mall-person-shapes.js` hoiab kõigi nähtavate inimeste varrukaid ja sääri ühes
+korduskasutatavas geomeetrias. Värskendatakse ainult aktiivset osa ning eraldi
+võrguobjekte kaadrite jooksul ei looda. Sama mudelit kasutavad töövaade ja
+kaubamaja. Kohalik ehitus ei avalda neid muudatusi veebisaidile.
+
+Kontrollid: `node --test scripts/test-mall-person-shapes.mjs scripts/test-mall-walking.mjs`,
+`node scripts/check-character-viewer.mjs` ja `npm run build:app`.
+Enne/pärast pildid ning kaubamaja stseeni kontroll: `output/character-smoothing/`.
+
+### Kojamehe pühkimine
+
+Kojamees lükkab harja ettepoole, risti harjapea laiusega. Harjased puutuvad
+tööliigutusel maad; tagasitoomisel tõuseb hari veidi üles ning tolmu ei teki.
+Vars on püsiva pikkuse ja jämedusega, harjapea pöördub sellega koos ning
+ülemine käsi püsib varre otsa lähedal ning alumine juhib varrel veidi libisedes.
+Küünarnukid järgivad haaret. Tööasendisse minnes liigub vars näost ja mütsist mööda; kõndides
+kantakse harja jalgadest eemal.
+
+Kontroll: `node --test scripts/test-mall-caretaker-pose.mjs`. Test kontrollib
+kogu pühkimistsüklit, üleminekuid, käte haaret, näo ja mütsi vaba ruumi ning
+tegelikult joonistatavate harjaste kõrgust eri mõõtkavades ja korrustel.
+Kontrollpildid asuvad `output/caretaker-sweep/`.
+
+### Töötajate riietus ja töövahendid
+
+Infoleti teenindajal on ülikond ja kikilips, baristal keha järgiv põll ning tass
+alustassiga. Saali- ja galeriitöötaja kannavad Poeruumi logodega särke ning
+kasutavad kontrollimisel tahvelarvutit. Kojamehel on tööjope, kootud müts ja
+saapad; ehitajal kiiver, töövest, kindad ning puusadel paiknevad tööriistataskud.
+Riiete pinnad, trükid ja helkurribad järgivad keha ning varrukad painduvad
+küünarnukkide ümber. Suu järgib pea pinda ka lähivaates.
+
+Ehitaja töövaates saab eraldi valida mõõtmise, haamerdamise ja kruvi keeramise.
+Haamri löögipind ja kruvikeeraja ots kasutavad kaubamaja töölaua tegelikku
+kinnituspunkti; haamri kogu liikumist kontrollitakse pea läbimise vastu.
+Mudelite kontroll: `node --test scripts/test-mall-person-shapes.mjs scripts/test-mall-caretaker-pose.mjs scripts/test-mall-work-pose.mjs scripts/test-staff-coffee.mjs`.
+
 ## Kaarjas infolett, 15.12.2026
 
 Infolett on kõrgem, laia kaarja esikülje, heleda kiviplaadi, tumerohelise esipaneeli

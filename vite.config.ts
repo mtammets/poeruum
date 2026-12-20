@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { configuredMallLiveService, serveMallLive, serveMallBuilding } from './shared/mall-live-server.mjs'
 import { configuredMallRadioService, serveMallRadio } from './shared/mall-radio-server.mjs'
 import { createMusicAdmin } from './tools/music-admin/http.mjs'
+import { serveCharacterViewer } from './tools/character-viewer/server.mjs'
 import { fileURLToPath } from 'node:url'
 
 export default defineConfig(({ mode }) => {
@@ -22,6 +23,9 @@ export default defineConfig(({ mode }) => {
       music = await createMusicAdmin(fileURLToPath(new URL('./.private/music-admin/', import.meta.url)))
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0]
+        if (path === '/tegelased' || path?.startsWith('/tegelased/')) {
+          void serveCharacterViewer(req, res, path).catch(next); return
+        }
         if (path === '/muusika' || path?.startsWith('/muusika/') || path?.startsWith('/api/music-admin/')) {
           void music!.handle(req, res, path).catch(next); return
         }
