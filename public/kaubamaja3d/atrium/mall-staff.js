@@ -4,6 +4,7 @@ import {browsingRoute} from './mall-browsing.js';
 import {upperWalkable,upperRoute,upperClear} from './mall-upper-layout.js';
 import {CAFE_FLOOR,sameLevel} from './mall-cafe-layout.js';
 import {StaffCoffee,coffeePose} from './mall-staff-coffee.js';
+import {gaitPhase,gaitMotion} from './mall-gait.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const job=(id,x,z,look,task='check')=>({id,x,z,look,task});
 
@@ -113,12 +114,45 @@ export class MallStaff{
   get state(){return this.actors.map(a=>({id:a.id,role:a.staff,x:a.x,z:a.z,floorHeight:a.floorHeight,phase:a.phase,task:a.task,moving:a.moving,completed:a.completed,goal:a.goal?.id}));}
 }
 
+function staffElbow(hand,side){
+  const shoulder={x:side*.195,y:1.245,z:0},dx=hand.x-shoulder.x,dy=hand.y-shoulder.y,dz=hand.z;
+  const distance=Math.hypot(dx,dy,dz),axis={x:dx/distance,y:dy/distance,z:dz/distance};
+  const guide={x:side*.13,y:-.3,z:-.05},projection=guide.x*axis.x+guide.y*axis.y+guide.z*axis.z;
+  const bend={x:guide.x-axis.x*projection,y:guide.y-axis.y*projection,z:guide.z-axis.z*projection};
+  const radius=Math.sqrt(Math.max(0,.35**2-(distance/2)**2))/Math.hypot(bend.x,bend.y,bend.z);
+  return{x:(shoulder.x+hand.x)/2+bend.x*radius,y:(shoulder.y+hand.y)/2+bend.y*radius,z:hand.z/2+bend.z*radius};
+}
+function staffArms(pose){return{...pose,leftElbow:staffElbow(pose.left,-1),rightElbow:staffElbow(pose.right,1)};}
+
 export function staffPose(a,time){
   if(!a.staff)return null;
-  if(a.coffeeAction)return coffeePose(a);
+  if(a.coffeeAction){
+    const pose=coffeePose(a);if(!pose||a.staff!=='barista')return pose;
+    if(pose.cup)pose.right={x:pose.cup.x+.137,y:pose.cup.y+.005,z:pose.cup.z};
+    return staffArms(pose);
+  }
   const age=time-(a.started??time),duration=(a.waitUntil??time)-(a.started??time),working=a.phase==='staff_task';
   const amount=working?smooth(age/.8)*smooth((duration-age)/.8):0;
-  if(a.staff==='barista')return{amount,pitch:amount*.15,
-    left:{x:-.23,y:1.1,z:.48},right:{x:.23+Math.sin(age*2)*.07*amount,y:1.1+Math.sin(age*1.6)*.04*amount,z:.48+amount*.1},tray:!a.coffeeParticipant};
+  if(a.staff==='barista'){
+    const swing=Math.cos(gaitPhase(a))*.45*gaitMotion(a);
+    const rest={left:{x:-.30,y:.78,z:Math.sin(swing)*-.34},right:{x:.30,y:.78,z:Math.sin(-swing)*-.34}};
+    const presenting=working&&!a.coffeeParticipant;
+    if(!presenting)return{...rest,amount:0,pitch:0,
+      leftElbow:{x:-.31,y:1.035,z:rest.left.z*.48+.02},rightElbow:{x:.31,y:1.035,z:rest.right.z*.48+.02}};
+    const reach=(.5-.5*Math.cos(Math.max(0,age-.8)*1.1))*.07;
+    const cup={x:-.025,y:1.08,z:.43+reach,tilt:0,fill:1,saucer:true,latte:true};
+    return staffArms({amount,pitch:.10*amount,cup,
+      left:{x:cup.x-.045,y:cup.y-.124,z:cup.z},right:{x:cup.x+.137,y:cup.y+.005,z:cup.z},supportingSaucer:true});
+  }
+  if(a.staff==='floor'||a.staff==='gallery'){
+    if(working&&amount>.01){
+      const tablet={x:0,y:.99,z:.41,tilt:.85},tap=(.5+.5*Math.sin(age*3.2))*.008;
+      return staffArms({amount,pitch:.16*amount,tablet,
+        left:{x:-.195,y:tablet.y-.006,z:tablet.z},right:{x:.195,y:tablet.y+tap,z:tablet.z}});
+    }
+    const swing=Math.cos(gaitPhase(a))*.45*gaitMotion(a),z=Math.sin(swing)*.34;
+    return{amount:0,pitch:0,left:{x:-.30,y:.78,z:-z},right:{x:.30,y:.78,z},
+      leftElbow:{x:-.31,y:1.035,z:-z*.48+.02},rightElbow:{x:.31,y:1.035,z:z*.48+.02}};
+  }
   return{amount,pitch:amount*.18,left:{x:-.13,y:1.02,z:.35},right:{x:.13+Math.sin(age*2.7)*.035*amount,y:1.07,z:.38},clipboard:true};
 }

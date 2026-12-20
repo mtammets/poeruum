@@ -23,7 +23,7 @@ export function makeInfoDesk(shops){
     counter,staffArea,
     places:[4.7,7.3].map((x,i)=>({id:'info-place-'+i,x,z:-10.15,angle:Math.PI})),
     queue:[-8.3,-6.8,-5.3,-3.8].map((z,i)=>({id:'info-queue-'+i,x:3.5,z,angle:Math.PI})),
-    attendant:{id:'info-attendant',x:6,z:-13.05,angle:0,scale:1.455,radius:.56,seed:174,walked:0,moving:false,phase:'in_store'}};
+    attendant:{id:'info-attendant',outfit:'suit',x:6,z:-13.05,angle:0,scale:1.455,radius:.56,seed:174,walked:0,moving:false,phase:'in_store'}};
 }
 export function blocksInfoDesk(info,x,z,radius=0){
   if(!info)return false;

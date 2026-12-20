@@ -19,7 +19,7 @@ Järgmised asukohad algavad kaustast `Documents/CODE/`.
 
 Töökaustade käivitusjuhend on `Poeruum-worktrees/README.md`. Kaubamaja kohalik
 aadress jääb <http://kaubamaja.localhost:5177/?theme=default&mall=3d> ja
-muusikahaldus <http://kaubamaja.localhost:5177/muusika>.
+muusikahaldus <https://poeruum.ee/admin/kaubamaja?view=music>.
 
 Seitse lõpetatud või kasutuselt kõrvaldatud töökoopiat eemaldati pärast
 Git-ajaloo ja kohalike failide kontrolli. Nende harud säilisid ning olemas on
@@ -38,8 +38,8 @@ ja hilisemad edasiarendused asuvad Poeruumi põhiharus.
 | Rakenduse vaated: kaubamaja, e-poed ja haldus | `src/` |
 | Kasutusel olev 3D-kaubamaja | `public/kaubamaja3d/` |
 | Veebiserver ja serveripoolsed ühendused | `server.mjs`, `shared/` |
-| Kohalik muusikahaldus | `tools/music-admin/` |
-| Muusikahalduse aktiivne seadistus ja järjekord | `.private/music-admin/` |
+| Veebis kasutatav muusikahaldus | `src/AdminMallMusic.tsx` ja `tools/music-admin/` |
+| Muusikahalduse aktiivne seadistus ja järjekord | Renderi serverikeskkond ja Poeruumi `mall_music_admin_state` tabel |
 | Reklaamtulpade kujunduskavandid | `output/poeruum-totem-concepts/` |
 | Kaubamaja lehe kavandid | `output/poeruum-visualizations/` |
 | Arendus- ja kontrollijuhendid | `docs/` |
@@ -58,6 +58,6 @@ inventuur, failide kontrollsummad ja taastamisandmed asuvad sama kuupäeva
 arhiivi juures. Arhiiv on aktiivsetest rakendustest eraldi.
 
 Ühine kohalik Poeruumi seadistus jääb `Poeruum/.env` faili. Kaubamaja lisaseadistus
-asub `.env.local` failis ja muusikahalduse olek `.private/music-admin/` all.
+asub `.env.local` failis. Muusikahalduse vana kohalik olek `.private/music-admin/` all on üleviimise varukoopia; aktiivset järjekorda hoiab serveri andmebaas.
 Need ning `output/` on Gitist eiratud. Arhiiv ja privaatne seadistus ei kuulu
 avalikku ehituspaketti. Korrastamine ei avalda veebiversiooni.

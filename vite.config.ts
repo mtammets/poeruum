@@ -3,26 +3,32 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { configuredMallLiveService, serveMallLive, serveMallBuilding } from './shared/mall-live-server.mjs'
 import { configuredMallRadioService, serveMallRadio } from './shared/mall-radio-server.mjs'
-import { createMusicAdmin } from './tools/music-admin/http.mjs'
-import { fileURLToPath } from 'node:url'
+import { configuredMusicAdmin } from './tools/music-admin/production.mjs'
+import { serveCharacterViewer } from './tools/character-viewer/server.mjs'
 
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
   const liftLed = configuredLiftLedService(env)
   const live = configuredMallLiveService(env, { localVisits: true })
   const radio = configuredMallRadioService(env)
-  let music: Awaited<ReturnType<typeof createMusicAdmin>> | undefined
+  let music: ReturnType<typeof configuredMusicAdmin> | undefined
   return { server: { fs: { deny: [
     '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
     '**/mall-building-bindings.json', '**/.private/**',
   ] } }, plugins: [react(), {
     name: 'mall-live',
-    async closeBundle() { music?.stop(); await radio.close() },
+    async closeBundle() { await music?.close(); await radio.close() },
     async configureServer(server) {
-      music = await createMusicAdmin(fileURLToPath(new URL('./.private/music-admin/', import.meta.url)))
+      music = configuredMusicAdmin(env, { development: true })
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0]
-        if (path === '/muusika' || path?.startsWith('/muusika/') || path?.startsWith('/api/music-admin/')) {
+        if (path === '/tegelased' || path?.startsWith('/tegelased/')) {
+          void serveCharacterViewer(req, res, path).catch(next); return
+        }
+        if (path === '/muusika' || path === '/muusika/') {
+          res.writeHead(302, { Location: '/admin/kaubamaja?view=music', 'Cache-Control': 'no-store' }); res.end(); return
+        }
+        if (path === '/api/admin/music' || path?.startsWith('/api/admin/music/')) {
           void music!.handle(req, res, path).catch(next); return
         }
         if (path === '/api/mall/lift-led') { void serveLiftLed(req, res, liftLed).catch(next); return }

@@ -17,13 +17,13 @@ export function musicTrack(row,audio){
     attribution:m.attribution,genres:m.genres,rights:{basis:'commercial-contract',usage:l.rights.filter(r=>r!=='reproduction'),
       territories:l.territories,validUntil:l.validUntil,attributionRequired:l.attributionRequired,contractId:row.id,proofUrl:null,offlineMaxHours:l.offlineMaxHours}};
 }
-export async function connectCatalog(config){
-  const env=parseEnv(await readFile(config.credentialsFile,'utf8'));
+export async function connectCatalog(config,credentials){
+  const env=credentials??parseEnv(await readFile(config.credentialsFile,'utf8'));
   const origin=new URL(env.NEXT_PUBLIC_SUPABASE_URL),key=env.SUPABASE_SERVICE_ROLE_KEY;
   if(origin.protocol!=='https:'||origin.hostname!==`${config.project}.supabase.co`||!key)throw new MusicError('Muusika ühenduse seadistus vajab kontrollimist.');
   async function request(route,{method='GET',body,headers={},timeout=15000,...options}={}){
     const response=await fetch(new URL(route,origin),{...options,method,redirect:'error',
-      headers:{apikey:key,Authorization:`Bearer ${key}`,...headers},body,
+      headers:{apikey:key,...(key.startsWith('sb_')?{}:{Authorization:`Bearer ${key}`}),...headers},body,
       signal:AbortSignal.any([AbortSignal.timeout(timeout),...(options.signal?[options.signal]:[])])});
     if(!response.ok){
       const detail=await response.json().catch(()=>({}));
@@ -39,7 +39,14 @@ export async function connectCatalog(config){
     if(rows.length!==1)throw new MusicError('Playlist muutus vahepeal. Värskenda loendit.',409);
     return rows[0];
   };
+  const staged=id=>{
+    if(!/^[a-f0-9-]{36}$/.test(config.playlistId)||!/^[a-f0-9-]{36}$/.test(id))throw new MusicError('Vigane üleslaadimine.',400);
+    return `admin-uploads/${config.playlistId}/${id}`;
+  };
   return {select,update,
+    async putStaged(id,bytes){const r=await request(`/storage/v1/object/siirus-catalog/${staged(id)}`,{method:'POST',headers:{'Content-Type':'application/octet-stream','x-upsert':'false'},body:bytes,timeout:120000});await r.body?.cancel();},
+    async openStaged(id,signal){const r=await request(`/storage/v1/object/siirus-catalog/${staged(id)}`,{timeout:120000,signal});return r.body;},
+    async removeStaged(id){await json('/storage/v1/object/siirus-catalog',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[staged(id)]})});},
     rpc:(name,args)=>json(`/rest/v1/rpc/${name}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)}),
     upload:async(objectPath,stream,signal)=>{
       const r=await request(`/storage/v1/object/siirus-catalog/${objectPath}`,{method:'POST',headers:{'Content-Type':'application/octet-stream','x-upsert':'false'},body:stream,duplex:'half',timeout:600000,signal});
