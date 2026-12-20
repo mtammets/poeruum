@@ -1,23 +1,20 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {createReadStream} from 'node:fs';
-import {readFile,writeFile,mkdir,rename,unlink} from 'node:fs/promises';
-import {join} from 'node:path';
 import {Transform} from 'node:stream';
 import {MAX_BYTES,MusicError,audioExtension,musicTrack} from './catalog.mjs';
+import {localMusicStore} from './local-store.mjs';
 
 const same=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const active=job=>!['added','cancelled','failed'].includes(job.state);
 export class MusicManager{
-  constructor({config,db,directory}){this.config=config;this.db=db;this.directory=directory;this.state={jobs:[],removed:[]};this.chain=Promise.resolve();this.uploading=false;this.reconciling=false;this.controllers=new Map();}
+  constructor({config,db,directory,store=localMusicStore(directory)}){this.config=config;this.db=db;this.directory=directory;this.store=store;this.state={jobs:[],removed:[]};this.chain=Promise.resolve();this.uploading=false;this.reconciling=false;this.controllers=new Map();}
   async init(){
-    await mkdir(join(this.directory,'uploads'),{recursive:true,mode:0o700});
-    try{this.state=JSON.parse(await readFile(join(this.directory,'state.json'),'utf8'));if(!Array.isArray(this.state.jobs)||!Array.isArray(this.state.removed))throw Error('state');}
-    catch(error){if(error.code!=='ENOENT')throw new MusicError('Muusikahalduse salvestatud järjekorda ei saanud lugeda.');}
+    this.state=await this.store.load();
+    if(!Array.isArray(this.state.jobs)||!Array.isArray(this.state.removed))throw new MusicError('Muusikahalduse salvestatud järjekorda ei saanud lugeda.');
     for(const job of this.state.jobs)if(job.state==='uploading'){job.state='queued';job.sent=0;}
     await this.db.verifyActor();await this.programme();await this.repair();
     return this;
   }
-  async save(){const file=join(this.directory,'state.json');await writeFile(file+'.tmp',JSON.stringify(this.state),{mode:0o600});await rename(file+'.tmp',file);}
+  async save(){await this.store.save(this.state);}
   lock(work){const result=this.chain.then(work);this.chain=result.catch(()=>{});return result;}
   async one(table,id){const rows=await this.db.select(table,{id:`eq.${id}`});if(rows.length!==1)throw new MusicError('Kirjet ei leitud.',404);return rows[0];}
   async programme(){
@@ -37,11 +34,11 @@ export class MusicManager{
         crossfadeSeconds:device.crossfade_enabled?Math.max(0,Math.min(10,Number(device.crossfade_seconds)||0)):0}};
   }
   async repair(){
-    let journal;try{journal=JSON.parse(await readFile(join(this.directory,'pending-change.json'),'utf8'));}catch(e){if(e.code==='ENOENT')return;throw e;}
+    const journal=await this.store.readJournal();if(!journal)return;
     if(journal.playlistId!==this.config.playlistId)throw new MusicError('Salvestatud muudatus ei vasta playlistile.');
     const {p,policies}=await this.programme(),ids=p.playlist.tracks.map(t=>t.providerTrackId);
     for(const policy of policies)if(!same(policy.track_ids,ids))await this.db.update('playback_device_music_policies',{device_id:`eq.${policy.device_id}`,updated_at:`eq.${policy.updated_at}`},{track_ids:ids});
-    await unlink(join(this.directory,'pending-change.json'));
+    await this.store.clearJournal();
   }
   async change(action,row,expectedRevision){
     await this.repair();
@@ -56,20 +53,30 @@ export class MusicManager{
       if(old.length>=500)throw new MusicError('Playlistis võib olla kuni 500 lugu.',400);
       tracks=[...old,musicTrack(row,audio)];
     }else tracks=old.filter(t=>t.providerTrackId!==row.id);
+    return this.writePlaylist(p,policies,tracks);
+  }
+  async writePlaylist(p,policies,tracks,options){
     const ids=tracks.map(t=>t.providerTrackId),playlist={...p.playlist,tracks,generatedAt:new Date().toISOString()};
     // Descriptions generated from the previous songs must not describe a new set.
     for(const key of ['rationaleBasis','visualSummary','selectionProfile','searchDiagnostics','refreshOutcome','retainedTrackIds'])delete playlist[key];
     const journal={playlistId:p.id,at:new Date().toISOString(),playlist:p,policies};
-    await writeFile(join(this.directory,'pending-change.json'),JSON.stringify(journal),{mode:0o600});
-    await writeFile(join(this.directory,'last-programme.json'),JSON.stringify(journal),{mode:0o600});
+    await this.store.saveJournal(journal);
     for(const policy of policies){const allowed=[...new Set([...policy.track_ids,...ids])];
       if(!same(policy.track_ids,allowed))await this.db.update('playback_device_music_policies',{device_id:`eq.${policy.device_id}`,updated_at:`eq.${policy.updated_at}`},{track_ids:allowed});}
-    const changed=await this.db.update('playlists',{id:`eq.${p.id}`,updated_at:`eq.${p.updated_at}`},{playlist});
+    const changed=await this.db.update('playlists',{id:`eq.${p.id}`,updated_at:`eq.${p.updated_at}`},{playlist,...(options?{playback_options:{...p.playback_options,...options}}:{})});
     await this.repair();return changed;
   }
+  async arrange(ids,options,revision){return this.lock(async()=>{
+    await this.repair();const {p,policies}=await this.programme();
+    if(!revision||revision!==p.updated_at)throw new MusicError('Playlist muutus vahepeal. Värskenda loendit.',409);
+    if(!Array.isArray(ids)||ids.length>500||new Set(ids).size!==ids.length||!same(ids,p.playlist.tracks.map(t=>t.providerTrackId))
+      ||typeof options?.shuffle!=='boolean'||typeof options?.repeat!=='boolean')throw new MusicError('Playlisti järjekord või seaded ei sobi.',400);
+    const tracks=ids.map(id=>p.playlist.tracks.find(t=>t.providerTrackId===id));
+    return this.writePlaylist(p,policies,tracks,{shuffle:options.shuffle,repeat:options.repeat});
+  });}
   async status(){
     const {p}=await this.programme();
-    return {name:p.name,revision:p.updated_at,tracks:p.playlist.tracks.map(t=>({id:t.providerTrackId,title:t.title,creator:t.creator,duration:t.duration})),
+    return {name:p.name,revision:p.updated_at,options:{shuffle:p.playback_options?.shuffle===true,repeat:p.playback_options?.repeat!==false},tracks:p.playlist.tracks.map(t=>({id:t.providerTrackId,title:t.title,creator:t.creator,duration:t.duration})),
       jobs:this.state.jobs.slice(-50).map(j=>({id:j.id,name:j.name,title:j.title,state:j.state,bytes:j.bytes,sent:j.sent??0,error:j.error??null})),
       removed:this.state.removed.filter(r=>!p.playlist.tracks.some(t=>t.providerTrackId===r.id)).slice(-20).map(r=>({id:r.id,title:r.title})),maxBytes:MAX_BYTES};
   }
@@ -83,7 +90,7 @@ export class MusicManager{
       const duplicate=this.state.jobs.find(j=>j.sha256===sha256&&active(j));if(duplicate)return duplicate.id;
       if(this.state.jobs.filter(active).length>=50)throw new MusicError('Järjekorras on juba 50 faili. Oota, kuni osa neist on valmis.',429);
       const id=randomUUID(),job={id,name,extension,sha256,bytes:bytes.length,title:name.replace(/\.[^.]+$/,'').replace(/^Poeruum\s*-\s*/i,'').slice(0,200),state:'queued',sent:0,createdAt:new Date().toISOString()};
-      await writeFile(join(this.directory,'uploads',id),bytes,{mode:0o600});this.state.jobs.push(job);await this.save();this.kick();return id;
+      await this.store.putUpload(id,bytes);this.state.jobs.push(job);await this.save();this.kick();return id;
     });
   }
   async stage(job){
@@ -120,13 +127,19 @@ export class MusicManager{
     job.state='uploading';job.sent=0;await this.lock(()=>this.save());
     const controller=new AbortController();this.controllers.set(job.id,controller);
     const meter=new Transform({transform(chunk,encoding,callback){job.sent+=chunk.length;callback(null,chunk);}});
-    const stream=createReadStream(join(this.directory,'uploads',job.id));stream.on('error',e=>meter.destroy(e));stream.pipe(meter);
-    try{await db.upload(`originals/${row.id}/${job.audioId}.${job.extension}`,meter,controller.signal);}
+    // A source can fail while the cloud lease is checked, before fetch consumes it.
+    meter.on('error',()=>{});
+    let stream;
+    try{
+      stream=await this.store.openUpload(job.id,controller.signal);controller.signal.throwIfAborted();
+      stream.on('error',e=>meter.destroy(e));stream.pipe(meter);
+      await db.upload(`originals/${row.id}/${job.audioId}.${job.extension}`,meter,controller.signal);
+    }
     catch(error){
       // A restart can leave an intact original at its immutable path. Queue it
       // on conflict; the existing worker verifies both length and SHA-256.
       if(error.status!==409)throw error;
-    }finally{stream.destroy();meter.destroy();this.controllers.delete(job.id);}
+    }finally{stream?.destroy();meter.destroy();this.controllers.delete(job.id);}
     if(job.cancelled)return;
     await db.rpc('queue_siirus_catalog_audio',{p_audio:job.audioId,p_uploaded:true});
     job.state='processing';job.sent=job.bytes;await this.lock(()=>this.save());
@@ -153,7 +166,7 @@ export class MusicManager{
           if(!row)throw new MusicError('Lugu muutus vahepeal.',409);
         }
         await this.change('add',row);job.state='added';job.error=null;await this.save();
-        await unlink(join(this.directory,'uploads',job.id)).catch(()=>{});
+        await this.store.removeUpload(job.id).catch(()=>{});
       }
     });this.lastError=null;}catch(error){this.lastError=error instanceof MusicError?error.message:'Muusikateenuse ühendus katkes. Proovin uuesti.';}
     finally{this.reconciling=false;}
@@ -174,6 +187,7 @@ export class MusicManager{
   async cancel(id){return this.lock(async()=>{
     const job=this.state.jobs.find(j=>j.id===id);if(!job||job.state==='added')throw new MusicError('Üleslaadimist ei saa enam tühistada.',409);
     job.cancelled=true;job.state='cancelled';this.controllers.get(id)?.abort();await this.save();
+    await this.store.removeUpload(job.id).catch(()=>{});
   });}
   async retry(id){return this.lock(async()=>{
     const job=this.state.jobs.find(j=>j.id===id);if(!job||job.state!=='failed')throw new MusicError('Korduskatset ei leitud.',409);

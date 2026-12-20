@@ -7,7 +7,7 @@ import {MusicManager} from './manager.mjs';
 
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const equal=(a,b)=>{const x=Buffer.from(a??''),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
-async function streamAudio(req,res,manager,id){
+export async function streamAudio(req,res,manager,id){
   const controller=new AbortController();let response,reader;
   const disconnect=()=>{if(!res.writableFinished)controller.abort();};
   const cancel=()=>{void reader?.cancel().catch(()=>{});};

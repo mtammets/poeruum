@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { normalizeClosedStore, renderClosedStoreDocument } from './shared/closed-storefront.mjs'
 import { configuredMallLiveService, serveMallLive, serveMallBuilding } from './shared/mall-live-server.mjs'
 import { configuredMallRadioService, serveMallRadio } from './shared/mall-radio-server.mjs'
+import { configuredMusicAdmin } from './tools/music-admin/production.mjs'
 import { getHoroscopeShareMetadata, getHoroscopeSharePath, getHoroscopeSignFromLocation } from './shared/horoscope-share.mjs'
 import { COMPANY_HOMEPAGE_HOST, COMPANY_HOMEPAGE_URL, COMPANY_HOMEPAGE_IMAGE, COMPANY_HOMEPAGE_PATH, companyHomepageMetadata, getCompanyHomepageStoreSlug, hasCompanyHomepage, isCompanyHomepagePath } from './shared/company-homepage.mjs'
 import { companyCopyDefaults, normalizeCompanyCopy } from './shared/company-homepage-copy.mjs'
@@ -42,6 +43,7 @@ const storeCache = new Map()
 const liftLed = configuredLiftLedService(process.env)
 const mallLive = configuredMallLiveService(process.env)
 const mallRadio = configuredMallRadioService(process.env)
+const musicAdmin = configuredMusicAdmin(process.env)
 let storeDirectoryCache = { value: null, expires: 0 }
 
 const securityHeaders = {
@@ -445,6 +447,11 @@ const server = createServer(async (req, res) => {
   try {
     const host = String(req.headers['x-forwarded-host'] || req.headers.host || platformHost).split(',')[0].trim().toLowerCase().split(':')[0]
     const url = new URL(req.url || '/', `https://${host}`)
+    if (url.pathname === '/muusika' || url.pathname === '/muusika/') return send(res, 302, null, { Location: '/admin/kaubamaja?view=music', 'Cache-Control': 'no-store' })
+    if (url.pathname === '/api/admin/music' || url.pathname.startsWith('/api/admin/music/')) {
+      for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
+      return await musicAdmin.handle(req, res, url.pathname)
+    }
     if (url.pathname === '/api/mall/lift-led') {
       for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
       return await serveLiftLed(req, res, liftLed)
@@ -733,6 +740,6 @@ for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
   if (stopping) return
   stopping = true
   const deadline = setTimeout(() => process.exit(0), 12000); deadline.unref()
-  server.close(() => { void mallRadio.close().finally(() => process.exit(0)) })
+  server.close(() => { void Promise.allSettled([mallRadio.close(), musicAdmin.close()]).finally(() => process.exit(0)) })
   server.closeIdleConnections()
 })

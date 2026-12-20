@@ -89,8 +89,8 @@ try {
     // then crash the Node 24 music manager. Check beyond that former deadline.
     for (let i = 0; i < 7; i++) {
       await delay(10000)
-      const response = await fetch(`${origin}/api/music-admin/session`, { signal: AbortSignal.timeout(5000) })
-      assert.equal(response.status, 200); await response.body?.cancel()
+      const response = await fetch(`${origin}/api/mall/radio`, { signal: AbortSignal.timeout(5000) })
+      assert.equal(response.status, 200); assert.equal((await response.json()).state, 'live')
     }
   }
   const result = { at: new Date().toISOString(), passed: true, browser: phone ? 'WebKit, iPhone 13 profile' : 'Chrome, fresh incognito context',

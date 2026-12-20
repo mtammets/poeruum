@@ -1,78 +1,94 @@
 # Poeruumi muusikahaldus ja veebiraadio
 
-Siirus koostab Poeruumi programmi ja väljastab valmis heli. Poeruumi server
-vahendab seda brauserisse. Appzone'i server, Raspberry, eraldi helikaart ega
-seadme esitusoleku teated pole veebiraadio käitamiseks vajalikud.
+Muusikahaldus asub Poeruumi adminis: **Kaubamaja → Muusika**,
+`/admin/kaubamaja?view=music`. `/muusika` suunab samasse vaatesse.
+Administraator saab lugusid lisada, eelkuulata, eemaldada, taastada ning
+järjestada. Juhuslik järjekord ja kordamine salvestatakse Siiruse playlisti.
+Järjestamise nupud on lubatud, kui juhuslik järjekord on välja lülitatud.
 
 ## Vastutus
 
 | Osa | Asukoht |
 | --- | --- |
-| Lood, õigused, playlist ja teadete ajastused | Siirus |
+| Muusikahaldus | `src/AdminMallMusic.tsx` |
+| Administraatori kontroll ja halduse API | `tools/music-admin/production.mjs` |
+| Playlisti muutmine ja helitöötluse jälgimine | `tools/music-admin/manager.mjs` |
+| Tööde järjekord, taastamisloend ja muudatuste taastamine | Poeruumi `mall_music_admin_state` tabel |
+| Algfailid, töötlus, valmis heli, playlist, õigused, teated | Siirus |
 | Ühine esitusajakava ja selle kell | Siiruse `PoeruumProgramme` |
-| Serveritevaheline kuulamine ja heli vahemälu | Poeruumi `shared/mall-radio-server.mjs` |
-| Helinupp, brauseri kanalid ja ruumikõla | Poeruumi `src/lib/directoryMallRadio.ts` |
-| Poeruumi lugude kohalik haldus | Poeruumi `tools/music-admin/` |
+| Heli vahendamine ja vahemälu | `shared/mall-radio-server.mjs` |
+| Brauseri esitus ja ruumikõla | `src/lib/directoryMallRadio.ts` |
 
-Siirus kasutab olemasolevat programmiprofiili, mille küljes on Poeruumi
-playlist, lugude piirangud ja teadete määrangud. See on õiguste seadistus;
-profiili kunagine füüsiline mängija ei juhi veebiraadio esituskohta.
-Olemasolevaid kataloogikirjeid, helifaile ja teiste mängijate seadeid pole
-ümber tõstetud ega laiendatud. Veebiraadio ei kirjuta mängija telemeetriat.
+## Serveri seadistus
 
-## Kohalik käivitamine
+Rakenda migratsioon `202612200001_mall_music_admin.sql` Poeruumi andmebaasis.
+Renderi Poeruumi teenuse serverikeskkond vajab järgmisi muutujaid:
 
-`npm run dev:kaubamaja` käivitab Poeruumi lehe ja muusikahalduse koos.
-Haldus avaneb aadressil `http://kaubamaja.localhost:5177/muusika`.
-Eraldi pordi 4179 teenust ei kasutata.
+- `MUSIC_ADMIN_CONFIG`: JSON objekt võtmetega `project` (Siiruse Supabase'i
+  projekt), `playlistId`, `venueId`, `actorId`, `deviceIds`, `creator`, `license`.
+  Need peavad vastama olemasolevale Poeruumi playlistile ja selle õigustele.
+  Litsents säilitab omaniku kinnitatud kasutusõigused. Kohaliku faili teed ei kasutata.
+- `MUSIC_CATALOG_SERVICE_KEY`: Siiruse serveripoolne kataloogi ligipääsuvõti.
+- `MUSIC_ADMIN_STATE_KEY`: Poeruumi Supabase'i serverivõti järjekorra hoidmiseks.
+- Olemasolevad `VITE_SUPABASE_URL` ja `VITE_SUPABASE_PUBLISHABLE_KEY`:
+  Poeruumi sisselogimise kontrollimiseks.
 
-Vana halduse, Pi raadio ja kuvaprojekti failid on Appzone'ist tervikuna
-teisaldatud Poeruumi kohalikku arhiivi `../../Poeruum-arhiiv/2026-12-20/raspberry-pi/poeruum-raspberry-pi/`.
-Kasutusel on ainult `tools/music-admin/` ja `.private/music-admin/`;
-arhiivi koopiaid ei käivitata. Kõik asukohad on kirjas
-[projekti failide juhendis](poeruum-project-files.md).
+Salajased võtmed peavad jääma serverikeskkonda. Need ei kuulu `VITE_`
+muutujatesse, lähtekoodi, logidesse ega brauserisse. API `/api/admin/music/*`
+kontrollib iga päringu Bearer-seanssi Poeruumi Auth-teenuses ja nõuab
+`app_metadata.role = admin`. Kontroll hõlmab ka staatust ja eelkuulamist.
+Andmebaasi järjekorda ega selle RPC-sid ei saa `anon` või `authenticated`
+rolliga otse lugeda või muuta. Teise päritoluga päringud on keelatud.
 
-Muusikahalduse konfiguratsioon ja järjekord on `.private/music-admin/` all.
-`config.json` määrab olemasoleva playlisti, asukoha, haldaja, piiratud
-programmiprofiilid ning Siiruse mandaate sisaldava kohaliku faili.
-Privaatne kaust on Gitist eiratud ja Vite'i failiserveris keelatud.
-Haldusliides nõuab kohalikku ühendust, lubatud hosti, sama päritolu seanssi
-ja muudatustele eraldi kinnitustokenit. Seda liidest ei lisata
-tootmisserverisse ega avalikku ehituspaketti.
+Üks server omab korraga järjekorra kirjutamisõigust. Õigus aegub 90 sekundiga,
+server uuendab seda iga 20 sekundi järel ning katkestab töö, kui uuendamine
+ebaõnnestub. Salvestused kontrollivad omanikku ja versiooni. Kattuv juurutus
+ei käivita kahte kirjutajat. Taaskäivitamisel jätkatakse andmebaasis säilinud töid.
 
-Poeruumi serveri `MALL_RADIO_SOURCE_URL` ja `MALL_RADIO_SOURCE_KEY` ühendavad
-Siiruse lugemisliidesega. Kohaliku Siiruse arenduse puhul on allikas
-`http://127.0.0.1:5181/api/broadcast/poeruum`; avalikus keskkonnas kasutatakse
-Siiruse HTTPS- või kinnitatud sisevõrguühendust. Võtmed on serveripoolsed.
-Varasem `MALL_RADIO_LOCAL_PREVIEW_URL` ja Poeruumi eraldi varuesituskell
-on eemaldatud: kohalik ning avalik veeb kasutavad üht Siiruse programmi.
+Vastuvõetud fail salvestatakse enne järjekorda kinnitamist Siiruse privaatsesse
+`siirus-catalog/admin-uploads/<playlist>/<job>` asukohta. Edasi kasutatakse
+olemasolevat Siiruse kataloogi ja helitöötlust. Valmis või tühistatud töö
+ajutine koopia eemaldatakse. Pärast edukat vastuvõttu ei pea brauser ega
+kasutaja arvuti avatuks jääma. Failide vastuvõtu piir on 64 MiB faili kohta.
 
-## Haldamine ja tõrked
+Vana kohaliku halduse `.private/music-admin/state.json` lõpetatud tööde ja
+eemaldatud lugude loendi võib esmasel üleviimisel serveritabelisse kopeerida.
+Pooleliolevate tööde korral tuleb enne ka algfailid privaatsesse salvestusse
+üle viia. Tootmisserver ei loe kohalikke faile. Vana kohaliku halduse HTTP-liidest
+Vite enam ei käivita; `local-store.mjs` jääb eraldatud testide jaoks.
+
+## Raadio ja muudatuste rakendumine
+
+`MALL_RADIO_SOURCE_URL` ja `MALL_RADIO_SOURCE_KEY` ühendavad Poeruumi
+Siiruse lugemisliidesega. Avalik keskkond kasutab Siiruse HTTPS- või kinnitatud
+sisevõrguühendust. Siiruse `POERUUM_BROADCAST_PROFILE_ID` peab kuuluma
+muusikahalduse `deviceIds` hulka ja selle muusikapoliitika peab viitama samale
+`playlistId`-le. Haldus kontrollib playlisti omanikku, asukohta, pakkujat ja
+profiilide õigusi iga muudatuse eel.
 
 Loo lisamine ootab Siiruse helitöötluse lõppu. Eemaldamine muudab playlisti
-ning selle täpset lubatud lugude hulka; algfaili ega kataloogikirjet ei kustutata.
-Pooleliolevad üleslaadimised ja tagasipanemise loend säilivad Poeruumi
-privaatses kaustas üle kohaliku serveri taaskäivituse.
-
-Playlisti või programmi seadete muutus loob Siiruses uue ajakava. Sama
-programmi kuulajad kuulevad ühist esituskohta; tavaline serveri taaskäivitus
-taastab selle ajakava järgi. Puuduvad õigused, tühi playlist või Siiruse
-kättesaamatus ei käivita võõrast asendusmuusikat.
-
-Avaldamisel peab Siiruse iseseisev programm jõudma tootmisse enne Poeruumi
-ühenduse muudatusi. Andmebaasimigratsiooni ei ole vaja; olemasolev
-lugemisvõti ning programmiprofiili õigused säilivad.
+ja lubatud lugude hulka; algset kataloogikirjet ega valmis heli ei kustutata.
+Playlisti, järjekorra või esituse seadete muutus loob Siiruses uue ajakava;
+see võib muuta ka parajasti mängivat lugu. Kõik kuulajad saavad sama ajakava.
+Tavaline serveri taaskäivitus taastab esituse ühise kella järgi.
+Puuduvad õigused, tühi playlist või Siiruse kättesaamatus ei käivita
+asendusmuusikat. Appzone'i, Raspberryt ega kasutaja arvutit ei ole vaja.
 
 ## Kontrollid
 
-- `npm run test:music-admin`: failide lisamine, eemaldamine, taastamine,
-  pooleli jäänud tööde jätkamine, ligipääs ja katkenud helivoog.
-- `npm run check:music-admin`: haldus arvutis ja telefonivaates testandmetega.
-- `npm run test:mall-radio`: serveri helivahendus, vahemälu ja haldus.
-- `node scripts/check-mall-local-radio.mjs --soak`: päris Siiruse heli,
-  loo vahetus, vaigistus, jätkamine ja teenuse püsimine pärast kuulaja lahkumist.
-- `MALL_RADIO_BROWSER=webkit node scripts/check-mall-local-radio.mjs`:
-  puudutusest käivituv heli telefoni WebKiti profiilis.
+- `npm run test:music-admin`: üleslaadimine, taastamine, järjekord, esitusseaded,
+  seansid, õigused, serveri taaskäivitus, kirjutamisõigus ja katkenud helivoog.
+- `npm run test:music-admin-db`: päris PostgreSQL eraldatud ajutises andmebaasis;
+  ligipääs, kattuvad protsessid, aegumine, versioonid ja oleku säilimine.
+- `npm run check:music-admin`: avaliku adminikomponendi brauserikatse
+  testandmetega arvuti- ja telefonivaates; eeldab Vite'i porti 5177.
+- `npm run test:mall-radio`: lisaks heli vahendamine ja vahemälu.
 
-Brauserikatsed blokeerivad analüütika ja kohaloleku kirjutamise. Päris
-playlisti ei muudeta kontrollide käigus.
+Päris playlisti sisu kontrollide käigus ei muudeta. Juurutuse järel kontrollitakse
+admini vaadet, loendi laadimist, eelkuulamist ja avaliku raadio ühendust.
+
+Üleviimise abiskript on `scripts/configure-music-admin.mjs`: `status` kontrollib migratsiooni,
+`database` rakendab ainult selle migratsiooni ja kopeerib kohaliku oleku, `configure`
+salvestab kolm serverimuutujat olemasolevasse Renderi teenusesse. Käivita vajalike
+privaatsete keskkonnamuutujatega. Skript ei väljasta võtmete väärtusi ega käivita
+juurutust; järgmine kontrollid läbinud `main` avaldamine aktiveerib seadistuse.
