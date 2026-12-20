@@ -4,6 +4,7 @@ import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
 import {CAFE_FLOOR, ESCALATOR_STEPS, ESCALATOR_STEP_DEPTH, escalatorStep} from './mall-cafe-layout.js';
 import {cafeMaterials, cafeFloor} from './mall-cafe-materials.js';
 import {buildEscalators} from './mall-escalators.js';
+import {buildCoffeeStation} from './mall-coffee-machine.js';
 
 export function buildCafe(root, cafe, api) {
   const {texture}=api;let offsetX=0,offsetZ=0;
@@ -83,11 +84,7 @@ export function buildCafe(root, cafe, api) {
   round(0,y+.61,-14.35,9,1.18,1.5,'ink',.07);round(0,y+.1,-14.4,8.6,.18,1.2,'dark',.03);
   for(const x of[-3.36,-1.12,1.12,3.36]){round(x,y+.66,-13.57,2.06,.92,.065,'#183b2c',.025);box(x,y+.2,-13.525,1.96,.018,.015,'brass');}
   round(0,y+1.33,-14.35,9.2,.17,1.65,m.stone,.06);box(0,y+1.23,-13.52,8.85,.025,.035,'cream');
-  round(-1.6,y+1.73,-14.4,1.72,.69,.78,'#394d44',.1);
-  round(-1.6,y+1.73,-13.98,1.53,.39,.07,'steel',.035);box(-1.6,y+1.52,-13.87,1.52,.045,.36,'dark');
-  for(const x of[-2.05,-1.65,-1.25]){cyl(x,y+1.65,-13.89,.035,.18,'brass');cyl(x,y+1.48,-13.9,.09,.12,'ivory');}
-  for(let i=0;i<5;i++)cyl(-2.2+i*.27,y+2.12,-14.4,.09,.12,'ivory');
-  round(.35,y+1.7,-14.4,.48,.59,.54,'ink',.055);cyl(.35,y+2.12,-14.4,.19,.3,'#57412d');cyl(.35,y+2.29,-14.4,.2,.045,'brass');
+  buildCoffeeStation(cafe,api);
   round(2.5,y+1.46,-14.3,2.1,.1,1.05,m.wood,.035);
   for(let i=0;i<5;i++){ball(1.75+i*.36,y+1.59,-14.13,.13,'#c49756',1,.55,.7);box(1.75+i*.36,y+1.68,-14.12,.025,.015,.17,'ivory',.35);}
   pane({x:1.45,y:y+1.5,z:-13.77},{x:3.55,y:y+1.5,z:-13.77},0,.55);box(2.5,y+2.08,-14.28,2.2,.045,1.1,'brass');
@@ -102,8 +99,7 @@ export function buildCafe(root, cafe, api) {
     cyl(t.x,y+.085,t.z,.42,.12,'dark');cyl(t.x,y+.61,t.z,.1,1.05,'#6d624a');
     cyl(t.x,y+1.17,t.z,t.radius,.12,m.stone);cyl(t.x,y+1.1,t.z,t.radius-.025,.045,m.wood);
     for(const side of[-1,1]){
-      cyl(t.x+side*.24,y+1.25,t.z+side*.23,.145,.025,'ivory');cyl(t.x+side*.24,y+1.33,t.z+side*.23,.08,.14,'#dfd0b4');
-      cyl(t.x+side*.24,y+1.405,t.z+side*.23,.064,.006,'walnut');
+      cyl(t.x-side*.24,y+1.25,t.z+side*.48,.145,.025,'ivory');
       round(t.x+side*.26,y+1.245,t.z-side*.22,.28,.014,.21,m.linen,.005);
     }
     cyl(t.x,y+1.34,t.z,.09,.23,'#967254');

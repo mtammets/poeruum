@@ -7,6 +7,7 @@ import {caretakerPose,CARETAKER_BROOM} from './mall-caretaker.js';
 import {browsingGaze} from './mall-browsing.js';
 import {staffPose} from './mall-staff.js';
 import {baristaGeometry,BARISTA_COLORS as B} from './mall-barista.js';
+import {cafeReadingPose,newspaperGeometry,newspaperMaterial} from './mall-cafe-reading.js';
 import {staffUniformGeometry,staffPrintMaterial,STAFF_UNIFORM as U} from './mall-staff-uniform.js';
 import {workwearGeometry,WORKWEAR} from './mall-workwear.js';
 import {coatGeometry,shoeGeometry,hairGeometry,smileGeometry,formalwearGeometry,createClothing,clothingSection} from './mall-person-shapes.js';
@@ -15,8 +16,10 @@ export function createPeople(scene,max=256){
   const ball=new T.SphereGeometry(1,20,14);
   const geometry={...formalwearGeometry(),...baristaGeometry(),...staffUniformGeometry(),...workwearGeometry(),ball,handle:new T.CylinderGeometry(1,1,1,12),grip:new T.TorusGeometry(.04,.023,12,24).rotateX(Math.PI/2),coat:coatGeometry(),shoe:shoeGeometry(),hair:hairGeometry(),box:new RoundedBoxGeometry(1,1,1,2,.15),smile:smileGeometry(ball),cupHandle:new T.TorusGeometry(1,.23,8,16)};
   const counts={workVest:1,vestReflective:1,jacketYoke:1,jacketPockets:1,jacketDetails:1,jacketReflective:1,workBelt:1,workCap:1,workCapRib:1,hardHat:1,hardHatRidges:1,hardHatLiner:1,workCollar:1,workCuff:2,sleeveReflective:2,bootCuff:2,bootUpper:2,toolPouch:2,pouchRim:2,hammerHandle:1,hammerMetal:1,driverGrip:1,driverShaft:1,tapeHousing:1,broomBristles:1,broomSocket:1,uniformShirt:1,uniformPrint:1,uniformBackPrint:1,uniformNeck:1,uniformHem:1,uniformCuff:2,apron:1,apronPocket:1,apronStraps:1,apronStitch:1,baristaHair:1,rolledCuff:2,saucer:1,coffee:1,latte:1,shirt:1,lapel:1,collar:1,bow:1,ball:24,handle:1,grip:2,coat:1,shoe:4,hair:1,box:30,smile:1,cup:2,cupHandle:1},meshes={};
+  Object.assign(geometry,{newspaperLeft:newspaperGeometry(-1),newspaperRight:newspaperGeometry(1),newspaperTurn:newspaperGeometry(1)});
+  Object.assign(counts,{newspaperLeft:1,newspaperRight:1,newspaperTurn:1});
   for(const key of Object.keys(geometry)){const m=new T.InstancedMesh(geometry[key],material,max*counts[key]);m.name='People '+key;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;scene.add(m);meshes[key]=m;}
-  let printMaterial;
+  let printMaterial,paperMaterial;
   const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;const ctx=shadowCanvas.getContext('2d');const gradient=ctx.createRadialGradient(32,32,1,32,32,30);gradient.addColorStop(0,'rgba(24,32,35,.29)');gradient.addColorStop(1,'rgba(24,32,35,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);
   const shadow=new T.InstancedMesh(new T.PlaneGeometry(1.7,1.7),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}),max);shadow.frustumCulled=false;scene.add(shadow);
   const root=new T.Object3D(),part=new T.Object3D(),matrix=new T.Matrix4(),colors=new Map();
@@ -35,7 +38,7 @@ export function createPeople(scene,max=256){
     actors.forEach((a,index)=>{
       const gait=gaitPhase(a),walk=gaitMotion(a),swing=Math.cos(gait)*.45*walk,working=a.phase==='working',bob=Math.sin(gait)**2*.022*walk;
       const floor=a.floorHeight??(a.inside?.148:a.z>10.6?.01:.065),sit=a.sit||0,device=visibleDevice(a,time),held=device?.amount||0,work=workPose(a,time),cleaning=caretakerPose(a,time);
-      const position=visualPosition(a),drop=Math.max(0,floor-.1075*a.scale+.72*a.scale-(a.seat?.height??.52)-.12)*sit,staff=staffPose(a,time);
+      const position=visualPosition(a),drop=Math.max(0,floor-.1075*a.scale+.72*a.scale-(a.seat?.height??.52)-.12)*sit,staff=staffPose(a,time)||cafeReadingPose(a,time);
       root.position.set(position.x,floor-.1075*a.scale+bob-drop,position.z);root.rotation.set(0,a.angle,0);root.scale.setScalar(a.scale);root.updateMatrix();pieceRoot=root.matrix;
       if(cleaning){
         const body=cleaning.body;
@@ -200,7 +203,13 @@ export function createPeople(scene,max=256){
         bodyPiece('box',-.077,1.16+breath,.183,.059,.023,.009,B.strap);
       }
       if(staff){
-        if(!suited&&!barista&&!uniform)piece('box',-.17,1.19,.19,.15,.075,.025,'#e3cf9b');
+        if(a.staff&&!suited&&!barista&&!uniform)piece('box',-.17,1.19,.19,.15,.075,.025,'#e3cf9b');
+        if(staff.paper){
+          if(!paperMaterial){paperMaterial=newspaperMaterial();for(const key of['newspaperLeft','newspaperRight','newspaperTurn'])meshes[key].material=paperMaterial;}
+          const p=staff.paper;
+          for(const [key,angle]of[['newspaperLeft',0],['newspaperRight',0],...(p.turn>0?[['newspaperTurn',-Math.PI*p.turn]]:[])])
+            piece(key,p.x,p.y,p.z,p.amount,p.amount,p.amount,'#ffffff',p.tilt,0,angle);
+        }
         if(staff.tablet){
           const t=staff.tablet;
           const tabletPart=(x,y,z,sx,sy,sz,color)=>piece('box',t.x+x,t.y+y*Math.cos(t.tilt)-z*Math.sin(t.tilt),t.z+y*Math.sin(t.tilt)+z*Math.cos(t.tilt),sx,sy,sz,color,t.tilt);
@@ -315,5 +324,5 @@ export function createPeople(scene,max=256){
       if(m.instanceColor){m.instanceColor.clearUpdateRanges();m.instanceColor.addUpdateRange(0,m.count*3);m.instanceColor.needsUpdate=true;}
     }
   }
-  return{draw,dispose(){clothing.dispose();for(const m of Object.values(meshes)){scene.remove(m);m.geometry.dispose();}scene.remove(shadow);shadow.geometry.dispose();shadow.material.map.dispose();shadow.material.dispose();printMaterial?.dispose();material.dispose();}};
+  return{draw,dispose(){clothing.dispose();for(const m of Object.values(meshes)){scene.remove(m);m.geometry.dispose();}scene.remove(shadow);shadow.geometry.dispose();shadow.material.map.dispose();shadow.material.dispose();printMaterial?.dispose();paperMaterial?.map.dispose();paperMaterial?.dispose();material.dispose();}};
 }

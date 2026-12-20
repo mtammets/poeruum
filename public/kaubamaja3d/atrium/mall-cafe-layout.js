@@ -33,6 +33,23 @@ export function makeCafeLayout() {
   };
 }
 
+// The machine, cup and barista share one work position. +Z is the operator side.
+export function coffeeStation(cafe) {
+  const machine={x:(cafe.counter.x0+cafe.counter.x1)/2-.52,y:cafe.floor+1.415,z:cafe.counter.z0+.66};
+  return {machine,groups:[-.42,.42],
+    cup:{x:machine.x+.42,y:machine.y+.265,z:machine.z+.46},
+    service:{x:machine.x+.42,z:cafe.counter.z1+.58},
+    control:{x:machine.x+.42,y:machine.y+.635,z:machine.z+.70},
+    guestCup:{x:machine.x-.42,y:machine.y+.265,z:machine.z+.46},
+    guestService:{x:machine.x-.42,z:cafe.counter.z1+.58},
+    guestControl:{x:machine.x-.42,y:machine.y+.635,z:machine.z+.70},
+    clearance:{x:machine.x+1.03,z:cafe.counter.z1+3},
+    // Wait beyond the counter end, leaving the chair approaches and the
+    // served customer's route through the gap between tables clear.
+    queue:[{x:machine.x+1.03,z:cafe.counter.z1+.75},
+      ...Array.from({length:5},(_,i)=>({x:cafe.counter.x1+1.15+i*1.45,z:cafe.counter.z1-.1}))]};
+}
+
 export function blocksCafeGround(cafe, x, z, radius) {
   if(contains(cafe.groundFootprint,x,z,radius))return true;
   const reach=(.24+radius-1e-9)**2;

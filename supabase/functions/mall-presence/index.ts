@@ -31,11 +31,13 @@ Deno.serve(async request => {
       ||input.product_id!==null&&(typeof input.product_id!=='string'||input.product_id.length>120))return json({error:'Invalid activity'},400)
     const versioned = input.view_id !== undefined
     if(input.support_active!==undefined&&typeof input.support_active!=='boolean'||input.support_active===true&&!versioned)return json({error:'Invalid support activity'},400)
+    if(input.reading_active!==undefined&&(typeof input.reading_active!=='boolean'||!versioned)
+      ||input.reading_active===true&&(hostname!=='kaubamaja.poeruum.ee'||input.store_id!==null||input.product_id!==null))return json({error:'Invalid reading activity'},400)
     if(versioned && (typeof input.view_id!=='string'||!uuid.test(input.view_id)||!Number.isSafeInteger(input.view_started)||typeof input.leaving!=='boolean'))return json({error:'Invalid view'},400)
     const limit=await checkRateLimit(request,'mall-presence',240,60)
     if(!limit.allowed)return rateLimitResponse(limit.retry_after_seconds,headers)
     const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('POERUUM_SUPABASE_SECRET_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}})
-    const {error}=await admin.rpc(versioned?'record_mall_support_view':'record_mall_presence',{origin_hostname:hostname,visit_id:input.session_id,target_store:input.store_id,target_product:input.product_id,...(versioned?{page_id:input.view_id,page_started:input.view_started,leaving:input.leaving,support_active:input.support_active===true}:{})})
+    const {error}=await admin.rpc(versioned?'record_mall_reading_view':'record_mall_presence',{origin_hostname:hostname,visit_id:input.session_id,target_store:input.store_id,target_product:input.product_id,...(versioned?{page_id:input.view_id,page_started:input.view_started,leaving:input.leaving,support_active:input.support_active===true,reading_active:input.reading_active===true}:{})})
     if(error?.code==='42501')return json({error:'Origin not allowed'},403)
     if(error)throw error
     return json({accepted:true},202)

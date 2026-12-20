@@ -1,8 +1,8 @@
 const LIMIT = 24;
 const MAX_AGE = 35000;
 
-// Public counts use visual representatives. The local development feed can
-// additionally supply anonymous journeys, preserving each visitor's product.
+// Anonymous journeys preserve each reader through the cafe and back to a shop.
+// Count-only snapshots remain supported; only local previews carry products.
 export class LivePopulation {
   constructor(){this.rows=[];this.sequence=0;this.receivedAt=-Infinity;this.sourceAge=Infinity;this.live=false;this.lastObserved=0;}
   update(value,now,allowedStores){
@@ -16,7 +16,7 @@ export class LivePopulation {
     if(observed<this.lastObserved)return;
     this.lastObserved=observed;this.receivedAt=now;this.sourceAge=Math.max(0,now-observed);this.live=true;
     if(value.visitors){this.updateVisits(value.visitors,now,allowedStores);return;}
-    for(const row of this.rows){row.product=null;row.device=null;row.seen=undefined;}
+    for(const row of this.rows){row.product=null;row.device=null;row.reading=false;row.seen=undefined;}
     const counts=new Map([[null,Math.min(10000,value.hall)]]);
     for(const shop of value.stores)if(allowedStores.has(shop.id))counts.set(shop.id,shop.count);
     const entries=[...counts].filter(([,count])=>count>0),total=entries.reduce((sum,[,count])=>sum+count,0),target=Math.min(LIMIT,total);
@@ -42,12 +42,12 @@ export class LivePopulation {
     const previous=new Map(this.rows.map(row=>[row.id,row])),active=new Set();
     for(const v of visitors){
       const entered=Date.parse(v?.entered_at),activity=Date.parse(v?.activity_at),seen=Date.parse(v?.seen_at);
-      if(typeof v?.id!=='string'||!/^local-visit:[a-f0-9]{24}$/.test(v.id)||active.has(v.id)
+      if(typeof v?.id!=='string'||!/^(?:local|web)-visit:[a-f0-9]{24}$/.test(v.id)||active.has(v.id)
         ||v.store_id!==null&&!allowedStores.has(v.store_id)||![entered,activity,seen].every(Number.isFinite)
         ||seen>now+5000||now-seen>75000)continue;
       const row=previous.get(v.id)||{id:v.id};
       Object.assign(row,{store:v.store_id,product:typeof v.product_id==='string'?v.product_id:null,
-        entered,activity,seen,device:v.device_type,active:true,retiredAt:null});
+        entered,activity,seen,device:v.device_type,reading:v.store_id===null&&v.reading_active===true,active:true,retiredAt:null});
       previous.set(v.id,row);active.add(v.id);
     }
     const retired=[];
@@ -60,7 +60,7 @@ export class LivePopulation {
   visitors(now){
     if(now-this.receivedAt+this.sourceAge>MAX_AGE){this.live=false;this.retire();}
     const stamp=new Date(now).toISOString();
-    return this.rows.map(row=>({id:row.id,active:row.active,store_id:row.store,product_id:row.product||null,device_type:row.device||null,
+    return this.rows.map(row=>({id:row.id,active:row.active,store_id:row.store,product_id:row.product||null,device_type:row.device||null,reading_active:row.active&&row.reading===true,
       entered_at:new Date(row.entered).toISOString(),activity_at:new Date(row.activity).toISOString(),seen_at:row.seen===undefined?stamp:new Date(row.seen).toISOString()}));
   }
   get count(){return this.rows.filter(row=>row.active).length;}

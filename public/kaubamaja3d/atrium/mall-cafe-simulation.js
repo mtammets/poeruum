@@ -1,18 +1,35 @@
 import {route} from './mall-layout.js';
-import {cafeRoute, cafeWalkable, escalatorSurface, ESCALATOR_SPEED, CAFE_FLOOR, sameLevel} from './mall-cafe-layout.js';
+import {cafeRoute, cafeWalkable, escalatorSurface, ESCALATOR_SPEED, CAFE_FLOOR, sameLevel, coffeeStation} from './mall-cafe-layout.js';
 import {smooth, visualPosition} from './mall-leisure.js';
 import {walkingStep} from './mall-walking.js';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // Cafe chairs already block their footprint. A seated guest occupies the
 // chair, not the standing approach point in the narrow aisle behind it.
 const occupied = a => a.cafeVisit && a.seat ? {...visualPosition(a), radius:a.radius} : a;
+const tableCup=(cafe,seat)=>{const table=cafe.tables.find(t=>t.id===seat.table),c=Math.cos(seat.angle);return{x:table.x+c*.24,y:CAFE_FLOOR+1.38,z:table.z-c*.48};};
 
 // Upstairs activities belong to the existing visitor, never to invented traffic.
 export class CafeVisits {
-  constructor(simulation) {this.sim = simulation; this.ticket = 0;}
-  visit(a, {tour=false,via=null}={}) {
+  constructor(simulation) {this.sim = simulation; this.ticket = 0;this.cups=new Map();}
+  read(a){
+    if(a.cafeVisit?.reading)return true;
+    const visit=a.cafeVisit||a.upperVisit?.visit;
+    if(visit){
+      if(visit.after||visit.mode==='exit')return true;
+      const seat=visit.tour?this.sim.layout.cafe.seats.find(s=>!this.sim.people.some(b=>b!==a&&b.cafeVisit?.seat?.id===s.id)):visit.seat;
+      if(!seat)return false;
+      a.upperVisit=null;a.cafeVisit=visit;Object.assign(visit,{seat,reading:true,tour:false,mode:'order',orderTicket:this.ticket++});
+      a.targetShop=null;a.focusProduct=null;
+      if(a.transport||a.liftTrip||a.phase==='to_cafe')return true;
+      if(a.sit>0){visit.resumeOrder=true;a.phase='cafe_rising';a.transitionAt=this.sim.time;a.sitFrom=a.sit;a.path=[];}
+      else this.walk(a,coffeeStation(this.sim.layout.cafe).queue.at(-1));
+      return true;
+    }
+    return this.visit(a,{reading:true});
+  }
+  visit(a, {tour=false,via=null,reading=false}={}) {
     const sim = this.sim, cafe = sim.layout.cafe;
-    if (!cafe || a.cafeVisit || a.upperVisit || a.builder || a.inside || a.sit || a.intent.storeId) return false;
+    if (!cafe || a.cafeVisit || a.upperVisit || a.builder || !reading&&(a.inside||a.sit) || a.intent.storeId) return false;
     if(sim.people.filter(b=>b.cafeVisit||b.upperVisit).length>=6)return false;
     const seats = cafe.seats.filter(s => !sim.people.some(b => b.cafeVisit?.seat.id === s.id));
     const seat = tour?{id:'gallery:'+a.id,...sim.layout.upper.handoff}:seats[a.seed % Math.max(1, seats.length)];
@@ -21,13 +38,21 @@ export class CafeVisits {
     const entry = useLift ? sim.layout.lift.waiting[0] : cafe.escalators[0].lower;
     const path=route(sim.layout,a,entry);if(!path.length)return false;
     sim.send(a,entry,'to_cafe',path);
-    a.cafeVisit = {seat, tour, via: useLift ? 'lift' : 'escalator', mode: 'seat', after: null, blocked: 0, ticket: null};
+    a.cafeVisit = {seat, tour, reading, via: useLift ? 'lift' : 'escalator', mode: reading?'order':'seat', after: null, blocked: 0, ticket: null,orderTicket:reading?this.ticket++:null};
     if(useLift)sim.lift.request(a,0);
     a.targetShop = null; a.focusProduct = null;
     return true;
   }
   prepare() {
     const sim = this.sim, lane = sim.layout.cafe.escalators[0], actors = sim.people;
+    const station=coffeeStation(sim.layout.cafe);
+    const ordering=actors.filter(a=>a.cafeVisit?.reading&&a.cafeVisit.mode==='order'&&!a.liftTrip&&!a.transport
+      &&a.floorHeight===CAFE_FLOOR&&['cafe_walk','cafe_order'].includes(a.phase)).sort((a,b)=>a.cafeVisit.orderTicket-b.cafeVisit.orderTicket);
+    const clearing=actors.some(a=>a.cafeVisit?.reading&&['receive','clear_counter'].includes(a.cafeVisit.mode));
+    ordering.forEach((a,i)=>{
+      const goal=station.queue[i+Number(clearing)];
+      if(goal&&(a.goal?.x!==goal.x||a.goal?.z!==goal.z))this.walk(a,goal);
+    });
     const queue = actors.filter(a => a.cafeVisit && !a.liftTrip && (a.phase === 'to_cafe' || a.phase === 'route_wait' && a.resumePhase === 'to_cafe'));
     // Simultaneous requests join in physical approach order. An actor across
     // the atrium must not reserve the head while closer visitors fence it in.
@@ -67,6 +92,7 @@ export class CafeVisits {
   }
   leave(a) {
     const visit = a.cafeVisit;
+    visit.resumeOrder=false;
     visit.mode = 'exit';
     visit.exitTicket ??= this.ticket++;
     if (a.sit > 0) {a.phase = 'cafe_rising'; a.transitionAt = this.sim.time; a.sitFrom = a.sit; a.path = [];}
@@ -80,10 +106,10 @@ export class CafeVisits {
     const sim=this.sim,v=a.cafeVisit;
     if(floor===1){
       a.floorHeight=CAFE_FLOOR;
-      if(v.after)this.leave(a);else if(v.tour)sim.upper.arrive(a,v);else this.walk(a,v.seat);
+      if(v.after)this.leave(a);else if(v.tour)sim.upper.arrive(a,v);else this.walk(a,v.reading?coffeeStation(sim.layout.cafe).queue.at(-1):v.seat);
     }else{
       const after=v.after;
-      a.cafeVisit=null;a.floorHeight=undefined;a.seat=null;a.sit=0;a.leisure=null;a.lastCafe=sim.time;
+      a.cafeVisit=null;a.floorHeight=undefined;a.seat=null;a.sit=0;a.leisure=null;a.coffeeAction=null;a.coffeeHeld=null;a.lastCafe=sim.time;
       if(after&&!['to_shop','waiting_shop','to_info','waiting_info'].includes(after.phase))sim.send(a,after.goal,after.phase);else sim.sendToIntent(a);
     }
   }
@@ -110,6 +136,7 @@ export class CafeVisits {
       return true;
     }
     a.moving = false;
+    if(a.coffeeAction)a.coffeeAction.age=sim.time-a.coffeeAction.at;
     if (a.transport) {
       const lane = cafe.escalators.find(e => e.id === a.transport), end = lane.direction === 1 ? lane.upper : lane.lower;
       const z = a.z - lane.direction * Math.min(Math.abs(end.z - a.z), ESCALATOR_SPEED * dt);
@@ -124,18 +151,34 @@ export class CafeVisits {
     }
     if (a.phase === 'cafe_settling') {
       a.sit = smooth((sim.time - a.transitionAt) / 1.2);
-      if (a.sit === 1) {a.phase = 'cafe_seated'; a.leisure = 'rest'; a.waitUntil = sim.time + 24 + a.seed % 13; sim.onMoment({type: 'leisure', actor: a});}
+      if (a.sit === 1) {
+        a.phase = 'cafe_seated'; a.leisure = v.reading?'newspaper':'rest';a.leisureAt=sim.time;
+        if(v.reading){
+          v.tableCup=tableCup(cafe,v.seat);
+          this.cups.set(v.seat.id,{owner:a.id,position:v.tableCup});a.coffeeAction=null;a.coffeeHeld=null;
+        }
+        a.waitUntil = sim.time + 24 + a.seed % 13; sim.onMoment({type: 'leisure', actor: a});
+      }
       return true;
     }
     if (a.phase === 'cafe_seated') {
-      if (sim.time >= a.waitUntil) this.leave(a);
+      if (!v.reading&&sim.time >= a.waitUntil) this.leave(a);
+      return true;
+    }
+    if(a.phase==='cafe_order'){
+      const target=coffeeStation(cafe).guestService,angle=Math.atan2(target.x-a.x,target.z-a.z);
+      a.angle+=Math.atan2(Math.sin(angle-a.angle),Math.cos(angle-a.angle))*Math.min(1,dt*5);
+      return true;
+    }
+    if(a.phase==='cafe_receive'){
+      if(sim.time-a.coffeeAction.at>=a.coffeeAction.duration){v.mode='clear_counter';a.coffeeAction={kind:'walk',at:sim.time,age:0};this.walk(a,coffeeStation(cafe).clearance);}
       return true;
     }
     if (a.phase === 'cafe_rising') {
       const sit = a.sitFrom * (1 - smooth((sim.time - a.transitionAt) / 1.5)), next = visualPosition({...a, sit});
       if(actors.some(b=>b!==a&&sameLevel(a,b)&&distance(next,occupied(b))<a.radius+b.radius+.045)){a.transitionAt+=dt;return true;}
       a.sit = sit;
-      if (a.sit === 0) {a.seat = null; a.leisure = null; this.walk(a, this.exitGoal(a));}
+      if (a.sit === 0) {a.seat = null; a.leisure = null;this.walk(a, v.resumeOrder?coffeeStation(cafe).queue.at(-1):this.exitGoal(a));v.resumeOrder=false;}
       return true;
     }
     if (a.phase !== 'cafe_walk') return false;
@@ -144,7 +187,10 @@ export class CafeVisits {
         v.blocked += dt;
         if (v.blocked > 1) {a.path = cafeRoute(cafe, a, a.goal, actors.filter(b => b !== a && sameLevel(a, b)).map(occupied)); v.blocked = 0;}
       } else if (v.mode === 'exit') {if (!a.liftTrip && v.downBoardNow) this.board(a, cafe.escalators[1], actors);}
-      else {a.seat = v.seat; a.sit = 0; a.angle = v.seat.angle; a.phase = 'cafe_settling'; a.transitionAt = sim.time;}
+      else if(v.mode==='order'){a.phase='cafe_order';}
+      else if(v.mode==='clear_counter'){v.mode='seat';this.walk(a,v.seat);}
+      else {a.seat = v.seat; a.sit = 0; a.angle = v.seat.angle; a.phase = 'cafe_settling'; a.transitionAt = sim.time;
+        if(v.reading)a.coffeeAction={kind:'place',target:tableCup(cafe,v.seat),at:sim.time,age:0,duration:1.2};}
       return true;
     }
     const next = a.path[0], d = distance(a, next);
@@ -170,7 +216,7 @@ export class CafeVisits {
     for (const a of this.sim.people) if (a.cafeVisit) {
       if(!a.cafeVisit.tour)a.cafeVisit.seat = this.sim.layout.cafe.seats.find(s => s.id === a.cafeVisit.seat.id);
       if (a.seat) a.seat = a.cafeVisit.seat;
-      if (a.phase === 'cafe_walk') this.walk(a, a.cafeVisit.mode === 'exit' ? this.exitGoal(a) : a.cafeVisit.seat);
+      if (a.phase === 'cafe_walk') this.walk(a, a.cafeVisit.mode === 'exit' ? this.exitGoal(a) : ['order','clear_counter'].includes(a.cafeVisit.mode)?a.goal:a.cafeVisit.seat);
     }
   }
 }

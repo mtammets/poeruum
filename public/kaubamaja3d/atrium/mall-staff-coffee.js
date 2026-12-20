@@ -1,16 +1,16 @@
 import {route,walkable} from './mall-layout.js';
 import {upperRoute,upperWalkable} from './mall-upper-layout.js';
-import {CAFE_FLOOR,ESCALATOR_SPEED,escalatorSurface,sameLevel} from './mall-cafe-layout.js';
+import {CAFE_FLOOR,ESCALATOR_SPEED,escalatorSurface,sameLevel,coffeeStation} from './mall-cafe-layout.js';
 import {visualPosition,smooth} from './mall-leisure.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),ground=.065;
-const carry={x:.38,y:1.10,z:.48};
+const receptionCarry={x:.38,y:1.10,z:.48},baristaCarry={x:.22,y:1.10,z:.19};
 const blend=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
-export function coffeeLayout(info){
- const r=info.counter,gateZ=(r.back+r.returnEnd)/2;
+export function coffeeLayout(info,cafe){
+ const r=info.counter,gateZ=(r.back+r.returnEnd)/2,station=coffeeStation(cafe);
  return{home:{x:6.85,z:-13.13},inside:{x:7.65,z:gateZ},outside:{x:r.x1+.72,z:gateZ},
-  frontStand:{x:7.3,z:-12.45},collection:{x:7.3,z:-10.15},pickup:{x:-12.65,z:-17.05},service:{x:-11.2,z:-17.05},
-  deskCup:{x:7.40,y:1.48,z:-12.43},frontCup:{x:7.3,y:r.top+.13,z:-11.24},cafeCup:{x:-11.2,y:CAFE_FLOOR+1.54,z:-18.18}};
+  frontStand:{x:7.3,z:-12.45},collection:{x:7.3,z:-10.15},pickup:{x:-12.65,z:-17.05},service:station.service,
+  deskCup:{x:7.40,y:1.48,z:-12.43},frontCup:{x:7.3,y:r.top+.13,z:-11.24},cafeCup:station.cup,brewControl:station.control};
 }
 function local(a,p){const dx=p.x-a.x,dz=p.z-a.z,c=Math.cos(a.angle),s=Math.sin(a.angle);return{x:(dx*c-dz*s)/a.scale,y:(p.y-(a.floorHeight??ground)+.1075*a.scale)/a.scale,z:(dx*s+dz*c)/a.scale};}
 export function heldCoffeePosition(a){
@@ -19,18 +19,27 @@ export function heldCoffeePosition(a){
 }
 export function coffeePose(a){
  const action=a.coffeeAction;if(!action)return null;
+ const carry=a.staff==='barista'||a.cafeVisit?.reading?baristaCarry:receptionCarry;
  const age=action.age??0,t=smooth(age/(action.duration||1)),target=action.target?local(a,action.target):carry;
  let cup={...carry},tilt=0;
  if(action.kind==='take')cup=blend(target,carry,t);
  if(action.kind==='place'||action.kind==='offer')cup=blend(carry,target,t);
+ if(a.staff==='barista'&&['take','place'].includes(action.kind)){
+  // Withdraw under the portafilter first. Lower only once the whole cup has
+  // cleared the drip tray and the stone counter; placement reverses that path.
+  const progress=Math.max(0,Math.min(1,age/(action.duration||1))),u=action.kind==='take'?progress:1-progress;
+  const clear={x:carry.x,y:target.y+.003,z:carry.z};
+  cup=u<.68?blend(target,clear,smooth(u/.68)):blend(clear,carry,smooth((u-.68)/.32));
+ }
  if(action.kind==='sip'){
   const amount=age<1.5?smooth(age/1.5):age<3?1:1-smooth((age-3)/1.5);
   cup=blend(target,{x:.11,y:1.46,z:.36},amount);tilt=-.25*amount;
  }
  const typing=action.kind==='type',making=action.kind==='make',holding=!!a.coffeeHeld;
  if(action.kind==='walk'&&!holding)return null;
- const right=holding?{x:cup.x-.09,y:cup.y-.055,z:cup.z-.02}:typing?{x:.18,y:1.02+Math.sin(age*7.1)*.012,z:.43}:making?{x:.24,y:1.08+Math.sin(age*2.7)*.035,z:.53}:{x:.30,y:.81,z:.08};
- const left=typing?{x:-.18,y:1.02+Math.sin(age*6.3+1)*.014,z:.43}:making?{x:-.23,y:1.08,z:.51}:{x:-.30,y:.81,z:.06};
+ const press=smooth((age-.5)/.5)*(1-smooth((age-1.6)/.5));
+ const right=holding?{x:cup.x-.09,y:cup.y-.055,z:cup.z-.02}:typing?{x:.18,y:1.02+Math.sin(age*7.1)*.012,z:.43}:making?blend({x:.30,y:.81,z:.08},target,press):{x:.30,y:.81,z:.08};
+ const left=typing?{x:-.18,y:1.02+Math.sin(age*6.3+1)*.014,z:.43}:{x:-.30,y:.81,z:.06};
  return{amount:1,pitch:typing?.14:making?.13:0,right,left,cup:holding?{...cup,tilt,fill:a.coffeeHeld.fill}:null,apron:a.staff==='barista'};
 }
 
@@ -45,7 +54,7 @@ export class StaffCoffee{
  get elapsed(){return this.time-this.started;}
  setLayout(layout){
   this.layout=layout;if(!layout.info||!layout.lift)return;
-  this.points=coffeeLayout(layout.info);this.barista=this.staff.workers.find(a=>a.staff==='barista');this.barista.coffeeParticipant=true;
+  this.points=coffeeLayout(layout.info,layout.cafe);this.barista=this.staff.workers.find(a=>a.staff==='barista');this.barista.coffeeParticipant=true;
   if(!this.actor){this.actor={...layout.info.attendant,...this.points.home,floorHeight:ground,staff:'reception',path:[],speed:1.5,phase:'staff_task',walked:0,moving:false,goal:this.points.home};this.action(this.actor,'type');}
   layout.info.attendant=this.actor;layout.info.staffGate=this.gate;layout.info.coffee=this.cup;
   this.lift.registerStaff(this.actor,{walk:(a,p)=>this.walk(a,p),arrive:(a,floor)=>{
@@ -119,7 +128,7 @@ export class StaffCoffee{
   switch(this.phase){
    case 'idle':
     this.turn(a,{x:a.x,z:a.z+1},dt);
-    if(this.time>=this.nextAt&&!visitors.some(v=>v.infoVisit||v.intent?.support)){
+    if(this.time>=this.nextAt&&!this.staff.orders?.busy&&!this.staff.orders?.waiting&&!visitors.some(v=>v.infoVisit||v.intent?.support)){
      this.set('exit_gate');this.walk(a,p.outside,[p.inside,p.outside]);
     }break;
    case 'exit_gate':
@@ -129,7 +138,7 @@ export class StaffCoffee{
     if(this.lift.request(a,0))this.set('going_up');break;
    case 'to_coffee':
     this.move(a,dt);this.move(b,dt);
-    if(this.arrived(a)&&this.arrived(b)){this.set('brew');this.action(b,'make');this.action(a,'wait');}
+    if(this.arrived(a)&&this.arrived(b)){this.set('brew');this.action(b,'make',p.brewControl);this.action(a,'wait');}
     else if(this.elapsed>100){this.cancelled=true;this.deferred++;this.releaseBarista();this.set('down_call');}
     break;
    case 'brew':
@@ -169,7 +178,7 @@ export class StaffCoffee{
     this.turn(a,{x:a.x,z:a.z+1},dt);
     if(this.elapsed>1.6){this.assignCup('front');this.set('return_work');this.walk(a,p.home,[p.home]);}break;
    case 'return_work':
-    this.move(a,dt,true);if(this.arrived(a)){this.action(a,'type');b.coffeeDuty=true;this.set('to_down');this.walk(b,this.layout.cafe.escalators[1].upper);}break;
+    this.move(a,dt,true);if(this.arrived(a)&&!this.staff.orders?.busy){this.action(a,'type');b.coffeeDuty=true;this.set('to_down');this.walk(b,this.layout.cafe.escalators[1].upper);}break;
    case 'to_down':
     this.turn(a,{x:a.x,z:a.z+1},dt);this.move(b,dt);if(this.arrived(b))this.beginRide(-1);break;
    case 'escalator_down':case 'escalator_up':this.escalator(dt);break;

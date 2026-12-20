@@ -70,10 +70,10 @@ export function aggregateMallActivity(scene, now = Date.now()) {
   }
 }
 
-// Local development needs the same person's destination across page changes.
-// Re-key source IDs for this server process and forward only public destinations.
-// The public website continues to use aggregateMallActivity's count-only feed.
-export function createLocalMallVisitProjector() {
+// Re-key journeys for this server process. Public readers keep the same actor
+// when they move to a shop; content identifiers and source IDs never leave here.
+// Only the local development feed includes published product destinations.
+export function createMallVisitProjector({ local = false } = {}) {
   const salt = randomBytes(32)
   return (scene, now = Date.now()) => {
     const activity = aggregateMallActivity(scene, now)
@@ -93,10 +93,11 @@ export function createLocalMallVisitProjector() {
         || store !== null && !stores.has(store)) continue
       seen.add(v.id)
       visitors.push({
-        id: 'local-visit:' + createHmac('sha256', salt).update(v.id).digest('hex').slice(0, 24),
-        store_id: store, product_id: stores.get(store)?.has(v.product_id) ? v.product_id : null,
+        id: (local ? 'local-visit:' : 'web-visit:') + createHmac('sha256', salt).update(v.id).digest('hex').slice(0, 24),
+        store_id: store, product_id: local && stores.get(store)?.has(v.product_id) ? v.product_id : null,
+        reading_active: store === null && v.reading_active === true,
         entered_at: stamp(v.entered_at), activity_at: stamp(v.activity_at), seen_at: stamp(v.seen_at),
-        device_type: ['mobile', 'tablet', 'desktop'].includes(v.device_type) ? v.device_type : null,
+        device_type: local && ['mobile', 'tablet', 'desktop'].includes(v.device_type) ? v.device_type : null,
       })
       if (visitors.length === 24) break
     }
@@ -104,8 +105,10 @@ export function createLocalMallVisitProjector() {
   }
 }
 
-export function createMallLiveService({ readScene, now = Date.now, localVisits = false, ttl = localVisits ? 1500 : 10000 }) {
-  const projectActivity = localVisits ? createLocalMallVisitProjector() : aggregateMallActivity
+export const createLocalMallVisitProjector = () => createMallVisitProjector({ local: true })
+
+export function createMallLiveService({ readScene, now = Date.now, localVisits = false, visits = false, ttl = localVisits ? 1500 : 10000 }) {
+  const projectActivity = localVisits ? createLocalMallVisitProjector() : visits ? createMallVisitProjector() : aggregateMallActivity
   let cached = projectActivity(null, now()), pending = null, refreshAt = 0, failures = 0, reads = 0
   let building = initialBuilding
   const projectBuilding = createMallBuildingProjector()
@@ -135,7 +138,7 @@ export function configuredMallLiveService(env, { localVisits = false } = {}) {
   const base = (env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
   const token = env.MALL_LIVE_DISPLAY_TOKEN || ''
-  return createMallLiveService({ localVisits, readScene: async () => {
+  return createMallLiveService({ localVisits, visits: true, readScene: async () => {
     if (!base || !key || !token) throw Error('Live source is not configured')
     const response = await fetch(`${base}/rest/v1/rpc/mall_display_scene`, {
       method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' },

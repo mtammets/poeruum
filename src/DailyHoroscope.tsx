@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isZodiacSign, tallinnDate, zodiacSigns, type DailyHoroscope as Horoscope, type ZodiacSign } from '../supabase/functions/_shared/horoscope'
 import { zodiacPaths } from '../supabase/functions/_shared/zodiac.mjs'
 import { getHoroscopeSharePath, getHoroscopeSignFromLocation } from '../shared/horoscope-share.mjs'
 import { loadDailyHoroscope } from './lib/horoscope'
+import { useMallReading } from './lib/mallReading'
 import './dailyHoroscope.css'
 
 const preferenceKey = 'poeruum:horoscope-sign'
@@ -26,6 +27,8 @@ export default function DailyHoroscope({ onSignChange }: { onSignChange?: () => 
   const [sign, setSign] = useState<ZodiacSign>(readSign)
   const [isSharing, setIsSharing] = useState(false)
   const [shareStatus, setShareStatus] = useState<'idle' | 'copied' | 'error'>('idle')
+  const readingRef = useRef<HTMLDivElement>(null)
+  useMallReading(readingRef, !!horoscope && !isLoading)
 
   useEffect(() => {
     if (shareStatus === 'idle') return
@@ -126,7 +129,7 @@ export default function DailyHoroscope({ onSignChange }: { onSignChange?: () => 
           </div>
         </div>
         <div className="daily-horoscope__content">
-          <div id="daily-horoscope-reading" className="daily-horoscope__text" aria-live="polite" aria-atomic="true" aria-busy={isLoading}>
+          <div ref={readingRef} id="daily-horoscope-reading" className="daily-horoscope__text" aria-live="polite" aria-atomic="true" aria-busy={isLoading}>
             <span className="daily-horoscope__sr-only">{selectedSign.name}. </span>
             <p key={`${date}-${sign}`}>{horoscope ? horoscope.entries[sign]
               : isLoading ? 'Laadin tänast horoskoopi…'
