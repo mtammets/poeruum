@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DirectoryStory } from '../shared/directory-stories.mjs'
 import DirectoryStoryBody from './DirectoryStoryBody'
+import { useMallReading } from './lib/mallReading'
 
 export default function DirectoryStoryHero({ story, isOnlyStory = false, preview = false }: {
   story: DirectoryStory; isOnlyStory?: boolean; preview?: boolean
@@ -11,6 +12,7 @@ export default function DirectoryStoryHero({ story, isOnlyStory = false, preview
   const hero = useRef<HTMLElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const body = useRef<HTMLDivElement>(null)
+  useMallReading(body, expanded && !preview)
   const restoreFocus = useRef(false)
   useLayoutEffect(() => {
     if (preview) return

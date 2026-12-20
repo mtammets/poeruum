@@ -1,8 +1,12 @@
+import { useRef } from 'react'
 import type { DirectoryStory } from '../shared/directory-stories.mjs'
 import DirectoryStoryBody from './DirectoryStoryBody'
+import { useMallReading } from './lib/mallReading'
 
 export default function DirectoryStoryArticle({ story, preview = false }: { story: DirectoryStory; preview?: boolean }) {
-  return <article>
+  const readingRef = useRef<HTMLElement>(null)
+  useMallReading(readingRef, !preview)
+  return <article ref={readingRef}>
     <header className="directory-story-page__header">
       <h1>{story.title}</h1>
       <p className="directory-story-page__intro">{story.intro}</p>

@@ -2,19 +2,22 @@ import {route,clearPath} from './mall-layout.js';
 import {browsingWalkable,smooth,visualPosition} from './mall-leisure.js';
 import {browsingRoute} from './mall-browsing.js';
 import {upperWalkable,upperRoute,upperClear} from './mall-upper-layout.js';
-import {CAFE_FLOOR,sameLevel} from './mall-cafe-layout.js';
+import {CAFE_FLOOR,sameLevel,coffeeStation} from './mall-cafe-layout.js';
 import {StaffCoffee,coffeePose} from './mall-staff-coffee.js';
 import {gaitPhase,gaitMotion} from './mall-gait.js';
+import {CafeOrders} from './mall-cafe-orders.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const job=(id,x,z,look,task='check')=>({id,x,z,look,task});
 
 export function staffJobs(layout,role){
-  if(role==='barista')return[
-    job('coffee',-11.2,-17.05,{x:-11.2,z:-18.5},'serve'),
+  if(role==='barista'){
+    const station=coffeeStation(layout.cafe);
+    return[
+    job('coffee',station.service.x,station.service.z,station.cup,'serve'),
     job('west-table',-11.2,-14,{x:-13,z:-14},'collect'),
     job('counter-end',-6,-17.05,{x:-7.1,z:-18.3},'serve'),
     job('east-table',-6.9,-14,{x:-8.5,z:-14},'collect')
-  ];
+  ];}
   if(role==='gallery')return[
     job('west-window',-14.3,7.7,{x:-14.3,z:11}),
     job('west-gallery',-14.3,-8.1,{x:-12.5,z:-7}),
@@ -36,11 +39,12 @@ export function staffJobs(layout,role){
 // Permanent house staff has no visitor session, heartbeat or analytics event.
 // Its actors share physical clearance with guests, but not their camera focus.
 export class MallStaff{
-  constructor({canRelocate=()=>true,lift=null,coffee={}}={}){
+  constructor({canRelocate=()=>true,lift=null,coffee={},cafe=null}={}){
     this.time=0;this.canRelocate=canRelocate;
     this.workers=['barista','floor','gallery'].map((role,i)=>({id:'ambient:'+role,staff:role,seed:[263,318,477][i],scale:1.4,radius:.56,
       floorHeight:role==='floor'?.065:CAFE_FLOOR,angle:0,walked:0,moving:false,phase:'staff_task',path:[],jobIndex:0,completed:0,blocked:0,progressAt:0,speed:[1.25,1.8,1.45][i]}));
     this.coffee=lift?new StaffCoffee(this,lift,coffee):null;
+    this.orders=cafe&&this.coffee?new CafeOrders(this,cafe):null;
   }
   free(a,x,z){return a.staff==='floor'?browsingWalkable(this.layout,x,z,a.radius):upperWalkable(this.layout.upper,x,z,a.radius);}
   plan(a,goal,obstacles=[]){
@@ -53,7 +57,7 @@ export class MallStaff{
     for(const a of this.workers){
       a.jobs=staffJobs(layout,a.staff).filter(p=>this.free(a,p.x,p.z));
       if(!a.jobs.length)continue;
-      if(this.coffee?.owns(a))continue;
+      if(this.coffee?.owns(a)||this.orders?.owns(a))continue;
       if(a.x===undefined||!this.free(a,a.x,a.z)&&this.canRelocate(a)){
         Object.assign(a,{x:a.jobs[0].x,z:a.jobs[0].z,jobIndex:0,path:[],phase:'staff_task',task:a.jobs[0].task,goal:a.jobs[0],started:this.time,waitUntil:this.time+4+(a.seed%5)});
         a.progressPosition={x:a.x,z:a.z};
@@ -77,7 +81,7 @@ export class MallStaff{
   step(dt,visitors,obstacles){
     this.time+=dt;if(!this.layout)return;
     for(const a of this.actors){
-      if(this.coffee?.owns(a))continue;
+      if(this.coffee?.owns(a)||this.orders?.owns(a))continue;
       a.moving=false;
       const others=[...visitors,...this.actors,...obstacles,...(this.coffee?.actor?[this.coffee.actor]:[])].filter(b=>b!==a&&sameLevel(a,b));
       const turn=heading=>{a.angle+=Math.atan2(Math.sin(heading-a.angle),Math.cos(heading-a.angle))*Math.min(1,dt*5);};
@@ -109,6 +113,7 @@ export class MallStaff{
       if(a.blocked>3)this.next(a,others);
     }
     this.coffee?.step(dt,visitors,obstacles);
+    this.orders?.step(dt);
   }
   get actors(){return this.workers.filter(a=>a.x!==undefined&&a.jobs?.length);}
   get state(){return this.actors.map(a=>({id:a.id,role:a.staff,x:a.x,z:a.z,floorHeight:a.floorHeight,phase:a.phase,task:a.task,moving:a.moving,completed:a.completed,goal:a.goal?.id}));}

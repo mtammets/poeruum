@@ -18,6 +18,7 @@ import {buildShopFront,buildShopFloorJoin,shopSignFaces} from './mall-shopfront.
 import {buildTotemFrames,createTotemScreens} from './mall-totems.js';
 import {buildLiftShaft,createLiftMotion} from './mall-lift.js';
 import {buildCafe,createCafeMotion} from './mall-cafe.js';
+import {createCafeCups} from './mall-cafe-reading.js';
 import {buildShopCeilings,buildUpperGallery,buildMallRoof} from './mall-upper-architecture.js';
 import {buildUpperLevel} from './mall-upper-level.js';
 import {buildNordicLandscape} from './mall-landscape.js';
@@ -327,7 +328,7 @@ export async function buildInterior(stage,layout,ledRest){
   const landscape=buildNordicLandscape(stage,layout),weather=createSnowfall(stage,landscape.config);stage.landscape=landscape;
   stage.setBounds(grounds.left,grounds.right,grounds.back,grounds.front);stage.invalidate({retain:true});
   const displayLevel=ledRest?.displayLevel??{value:1};
-  const infoMotion=createInfoMotion(stage,layout.info),doors=createEntranceAndGlazing(stage,glazing),glow=createHolidayGlow(stage,treeLights);
+  const infoMotion=createInfoMotion(stage,layout.info),readerCups=createCafeCups(stage),doors=createEntranceAndGlazing(stage,glazing),glow=createHolidayGlow(stage,treeLights);
   const [totems,facade,panorama,roofLed]=await Promise.all([createTotemScreens(stage,layout),createFacadeScreen(stage,layout),createInteriorPanorama(stage,layout,ledRest),createRoofLed(stage,layout)]);
   const ceiling=createCeiling(stage,layout,displayLevel,ledRest?.showClock),cafe=createCafeMotion(stage,layout.cafe,cafeGlass),lift=createLiftMotion(stage,layout.lift),liftLed=createLiftLed(stage,layout.lift,{});
   // Gallery canvases and screen thumbnails now own the pixels they use.
@@ -340,11 +341,11 @@ export async function buildInterior(stage,layout,ledRest){
     updateProducts(now){if(productsActive&&now-lastProducts>=.75&&media.flush()){lastProducts=now;stage.invalidate({retain:true,preserveMotion:true});}},
     refreshProducts(){if(productLabels.refresh())stage.invalidate({retain:true});},
     update(sim,dt,time=0){
-      doors.update(sim,dt);infoMotion.update();glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update(dt);ceiling.update(dt);roofLed.update(dt);liftLed.update(dt);
+      doors.update(sim,dt);infoMotion.update();readerCups.update(sim.cafe,sim.time);glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update(dt);ceiling.update(dt);roofLed.update(dt);liftLed.update(dt);
     },
     setPlayback(active){facade.setPlayback(active);panorama.setPlayback(active);ceiling.setPlayback(active);roofLed.setPlayback(active);liftLed.setPlayback(active);},
     get facade(){return facade.state;},get panorama(){return panorama.state;},get liftLed(){return liftLed.state;},setLiftLed(settings){return liftLed.setSettings(settings);},get roofLed(){return roofLed.state;},setRoofLed(enabled){roofLed.setEnabled(enabled);},get ceiling(){return ceiling.state;},setCeiling(mode){ceiling.setMode(mode);},seekCeiling(seconds){ceiling.seek(seconds);},
-    dispose(){media.dispose();doors.dispose();infoMotion.dispose();glow.dispose();totems.dispose();facade.dispose();panorama.dispose();ceiling.dispose();roofLed.dispose();liftLed.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},
+    dispose(){media.dispose();doors.dispose();infoMotion.dispose();readerCups.dispose();glow.dispose();totems.dispose();facade.dispose();panorama.dispose();ceiling.dispose();roofLed.dispose();liftLed.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},
     get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;},
   };
 }

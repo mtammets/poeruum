@@ -73,7 +73,7 @@ function moment(e){audio.moment(e);director.moment(e,time);}
 const onScreen=a=>actorIntersectsFrame((x,y,z)=>stage.project(x,y,z),a);
 const simulation=new MallSimulation(layout,moment,{cafe:true,canAppear:a=>!onScreen(a),canRetire:a=>!onScreen(a)});
 const caretaker=new MallCaretaker();
-const houseStaff=new MallStaff({canRelocate:a=>!onScreen(a),lift:simulation.lift});
+const houseStaff=new MallStaff({canRelocate:a=>!onScreen(a),lift:simulation.lift,cafe:simulation.cafe});
 const cleaningRobot=new MallCleaningRobot(),robotView=createCleaningRobot(stage.life);
 simulation.ambientObstacles=[cleaningRobot.actor];
 async function apply(data){

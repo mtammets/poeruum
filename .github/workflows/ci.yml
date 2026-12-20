@@ -103,6 +103,9 @@ jobs:
       - name: Mall adaptive quality and GPU frame budget
         run: npm run test:mall-quality && npm run test:mall-building && npm run test:mall-lift && npm run test:mall-totems && npm run test:mall-facade && npm run test:mall-panorama && npm run test:mall-ceiling && npm run test:mall-lift-led
 
+      - name: Mall reading visits and shared barista
+        run: node --test scripts/test-mall-reading.mjs scripts/test-mall-live.mjs scripts/test-mall-local-visits.mjs scripts/test-staff-coffee.mjs
+
       - name: Unit tests
         run: npm run test
 
@@ -341,6 +344,9 @@ jobs:
 
       - name: Test anonymous mall support activity
         run: psql postgresql://postgres:postgres@127.0.0.1:54322/postgres --file scripts/test-mall-support.sql
+
+      - name: Test reading presence in an isolated database
+        run: node scripts/test-mall-reading-db.mjs
 
       - name: Test merchant analytics aggregation and store isolation
         run: psql postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres --file scripts/test-store-analytics.sql

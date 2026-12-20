@@ -35,6 +35,10 @@ export function cafeActivityShots(actor, compact = false, age=0) {
   }
   const seat=actor.cafeVisit?.seat,x=seat?.x??actor.x,target=seat?.hip||actor;
   const [wide,reverse]=cafeWideShots(compact),angle=seat?.angle||0;
+  if(actor.cafeVisit?.reading&&['order','receive','clear_counter'].includes(actor.cafeVisit.mode)){
+    return [{id:'activity:cafe:order',x:-11.3,z:-17.7,height:CAFE_FLOOR+1.55,offset:[3.9,1.7,4.4],
+      perspective:true,fov:compact?78:62,role:'cafe',coverage:1,shotSize:'medium',minHold:5},wide,reverse];
+  }
   const close={id:'cafe:table:'+(seat?.id||x),x:target.x,z:target.z,height:CAFE_FLOOR+1.35,
     offset:[Math.sin(angle)*4.6+Math.cos(angle)*3.2,1.7,Math.cos(angle)*4.6-Math.sin(angle)*3.2],perspective:true,fov:compact?76:66,role:'cafe',coverage:1,shotSize:'medium',minHold:5,
     motion:{zoom:1.04,seconds:12}};

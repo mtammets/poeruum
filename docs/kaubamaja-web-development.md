@@ -76,6 +76,24 @@ Haamri löögipind ja kruvikeeraja ots kasutavad kaubamaja töölaua tegelikku
 kinnituspunkti; haamri kogu liikumist kontrollitakse pea läbimise vastu.
 Mudelite kontroll: `node --test scripts/test-mall-person-shapes.mjs scripts/test-mall-caretaker-pose.mjs scripts/test-mall-work-pose.mjs scripts/test-staff-coffee.mjs`.
 
+### Kohvimasin, 20.12.2026
+
+Kohvikus on kahe grupipeaga espressomasin, eraldi filtrikäepidemed, tilgaaluse
+rest, manomeeter, aurutorud ja tasside soojendusriiul. Ümardatud tumeroheline
+korpus, metallpinnad ja puidust käepidemed sobivad leti materjalidega. Kõrval
+on ubadega veski, tampimismatt ning avatud piimakann. Ehituslikuks eeskujuks
+oli [Linea Classic S tootjabrošüür](https://www.lamarzocco.com/it/wp-content/uploads/2025/05/product_brochure_linea_classic_s_eng.pdf).
+
+`mall-coffee-machine.js` liidab detailid kohviku olemasolevasse staatilisse
+geomeetriasse. `coffeeStation()` annab mudelile ja barista tegevusele sama
+tassi-, nupu- ja töökoha. Barista vajutab valmistusnuppu, võtab tassi parema
+grupipea alt ning tõmbab selle enne langetamist üle leti serva. Tagasipanek
+kasutab vastupidist liikumist.
+
+Kontrollitud Chrome'i lähivaadetes ja kohviku üldplaanis, olemasolevate tegelase-
+ja kohviringi testidega ning `node scripts/build-mall.mjs` pakendamisega.
+Enne/pärast pildid ja tegevuskaadrid: `output/coffee-machine/`.
+
 ## Kaarjas infolett, 15.12.2026
 
 Infolett on kõrgem, laia kaarja esikülje, heleda kiviplaadi, tumerohelise esipaneeli
@@ -193,25 +211,28 @@ Tulemused ja pildid: `output/mall-layout-repair/verification.json`.
 
 ## Live-andmed ja koormus
 
-Avalikus tootmisvaates annab `GET /api/mall/live` avalike poodide külastusaktiivsuse: `version`, `state`,
-`observedAt`, `hall` ja `stores: [{id,count}]`. Vastuses pole külastajate tunnuseid,
-tootevaatamisi, tugitegevust, kontosid ega avaldamata poodide andmeid.
+Avalikus tootmisvaates annab `GET /api/mall/live` avalike poodide külastusaktiivsuse:
+`version`, `state`, `observedAt`, `hall`, `stores: [{id,count}]` ja kuni 24
+anonüümset `visitors` kirjet. Server loob oma protsessi piires püsiva uue tunnuse,
+et sama tegelane säiliks lugemiselt poodi liikumisel. Edastatakse avaliku poe
+tunnus, ajad ja `reading_active`; lähteallika tunnuseid, artiklit, tähemärki,
+tootevaatamisi, seadmekategooriat, tugitegevust ega kontosid avalikus vastuses pole.
 
 `shared/mall-live-server.mjs` kasutab olemasolevat piiratud `mall_display_scene`
 lugemisõigust serveris. Kõik sama serveriprotsessi lugejad jagavad üht hetkeseisu
 ja üht pooleliolevat päringut. Lugemine toimub nõudmisel kuni kord 10 sekundi
 jooksul; lugejateta pole taustapäringuid. Tõrke korral kasvab korduskatse vahe
-kuni minutini. HTTP vastus toetab ETag-i, HEAD-i ning brauseri/CDN-i vahemälu.
+kuni minutini. HTTP vastus toetab HEAD-i ja ETag-i; külastustega vastus on
+`Cache-Control: private, no-store`.
 Mitme tootmisprotsessi või serveri korral tuleb koondamise vahemälu nende vahel
 jagada; praegune piirang kehtib ühe protsessi kohta.
 
 Brauser küsib väikest hetkeseisu umbes iga 10–11 sekundi järel ning peatab nii
 päringud kui joonistamise peidetud vahelehel ning live-pildi ekraanilt ära kerimisel.
 Stseen laaditakse alles vaate lähedale jõudmisel. Stseen kasutab kuni 24 kohalikku
-tegelast tegeliku koondaktiivsuse kujutamiseks. Need pole avalikud isikutunnused
-ega individuaalsete inimeste täpsed teekonnad. Väikese arvu korral vastab aktiivsete
-tegelaste sihtarv loendusele; suurema hulga korral kasutatakse proportsionaalset
-valikut. Saabumine ja lahkumine toimuvad kõndides.
+tegelast tegeliku tegevuse kujutamiseks. Tunnused ei sisalda isikuandmeid ja
+vahetuvad serveriprotsessi taaskäivitamisel. Suurema hulga korral kujutatakse
+piiratud valikut külastusi. Saabumine ja lahkumine toimuvad kõndides.
 
 Null külastajat tähendab null väljamõeldud külastajat; kojamees, infolaua töötaja,
 kohviku töötaja ja muu majaelu jätkavad. Üle 35 sekundi vanune või katkenud
@@ -240,7 +261,8 @@ andmeid kuni kord 1,5 sekundi jooksul. Brauser küsib samuti 1,5-sekundilise
 sammuga; vastuse päis on `Cache-Control: private, no-store`.
 Korduv samade väärtustega `mall:playback` sõnum ei lähtesta enam animatsiooni
 kaadrikella; seda teeb ainult tegelik peatamine, jätkamine või nähtavuse muutus.
-Tootmisserveri vaikimisi ühendus ja selle koondvastus jäävad samaks.
+20.12.2026 lisandus tootmisvaatesse samasugune anonüümse külastuse järjepidevus,
+aga toote sihtkoht ja seadmekategooria jäävad ainult kohalikku arendusvaatesse.
 Mobiilis tuleb külastuse tekitamiseks avada avalik kaubamaja;
 arenduslehe enda vaatamine ei tekita külastajaliiklust.
 
@@ -263,6 +285,39 @@ Kontrollid:
 
 Brauserikatse andmed ja tootekaader:
 `output/mall-local-visits-20261216/verification.json` ja `product.png`.
+
+### Artikli ja horoskoobi lugeja kohvikus, 20.12.2026
+
+Varem tähendas kohvikukülastus juhuslikku lühikest istumist. Artikli või
+horoskoobi lugemisel polnud stseeniga seost ega kohvitellimuse etappi.
+
+`useMallReading` jälgib päris artiklit või laaditud horoskoobiteksti. Nähtav
+sisu peab püsima ekraanil vähemalt sekundi; peidetud vahekaart, sulgemine ja
+ära kerimine lõpetavad lugemise. Admini eelvaade ja kohalik arendus ei kirjuta
+külastusi. Saadetakse ainult `reading_active`, kasutades olemasolevat anonüümset
+teekonda. Ka eraldi artiklileht ning artiklist poodi minek säilitavad teekonna.
+
+`record_mall_reading_view` salvestab oleku olemasolevas ajutises kohalolekukirjes.
+Tugi on lugemisest kõrgema prioriteediga. Vanem leht või hilinenud lahkumine ei
+saa uuemat lehte üle kirjutada; BFCache'ist taastatud leht saab uue algusaja.
+Rakendamisel tuleb esmalt lisada `202612200002_mall_reading.sql`, seejärel
+uuendada `mall-presence` Edge Function ja veebirakendus.
+
+Sama tegelane läheb trepi või liftiga üles, ootab kohvitellimuse järjekorras ja
+saab tassi olemasolevalt baristalt. Tellimused ning infolaua töötaja kohviring
+jagavad sama baristat. Leti juurest lahkumiseks on vaba rada; kuus tooli
+reserveeritakse eri külastajatele. Lugeja istub ajalehega, keerab lehte ja joob
+vahepeal kohvi. Lugemise lõppedes tõuseb ta ja jätkab valitud poodi või saali.
+Täis kohvik ei tekita lisatoole ega väljamõeldud külastajaid.
+
+Kontrollid: `node --test scripts/test-mall-reading.mjs`,
+`npx vitest run src/lib/mallReading.test.ts src/lib/mallJourney.test.ts`,
+`node scripts/test-mall-reading-db.mjs` (eraldi ajutine PostgreSQL andmebaas) ja
+`node scripts/check-mall-reading.mjs` (Chrome'i tegelik 3D-voog, tootmisesse
+testkülastusi kirjutamata). `node scripts/check-mall-reading-client.mjs`
+kontrollib brauseris olemasoleva „Loe edasi” artikli avamist/sulgemist,
+horoskoopi ning sama teekonna säilimist eraldi artiklilehel ja tagasi tulles.
+Brauseripildid ja raport: `output/mall-reading/`.
 
 ## Siiruse veebiraadio
 

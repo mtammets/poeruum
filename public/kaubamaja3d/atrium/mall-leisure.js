@@ -48,7 +48,7 @@ export function browsingWalkable(layout,x,z,r=.56,exitingShop=null){
 // onto the bench, so other walkers still give its feet and seat approach room.
 export function visualPosition(a){const sit=a.sit||0;return{x:a.x+((a.seat?.hip.x??a.x)-a.x)*sit,z:a.z+((a.seat?.hip.z??a.z)-a.z)*sit};}
 export function visibleDevice(a,time){
-  if(!a.leisure||a.leisure==='rest')return null;
+  if(!a.leisure||a.leisure==='rest'||a.leisure==='newspaper')return null;
   const age=time-(a.leisureAt||0),opening=smooth(age/1.1),closing=a.phase==='rising'?1-smooth((time-a.transitionAt)/.7):a.phase==='packing'?1-smooth((time-a.transitionAt)/.8):1;
   const amount=opening*closing*(a.leisure==='laptop'?(a.sit||0):1);
   return amount>.005?{kind:a.leisure,amount}:null;

@@ -46,7 +46,7 @@ export class MallSimulation{
       const old=latest.get(v.id);
       const eventIsNewer=old&&old.at>Date.parse(v.activity_at);
       latest.set(v.id,{id:v.id,device:deviceType(v.device_type)||old?.device,at:Math.max(Date.parse(v.activity_at),old?.at||0),entered:Date.parse(v.entered_at),until:Date.parse(v.seen_at)+75000,
-        presence:true,seenAt:Date.parse(v.seen_at),support:v.support_active===true,storeId:eventIsNewer?old.storeId:v.store_id||null,product:eventIsNewer?old.product:v.product_id||null,action:eventIsNewer?old.action:v.product_id?'product_view':v.store_id?'visit':'page_view'});
+        presence:true,seenAt:Date.parse(v.seen_at),support:v.support_active===true,reading:v.reading_active===true&&!v.store_id&&!v.support_active,storeId:eventIsNewer?old.storeId:v.store_id||null,product:eventIsNewer?old.product:v.product_id||null,action:eventIsNewer?old.action:v.product_id?'product_view':v.store_id?'visit':'page_view'});
     }
     for(const shop of snapshot.stores){
       const id='builder:'+shop.id;
@@ -59,7 +59,7 @@ export class MallSimulation{
       const a=this.actors.get(visitor.id);
       if(a){
         if(a.hadPresence&&!visitor.presence&&visitor.at<=a.lastAt)continue;
-        const changed=visitor.storeId!==a.intent.storeId||visitor.product!==a.intent.product||!!visitor.support!==!!a.intent.support;
+        const changed=visitor.storeId!==a.intent.storeId||visitor.product!==a.intent.product||!!visitor.support!==!!a.intent.support||!!visitor.reading!==!!a.intent.reading;
         a.until=visitor.until;a.intent=visitor;a.action=visitor.action;a.hadPresence||=!!visitor.presence;a.departed=false;a.device||=visitor.device;
         if(changed&&!['entering','leaving'].includes(a.phase))this.sendToIntent(a);
         if(a.phase==='leaving'&&(visitor.at>a.lastAt||visitor.presence)){a.phase='welcome';a.waitUntil=this.time;a.path=[];a.screenExitComplete=false;a.screenExitAt=null;}
@@ -127,14 +127,16 @@ export class MallSimulation{
   sendToIntent(a){
     if(a.intent.support&&this.info.visit(a))return;
     a.infoVisit=null;
+    if(a.intent.reading&&!a.intent.storeId){a.readingRetryAt=this.time+3;if(this.cafe.read(a))return;}
     const shop=this.layout.shops.find(s=>s.id===a.intent.storeId);
     if(shop){a.targetShop=shop;const spot=this.freeInside(shop,a);if(spot)this.send(a,spot,'to_shop');else this.send(a,toWorld(shop,a.seed%2?1.8:-1.8,1.6+(a.seed%3)*.65),'waiting_shop');}
     else{
+      if(a.cafeVisit?.reading&&!a.intent.reading){this.send(a,{x:-.68,z:7.7},'looking');return;}
       a.targetShop=null;a.focusProduct=null;this.wander(a);
     }
   }
   arrive(a,actors){
-    if(!a.intent.storeId&&!a.intent.support&&!a.builder&&a.browseProfile.orientOnArrival){
+    if(!a.intent.storeId&&!a.intent.support&&!a.intent.reading&&!a.builder&&a.browseProfile.orientOnArrival){
       const goal=foyerPoint(this.layout,a,actors);
       if(goal){
         const path=browsingRoute(this.layout,a,goal,null,false);
@@ -176,6 +178,9 @@ export class MallSimulation{
     const collisionActors=[...actors,...this.ambientObstacles];
     for(const a of actors){
       a.moving=false;
+      if(a.intent.reading&&!a.cafeVisit&&!a.upperVisit&&!a.departed&&!['entering','leaving'].includes(a.phase)&&this.time>=(a.readingRetryAt||0)){
+        a.readingRetryAt=this.time+3;this.cafe.read(a);
+      }
       if(!a.path.length||a.transport||a.sit>0)settleWalking(a,dt);
       if(this.lift.step(a,dt,collisionActors)||this.upper.step(a,dt,collisionActors)||this.cafe.step(a,dt,collisionActors))continue;
       if(this.info.step(a))continue;
