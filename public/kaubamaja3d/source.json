@@ -1,5 +1,5 @@
 {
-  "source": "appzone/raspberry-pi/poeruum-kaubamaja/public",
+  "source": "../../Poeruum-arhiiv/2026-12-20/raspberry-pi/poeruum-raspberry-pi/public",
   "imported": "2026-12-14",
   "files": {
     "atrium/mall-cafe-simulation.js": "63b05ae5792205e5e95ed86595c03b78551e716d41d7e7a95cfb41a2aac6745c",

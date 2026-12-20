@@ -109,4 +109,4 @@ Dolly ehk kaamera füüsiline liikumine muudab perspektiivi ja esiplaani suhet t
 
 Näidisvideo on 58 sekundit, 1280 × 720, H.264, 24 kaadrit sekundis ja helita. Selle eesmärk on võimaldada kaameraradade ja montaaži ülevaatamist; see ei asenda jooksva kataloogiga elavat 3D-vaadet.
 
-Täielikud kontrolli- ja videofailid: `../appzone/raspberry-pi/poeruum-kaubamaja/output/cinematic-cameras-20261216/`. Veebiprojekti testikäsk: `npm run test:mall-cinema`.
+Varasema Pi kontrolli- ja videofailid säilivad Poeruumi kohalikus arhiivis `../../Poeruum-arhiiv/2026-12-20/raspberry-pi/poeruum-raspberry-pi/output/cinematic-cameras-20261216/`. Veebiprojekti testikäsk: `npm run test:mall-cinema`.

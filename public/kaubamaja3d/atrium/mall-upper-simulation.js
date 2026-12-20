@@ -1,7 +1,7 @@
 import {upperRoute,upperWalkable} from './mall-upper-layout.js';
 import {sameLevel} from './mall-cafe-layout.js';
 import {visualPosition} from './mall-leisure.js';
-import {walkingSpeed} from './mall-walking.js';
+import {walkingStep} from './mall-walking.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const occupied=a=>({...visualPosition(a),radius:a.radius});
 
@@ -65,15 +65,15 @@ export class UpperTours{
       v.progressAt=sim.time;v.position={x:a.x,z:a.z};
     }
     const next=a.path[0],d=distance(a,next);
-    if(d<.025||a.path.length===1&&d<.08){a.path.shift();return true;}
-    const heading=Math.atan2(next.x-a.x,next.z-a.z),length=Math.min(d,dt*walkingSpeed(a));
+    if(d<.025){a.path.shift();return true;}
+    const heading=Math.atan2(next.x-a.x,next.z-a.z),length=Math.min(d,walkingStep(a,dt));
     for(const offset of[0,.35,-.35,.7,-.7,1.1,-1.1]){
       const angle=heading+offset,x=a.x+Math.sin(angle)*length,z=a.z+Math.cos(angle)*length;
       if(!upperWalkable(level,x,z,a.radius)||actors.some(b=>b!==a&&sameLevel(a,b)&&distance({x,z},occupied(b))<a.radius+b.radius+.045))continue;
       a.x=x;a.z=z;a.walked+=length;a.moving=true;v.blocked=0;
       a.angle+=Math.atan2(Math.sin(angle-a.angle),Math.cos(angle-a.angle))*Math.min(1,dt*8);return true;
     }
-    v.blocked+=dt;if(v.blocked>1.5){const path=upperRoute(level,a,a.goal,others());if(path.length)a.path=path;v.blocked=0;}return true;
+    a.walkVelocity=0;v.blocked+=dt;if(v.blocked>1.5){const path=upperRoute(level,a,a.goal,others());if(path.length)a.path=path;v.blocked=0;}return true;
   }
   setLayout(){
     const level=this.sim.layout.upper;

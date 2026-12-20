@@ -66,9 +66,9 @@ export function createMallRenderer(container,{quality}){
     const {eye,aim}=cinema.state,displayShot={id:current.id+':retained',x:aim[0],height:aim[1],z:aim[2],offset:eye.map((v,i)=>v-aim[i]),perspective:true,fov:camera.fov,space:current.space};
     displayed={target,displayShot,aspect:width/height,framing:{zoom:1,x:0,y:0}};
   }
-  function invalidate({retain=false}={}){
-    if(retain)captureCinema();cinema.reset();requestedCinema=null;
-    generation++;posedKey='';framingKey='';queued.length=0;pending=null;priorityShot=null;
+  function invalidate({retain=false,preserveMotion=false}={}){
+    if(retain)captureCinema();cinema.reset({preserveMotion});requestedCinema=null;
+    generation++;posedKey='';if(!preserveMotion)framingKey='';queued.length=0;pending=null;priorityShot=null;
     held=retain&&displayed&&pool.owned.has(displayed.target)?{...displayed}:null;
     if(!held)displayed=null;
     cache.clear();pool.clear(held?.target);releaseTile();quality.reset();
@@ -267,7 +267,9 @@ export function createMallRenderer(container,{quality}){
       copy.uniforms.colorImage.value=image.target.texture;copy.uniforms.depthImage.value=image.target.depthTexture;
       renderer.setRenderTarget(null);renderer.setViewport(0,0,width,height);renderer.clear();
       if(retaining){
-        const w=Math.min(width,height*image.aspect),h=w/image.aspect;
+        // Cover the new viewport while its own view bakes. Keep the saved
+        // projection and crop the edges, including the live people, together.
+        const w=Math.max(width,height*image.aspect),h=w/image.aspect;
         renderer.setViewport((width-w)/2,(height-h)/2,w,h);
       }
       renderer.render(quadScene,quadCamera);renderer.render(life,camera);renderer.setViewport(0,0,width,height);

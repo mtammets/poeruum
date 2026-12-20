@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   {
-    ignores: ['.local-backups/**', 'test-results/**', 'playwright-report/**', 'coverage/**', 'dist/**', 'dist-company-preview/**', 'node_modules/**', 'output/**', 'vite.config.d.ts', 'vite.config.js', 'public/kaubamaja3d/vendor/**', 'public/kaubamaja3d/atrium/**'],
+    ignores: ['.private/**', '.local-backups/**', 'test-results/**', 'playwright-report/**', 'coverage/**', 'dist/**', 'dist-company-preview/**', 'node_modules/**', 'output/**', 'vite.config.d.ts', 'vite.config.js', 'public/kaubamaja3d/vendor/**', 'public/kaubamaja3d/atrium/**'],
   },
   {
     ...js.configs.recommended,
@@ -37,11 +37,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.serviceworker },
   },
   {
-    files: ['public/closed-storefront.js'],
+    files: ['public/closed-storefront.js', 'tools/music-admin/ui/app.js'],
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['scripts/**/*.mjs', 'shared/mall-live-server.mjs', 'shared/mall-lift-led-server.mjs', 'shared/mall-radio-server.mjs', 'shared/mall-local-radio-server.mjs', 'shared/mall-radio-cache.mjs', 'shared/mall-radio-usage.mjs', 'previews/company-homepage/server.mjs', 'server.mjs', 'eslint.config.js', 'vite.config.ts', 'playwright*.config.ts'],
+    files: ['scripts/**/*.mjs', 'tools/music-admin/*.mjs', 'shared/mall-live-server.mjs', 'shared/mall-lift-led-server.mjs', 'shared/mall-radio-server.mjs', 'shared/mall-radio-cache.mjs', 'shared/mall-radio-usage.mjs', 'previews/company-homepage/server.mjs', 'server.mjs', 'eslint.config.js', 'vite.config.ts', 'playwright*.config.ts'],
     languageOptions: {
       globals: globals.node,
     },

@@ -1,9 +1,9 @@
-# Kaubamaja veebivaate arendus
+# Kaubamaja arendus
 
 - Haru: `codex/kaubamaja-veebivaade`.
-- Alus: `origin/main`, `b347526`.
-- Eraldi töökaust: `../Poeruum-kaubamaja-veebivaade`.
-- Käivitamine: `npm run dev:kaubamaja` (Node 22/24).
+- Algselt loodud `origin/main` commit'ilt `b347526`; hilisemad põhiharu muudatused on sisse toodud.
+- Töökaust CODE all: `Poeruum-worktrees/kaubamaja/`.
+- Käivitamine töökaustast: `../start-kaubamaja.sh` (Node 22/24). Käivitusfail laeb ühise kohaliku Poeruumi seadistuse.
 - Kaubamaja live-teema: <http://kaubamaja.localhost:5177/?theme=default&mall=3d>.
 - Tavavaade: <http://kaubamaja.localhost:5177/?theme=default&mall=standard>.
 
@@ -52,10 +52,11 @@ otsinguväljale kirjutamist ega lehe kerimist.
 Vähendatud liikumise eelistuse korral jääb algkaader paigale. Kui WebGL ei käivitu,
 tehakse nähtaval lehel kuni kolm automaatset korduskatset ilma tekstikihtideta.
 
-Stseen pärineb `appzone/raspberry-pi/poeruum-kaubamaja/public` 14.12.2026
-versioonist; algfailide kontrollsummad on `public/kaubamaja3d/source.json`.
-See on iseseisev veebikoopia, mitte töötava Pi lehe raam. Pi hilisemad muudatused
-ei kandu siia automaatselt.
+Veebistseeni lähtekood on `public/kaubamaja3d/`. Algse 14.12.2026 Pi impordi
+kontrollsummad on `public/kaubamaja3d/source.json`. Raspberry pole enam kasutusel;
+vana projekt säilib Poeruumi kohalikus arhiivis
+`../../Poeruum-arhiiv/2026-12-20/raspberry-pi/poeruum-raspberry-pi/`. Veeb töötab iseseisvalt.
+Failide asukohad on kirjeldatud [projekti failide juhendis](poeruum-project-files.md).
 
 ## Poeruumi kampaaniaekraanid
 
@@ -194,117 +195,40 @@ Kontrollid:
 Brauserikatse andmed ja tootekaader:
 `output/mall-local-visits-20261216/verification.json` ja `product.png`.
 
-## Siiruse live-heli
+## Siiruse veebiraadio
 
-### Kohalik eelvaade Pi võrguühenduseta
+Poeruumi veebiraadio programm töötab Siiruse serveris. Playlist, valmis helifailid,
+teated ja nende ajastus asuvad Siiruses; Poeruum vahendab sama programmi brauserisse.
+Raspberry esitusinfot ei loeta ning Appzone'i teenust ei ole vaja käivitada.
+Ülesehitus ja kohalik seadistus: [Poeruumi muusikahaldus ja veebiraadio](poeruum-music.md).
 
-17.12.2026 lisati Vite'i eelvaatele valikuline
-`MALL_RADIO_LOCAL_PREVIEW_URL=http://127.0.0.1:4179`. Selleks peab töötama kohalik
-muusikahaldus (`appzone/raspberry-pi/poeruum-kaubamaja`, `npm run preview`).
-Lugusid saab lisada ja eemaldada aadressil `http://127.0.0.1:4179/muusika`.
-Kui Pi otseülekanne on `unavailable`, kasutab veeb sama hallatava playlisti
-Siiruses ettevalmistatud helifaile ning oma kohalikku esitusajastust. Playlisti
-muutusi loetakse iga viie sekundi järel; segamine, kordus ja ülemineku pikkus
-võetakse playlisti ja peamise seadme seadetest. Tühi playlist peatab heli.
-Helifaili ei küsita enne helinupu vajutust.
+Muusikahaldus asub Poeruumi projektis `tools/music-admin/` ning avaneb Vite'i kaudu
+`http://kaubamaja.localhost:5177/muusika`. Haldus käivitub koos kaubamaja kohaliku
+serveriga. Privaatne seadistus ja tööjärjekord asuvad `.private/music-admin/` all.
+Haldus pole avalikus tootmisserveris lubatud. Testide üleslaadimine, eemaldamine ja
+taastamine kasutavad eraldatud testandmeid; päris playlisti kontrollitakse lugedes.
 
-See varuühendus mängib playlisti muusikat; Pi teated ja kõllid kuuluvad
-otseülekandesse. Värske Pi otseülekanne, sealhulgas paus, saab alati eelistuse.
-Raadio käsitsi väljalülitamine keelab ka varuühenduse. Pi juhtkäske ega
-telemeetriat kohalik eelvaade ei kirjuta. Muusikahaldust kasutatakse ainult
-lugemiseks, seansiküpsis jääb Vite'i serverisse ja lubatud on ainult loopback-URL.
-Tootmisserver `server.mjs` seda arenduse moodulit ei impordi.
+`GET /api/mall/radio` jagab Siiruse olekupäringuid sekundilise vahemälu kaudu.
+Nähtav vaigistatud vaade küsib olekut iga 10 sekundi järel, kuulamise ajal iga
+sekundi järel. `GET/HEAD /api/mall/radio/audio/:id` vahendab lubatud heli koos
+baitvahemikega. Helifaili ei küsita enne helinupu vajutamist. Brauserile ei anta
+Siiruse kuulamisvõtit, haldusvõtit ega privaatse Storage'i aadressi.
 
-Kontrollid: `npm run test:mall-radio`, muusikahalduse `tests/music-admin.test.mjs`
-ning töötava kohaliku eelvaate vastu `node scripts/check-mall-local-radio.mjs`.
-Brauserikontroll kasutab uut Chrome'i konteksti ja mõõdab tegelikku dekodeeritud
-helisignaali, vajutuseelset vaikust, esitluskoha edasiliikumist, baitvahemikke
-ning vaigistamist ja taaskäivitamist. Aruanne:
-`output/music-preview-fix-20261217/verification.json`.
+Kuulaja liitub Siiruse serveri jooksva esituskoha pealt. Muusikaüleminekud,
+teated, eelkõllid ning muusika peal olevad kõllid kasutavad sama programmi.
+Teate esitamine lõpeb tervikuna; lühike ühendustõrge ei käivita lugu uuesti.
+Peidetud vahelehel ja ekraanilt ära kerimisel heli peatub, tagasi tulles
+liitutakse värske esituskoha pealt. Õiguste kontrolli pikem tõrge sulgeb heli.
 
-Pikem kontroll `node scripts/check-mall-local-radio.mjs --soak` mängib 190
-sekundit, nõuab üleminekut teisele loole ning jälgib muusikahalduse saadavust
-veel 70 sekundit pärast brauseri sulgemist. See katab 17.12.2026 leitud
-hilinenud helivoo aegumise, mis sulges Node 24 muusikahaldusserveri.
-Parandus asub kohaliku muusikahalduse `music/http.mjs` voolugemises ja päringu
-katkestuse edastamises. Aruanne:
-`output/music-preview-fix-20261217/sustained-verification.json`.
+Ruumikõla rakendab Poeruumi `mallRoomAudio.ts`: samasugune helitase ja kaja
+avatud poes ning aatriumis, sissepääsul eraldi kõla. Kaameravahetus ei taaskäivita
+muusikat. Brauseri puudutus lubab kõik püsivad helikanalid korraga; Web Audio
+töötlus säilitab nende eraldi helitugevused ka iOS-i WebKitis.
 
-### Otseülekande käitumine
-
-Veebikuulamine järgib Siiruse kaubamaja Pi mängija parajasti mängivat lugu ja
-esitluskohta. Helibaidid tulevad Siiruse olemasolevast valmis heliversioonist.
-Veebi jaoks ei kopeerita Desktopi salvestisi ega koostata eraldi playlisti.
-Kuulamine ei aktiveeri uut Siiruse seadet, ei saada juhtkäske ega muuda Pi seanssi.
-
-Siiruse eraldi arendusharu `codex/poeruum-web-radio` annab ainult lugemiseks
-`/api/broadcast/poeruum` ja selle helivoo. Veebiserver kasutab serveripoolseid
-`MALL_RADIO_SOURCE_URL` ja `MALL_RADIO_SOURCE_KEY` muutujaid; kumbagi ei panda
-VITE_ prefiksi alla. Siiruse teenusevõtmed ja sisemised esitusload jäävad Siiruse
-serverisse. Kohalik API töötab pordil 5181, selle privaatne ühendus on seadistatud.
-Tootmisühendus vajab Siiruse haru eraldi avaldamist ja HTTPS-allika seadistust.
-
-`GET /api/mall/radio` jagab ühe sekundilise vahemälu kaudu ainult jooksva loo,
-esituskorra, kella ja pausi. Nähtav vaigistatud vaade küsib olekut iga 10 sekundi
-järel, kuulamise ajal iga sekundi järel. Helifaili ei küsita enne vajutust.
-`GET/HEAD /api/mall/radio/audio/:trackId` vahendab ainult käimasoleva või äsjase
-programmi heli koos baitvahemikega, et mobiilne brauser saaks poole loo pealt liituda.
-Heliliiklus kasvab kuulajate arvuga; metaandmete vahemälu seda liiklust ei kaota.
-
-Siiruse paus peatab veebikuulamise. Peidetud vahelehel ja ekraanilt ära kerimisel
-peatuvad heli ning päringud; tagasi tulles liitutakse värske live-kohaga.
-Üle 15 sekundi vanune allikas vaikib. Üks tõrkunud päring ei katkesta juba
-puhverdatud heli; senine värskuse tähtaeg jääb kehtima. Ühendus väljastab Pi-le
-lubatud oma muusika ning sellele mängijale määratud teated, reklaamid ja kõllid.
-Järgmine osa laaditakse ette. Siiruse üleminekuteates nimetatud lood mängivad
-korraks koos ning nende valjus muutub sujuvalt tegeliku helikella järgi. Allika
-puhverdamine ei peata lõppevat lugu. Alustatud teade koos eelkõlliga mängib
-lõpuni ka siis, kui uus olekupäring juba muusikat näitab. Loo peal mängival kõllil
-on eraldi helikanal ja vajadusel muusika summutus. Veeb järgib sama programmi
-võrguviivitusega ega vali iseseisvalt järgmist lugu.
-
-Pi ruumikõla ei ole Siirusest tulevas helifailis: selle lisab Pi kohalik
-`radio/room-audio.js`. Veebis lisab `src/lib/mallRoomAudio.ts` nüüd sama
-kõlarifiltri, neli hajutatud summutatud peegeldust ja sissepääsu eraldi heliseadistuse.
-Kaamera ruumi- ja sügavusemuutused jõuavad iframe'ist vanemlehele kontrollitud
-sama päritolu `mall:acoustics` sõnumiga, ainult väärtuse muutumisel.
-Pärast poodide lükanduste eemaldamist kasutavad avatud poed ja aatrium sama
-helitugevust, sagedusriba ja peegeldusi. Poe kaader ega kaamera sügavus ei
-summuta raadiot ning nende vahetus ei ajasta helifiltreid uuesti.
-Sissepääsu eraldi heliseade säilib, üleminek sinna silutakse.
-16.12.2026 muudatus tehti veebis ja kohalikus Pi-lähtekoopia helifailis;
-seadmele seda ei paigaldatud.
-Pi sammud ja nende ajal toimuv lühiajaline muusika summutamine veebiheli sisse
-ei kuulu. Siiruse valmis heliversioon ja esituskoha järgimine jäävad samaks.
-
-Üks AudioContext ja kolm püsiva helielemendi allikat luuakse alles vajutusest.
-Siiruse jagatud miksija lubab mõlemad muusikakanalid ja kõllikanali sama
-puudutuse käigus; igal elemendil on oma Web Audio helitugevus. Siiruse helitugevus
-rakendub ühe korra kogu efektiahelale, ka mobiilibrauseris. Vaigistus, allika
-paus ja peidetud vaade vaigistavad ka kajasaba ning peatavad AudioContexti;
-naasmine kasutab sama ahelat ja värsket live-kohta. Eemaldamisel ühendatakse
-kõik sõlmed lahti ning kontekst suletakse. Pi mängijat ja selle seadeid ei muudeta.
-Efekt töötab kuulaja brauseris ega lisa serverisse heli renderdamist.
-
-`node scripts/check-mall-room-audio.mjs` renderdab päris Web Audio ahelaga
-impulssi ja testtoone: kontrollitakse kajasaba vaibumist, stereopeegeldusi,
-avatud poodide ja aatriumi heli võrdsust, sisekaadrite vahetuste mõju puudumist,
-sagedusriba, ühekordset helitugevust ja täielikku vaikust.
-Tulemus: `output/mall-campaign/audio-response.json`.
-
-Ühenduse neli HTTP/vahemälu testi ja Siiruse 26 ligipääsu, klipivaliku ning
-mängijaseadistuse testi läbisid. `check-mall-radio-transitions.mjs` kontrollib
-tegeliku brauseriheli abil kahe loo kattumist, tõrkunud päringut, allika
-puhverdamist, kõlli ning teate täielikku mängimist enne muusika taastumist.
-`node scripts/check-directory-mall-radio.mjs` kontrollis kohalikku tootmiskoodi
-HTTPS-i kaudu: Chrome arvutivaade ning WebKiti iPhone 13 ja iPad Pro 11 emulatsioon.
-Läbisid vajutusest algav tegelik Siiruse heli, live-esitluskoht, baitvahemikud,
-vaigistus, allika pausi järgimine, kerimisel peatumine, päris täisekraan ning
-puuduva/keeldunud täisekraani API asendus koos pööramise ja fookusega.
-Ruumiefekti kontroll mõõdab väljundis tegelikku helisignaali, kaamera järgimist,
-konteksti peatumist ning sama ühe ahela kasutamist pärast vaigistust ja kerimist.
-Brauseriaruanne: `output/mall-web/radio-verification.json`.
-Need ei asenda füüsilise telefoni Safari tööriistaribade ja riistvaralise heliväljundi kontrolli.
+Kontrollid: `npm run test:mall-radio`, `npm run check:music-admin`,
+`node scripts/check-mall-local-radio.mjs --soak`. Telefoni heli kontrollib
+`MALL_RADIO_BROWSER=webkit node scripts/check-mall-local-radio.mjs`.
+Brauserikatsed blokeerivad külastuste telemeetria.
 
 ## Seadistus ja avaldamine
 

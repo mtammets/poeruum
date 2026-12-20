@@ -4,11 +4,12 @@ import type { MallActivity, MallBuilding } from '../shared/mall-live-server.mjs'
 import { publicMallCatalog } from './lib/directoryPresentation'
 import { DirectoryMallRadio } from './lib/directoryMallRadio'
 import useSceneFullscreen from './themes/christmas/useChristmasFullscreen'
+import DirectoryMallPoster from './DirectoryMallPoster'
 import './directoryMall.css'
 
 const unavailable: MallActivity = { version: 1, state: 'unavailable', observedAt: null, hall: 0, stores: [] }
 
-export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[] }) {
+export default function DirectoryMall({ stores, catalogReady = true }: { stores: StoreDirectoryEntry[]; catalogReady?: boolean }) {
   const root = useRef<HTMLElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const media = useRef<HTMLAudioElement>(null)
@@ -107,16 +108,19 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
       controller = new AbortController()
       const timeout = window.setTimeout(() => controller?.abort(), 7000)
       try {
-        const [live, plan] = await Promise.allSettled(['/api/mall/live', '/api/mall/building'].map(async url => {
-          const response = await fetch(url, { signal: controller!.signal, credentials: 'omit' })
-          if (!response.ok) throw Error('Mall source unavailable')
-          return response.json()
+        await Promise.allSettled(['/api/mall/live', '/api/mall/building'].map(async url => {
+          try {
+            const response = await fetch(url, { signal: controller!.signal, credentials: 'omit' })
+            if (!response.ok) throw Error('Mall source unavailable')
+            const value = await response.json()
+            if (stopped) return
+            if (url === '/api/mall/building') {
+              if (value?.version === 1 && Array.isArray(value.rooms)) setBuilding(value as MallBuilding)
+            } else setActivity(value?.version === 1 && ['live', 'unavailable'].includes(value.state) ? value : unavailable)
+          } catch {
+            if (!stopped && url === '/api/mall/live') setActivity(unavailable)
+          }
         }))
-        if (!stopped) {
-          const value = live.status === 'fulfilled' ? live.value as MallActivity : unavailable
-          setActivity(value?.version === 1 && ['live', 'unavailable'].includes(value.state) ? value : unavailable)
-          if (plan.status === 'fulfilled' && plan.value?.version === 1 && Array.isArray(plan.value.rooms)) setBuilding(plan.value as MallBuilding)
-        }
       } catch {
         if (!stopped) setActivity(unavailable)
       } finally {
@@ -132,8 +136,9 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
     if (!mounted) return
     const send = () => {
       const target = frame.current?.contentWindow
-      if (building) target?.postMessage({ type: 'mall:building', building }, window.location.origin)
-      target?.postMessage({ type: 'mall:catalog', stores: catalog }, window.location.origin)
+      // An unresolved catalogue is not an empty mall. Send the plan and shops
+      // together so a plan update cannot start an empty building first.
+      if (catalogReady) target?.postMessage({ type: 'mall:catalog', stores: catalog, building }, window.location.origin)
       target?.postMessage({ type: 'mall:playback', active: visible && pageVisible, paused }, window.location.origin)
       target?.postMessage({ type: 'mall:activity', activity: activity ?? unavailable }, window.location.origin)
     }
@@ -146,7 +151,7 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
     }
     window.addEventListener('message', receive); send()
     return () => window.removeEventListener('message', receive)
-  }, [activity, building, catalog, mounted, pageVisible, paused, visible, attempt])
+  }, [activity, building, catalog, catalogReady, mounted, pageVisible, paused, visible, attempt])
 
   useEffect(() => {
     if (!mounted || !visible || !pageVisible || state !== 'loading') return
@@ -170,6 +175,7 @@ export default function DirectoryMall({ stores }: { stores: StoreDirectoryEntry[
       if (event.code === 'Space' && event.target === event.currentTarget) { event.preventDefault(); setPaused(value => !value) }
       if (event.key.toLowerCase() === 'f') { event.preventDefault(); void fullscreen.toggle() }
     }}>
+    <DirectoryMallPoster />
     {mounted && <iframe key={attempt} ref={frame} src="/kaubamaja3d/atrium/index.html" title="Poeruumi kaubamaja otsevaade"
       tabIndex={-1} sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" />}
     <audio ref={media} preload="none" hidden />

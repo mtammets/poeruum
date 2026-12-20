@@ -34,11 +34,14 @@ test('shop cameras stay within usable floor space for the full ride without cros
   }
 });
 
-test('new chapters are distributed through the existing film and leave the architectural sequence intact',()=>{
+test('a shop follows the opening building view, with later chapters distributed through the film',()=>{
   const layout=makeLayout(catalogue(6)),shots=cinematicTour(layout);
   const base=cinematicTour({...layout,shops:layout.shops.map(s=>({...s,status:'construction'}))});
   assert.deepEqual(shots.filter(s=>!s.storeId),base);
-  assert.equal(shots.findIndex(s=>s.storeId),4);
+  assert.equal(shots[0].id,'scenery:building');
+  assert.equal(shots.findIndex(s=>s.storeId),1);
+  assert.ok(shots[0].duration<=5.5,'the opening brings a shop into view promptly, including preparation');
+  assert.ok(shots.filter(s=>s.storeId).every(s=>s.duration>=4&&s.duration<=4.5),'shop names and products retain readable holds');
   assert.equal(shots.at(-1).id,'scenery:facade');
   const starts=shots.flatMap((s,i)=>s.storeId&&!s.interior?[i]:[]);
   assert.equal(starts.length,6);

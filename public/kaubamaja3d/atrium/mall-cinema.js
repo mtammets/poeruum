@@ -20,11 +20,12 @@ function pathParameter(points,progress){
 }
 
 // Positions are metres in the building, not offsets in a rendered photograph.
-// Show the middle 84% of each ride: the camera is already travelling at the
-// incoming cut and still travelling at the outgoing cut. Arc-length sampling
-// keeps curved tracks at an even speed too. The unused tail covers cut latency.
+// Centre the edit within the ride, leaving at least 8% at either end. Travel
+// timing is independent of the cut: a shorter establishing view can keep a
+// measured camera speed. The unused tail covers cut latency in both directions.
 export function cinemaPose(shot,seconds=0){
-  const c=shot.cinema,t=clamp(.08+.84*Math.max(0,seconds)/shot.duration),p=c.reverse?1-t:t;
+  const c=shot.cinema,travel=Math.max(shot.duration,c.travelDuration||shot.duration);
+  const start=(1-.84*shot.duration/travel)/2,t=clamp(start+.84*Math.max(0,seconds)/travel),p=c.reverse?1-t:t;
   return{eye:curve(c.eyes,pathParameter(c.eyes,p)),aim:curve(c.aims,pathParameter(c.aims,p)),fov:shot.fov};
 }
 
@@ -39,10 +40,10 @@ export function cinemaSources(shot){
   });
 }
 
-export function cinematicShot({id,eye,to=eye,via,aim,endAim=aim,kind='track',duration=9,fov=58,space,interior,storeId,stationary=false,fitted=false,rare=false},aspect=16/9){
+export function cinematicShot({id,eye,to=eye,via,aim,endAim=aim,kind='track',duration=9,travelDuration=duration,fov=58,space,interior,storeId,stationary=false,fitted=false,rare=false},aspect=16/9){
   const angle=fitted?fov:2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,Math.min(1.38,1.3/aspect)))*180/Math.PI;
   return{id:'scenery:'+id,x:aim[0],height:aim[1],z:aim[2],offset:eye.map((v,i)=>v-aim[i]),perspective:true,fov:angle,
-    role:'scenery',space,interior,storeId,duration,rare,motion:{zoom:1},cinema:{kind,eyes:via?[eye,via,to]:[eye,to],aims:[aim,endAim],stationary}};
+    role:'scenery',space,interior,storeId,duration,rare,motion:{zoom:1},cinema:{kind,eyes:via?[eye,via,to]:[eye,to],aims:[aim,endAim],stationary,travelDuration}};
 }
 
 // A second pass reverses the rides and changes the order of the room chapters.
@@ -58,12 +59,18 @@ export function cinematicTour(layout,aspect=16/9){
   const extent=Math.max(layout.right-layout.left,42),cx=(layout.left+layout.right)/2,cz=(layout.back+e)/2;
   const aerial=[cx-extent*.55,20+extent*.16,cz+extent*.95];
   const closeX=cx-extent*.38;
-  const take=spec=>cinematicShot(spec,aspect);
+  const take=spec=>{
+    // Authored durations remain the movement reference. Brisker rides keep
+    // their smooth tracks; interiors get a little longer than shopfronts.
+    const duration=spec.storeId?(spec.interior?4.5:4)
+      :Math.min(5.5,Math.round(spec.duration*(spec.duration<=6?.5:.55)*2)/2);
+    return cinematicShot({...spec,duration,travelDuration:Math.max(duration,spec.duration/1.6)},aspect);
+  };
   const shots=[
     take({id:'building',kind:'aerial',eye:aerial,to:[aerial[0]+2.4,aerial[1]-1.8,aerial[2]-1.5],aim:[cx,3.8,cz],endAim:[cx,3.8,cz],fov:51,duration:11,space:'exterior'}),
+    take({id:'atrium',kind:'crane',eye:[-8.6,7.8,7.8],to:[-7.8,10,6.8],aim:[0,3.8,-4.8],endAim:[0,4.4,-5.5],fov:63,duration:11}),
     take({id:'forecourt',kind:'track',eye:[-9,2.4,e+16],to:[-6.8,2.4,e+16],aim:[0,3.8,e],fov:47,duration:8,space:'exterior'}),
     take({id:'entrance',kind:'dolly',eye:[-2.5,1.9,e+17],to:[-2.2,1.9,e+14.8],aim:[0,3.1,e],fov:34,duration:8,space:'exterior'}),
-    take({id:'atrium',kind:'crane',eye:[-8.6,7.8,7.8],to:[-7.8,10,6.8],aim:[0,3.8,-4.8],endAim:[0,4.4,-5.5],fov:63,duration:11}),
     take({id:'tree',kind:'arc',eye:[g.x-6.5,2.2,g.z+7],via:[g.x-7.3,2.35,g.z+6.2],to:[g.x-7.7,2.5,g.z+5.4],aim:[g.x,3.3,g.z],fov:49,duration:8}),
     take({id:'tree-detail',kind:'detail',eye:[g.x-3.8,2.5,g.z+4.4],aim:[g.x,3.3,g.z],endAim:[g.x,4,g.z],fov:34,duration:5,stationary:true}),
     take({id:'drone-east-arc',kind:'aerial-orbit',eye:[layout.right+9,13.2,e+9],via:[layout.right+8.8,14,e+7.5],to:[layout.right+8.2,14.8,e+6],aim:[layout.right-7.5,6.6,e-4],endAim:[layout.right-8,6.7,e-4.5],fov:58,duration:8,space:'exterior'}),
@@ -79,7 +86,7 @@ export function cinematicTour(layout,aspect=16/9){
     take({id:'cafe-detail',kind:'detail',eye:[-5.7,7.6,-11.6],aim:[-8.5,6.75,-14],endAim:[-8.1,6.8,-14],fov:34,duration:5,stationary:true}),
     take({id:'cafe-window',kind:'track',eye:[-12.2,7.6,-16.3],to:[-10.5,7.6,-16.3],aim:[-16.5,9.2,-19.8],fov:60,duration:8}),
     take({id:'roof-detail',kind:'tilt',eye:[-8,8.1,-14.5],aim:[-12,12.5,-18.5],endAim:[-12,13.4,-18.2],fov:50,duration:6,stationary:true}),
-    // A five-second accent once per complete tour, never an establishing
+    // A brief accent once per complete tour, never an establishing
     // or loading fallback. The facade movie stays physically visible.
     take({id:'led-glide',kind:'window-drift',eye:[9.2,10.7,e+4.9],to:[7.6,10.5,e+4.4],aim:[0,4.8,-3],endAim:[-.4,4.8,-3.3],fov:56,duration:5,space:'exterior',rare:true}),
     take({id:'drone-cafe-rear',kind:'window-drift',eye:[c.x0+2.2,11.8,c.z0-4.8],to:[c.x0+3.9,11.5,c.z0-3.5],aim:[c.x0+6.9,7.3,c.z0+5.7],endAim:[c.x0+7.4,7.3,c.z0+5.8],fov:46,duration:7,space:'exterior'}),

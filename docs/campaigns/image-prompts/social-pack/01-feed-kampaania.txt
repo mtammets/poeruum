@@ -1,8 +1,10 @@
+Failiteed on Poeruumi kaubamaja töökausta suhtes (CODE/Poeruum-worktrees/kaubamaja).
+
 Mode: built-in image_gen
 Final export: 1080 × 1350 px
 References:
-/Users/marektammets/Documents/CODE/Poeruum-black-friday/public/images/social/musta-rahni-paevad-facebook-cover-v1.png
-/Users/marektammets/Documents/CODE/Poeruum-black-friday/public/images/campaigns/musta-rahni-cutout-v2.webp
+public/images/social/musta-rahni-paevad-facebook-cover-v1.png
+public/images/campaigns/musta-rahni-cutout-v2.webp
 
 Use case: ads-marketing. Final finished premium campaign artwork, not a webpage or device mockup.
 Reference 1: approved wide campaign cover, authoritative palette, typography and photographic style.

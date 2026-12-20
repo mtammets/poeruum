@@ -2,15 +2,19 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
-import { chromium } from '@playwright/test'
+import { chromium, webkit, devices } from '@playwright/test'
+import { blockPreviewTelemetry } from './lib/block-preview-telemetry.mjs'
 
 const origin = 'http://kaubamaja.localhost:5177'
-const output = 'output/music-preview-fix-20261217'
+const output = process.env.MALL_RADIO_OUTPUT || 'output/mall-local-radio'
 const soak = process.argv.includes('--soak')
+const phone = process.env.MALL_RADIO_BROWSER === 'webkit'
 await mkdir(output, { recursive: true })
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--autoplay-policy=document-user-activation-required'] })
+const browser = phone ? await webkit.launch({ headless: true })
+  : await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--autoplay-policy=document-user-activation-required'] })
 try {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const context = await browser.newContext({ ...(phone ? devices['iPhone 13'] : { viewport: { width: 1440, height: 1000 } }), serviceWorkers: 'block' })
+  await blockPreviewTelemetry(context)
   await context.addInitScript(() => {
     const Native = window.AudioContext
     window.__musicContexts = []
@@ -35,7 +39,9 @@ try {
   await page.waitForFunction(() => !document.querySelector('.directory-mall__sound')?.disabled, undefined, { timeout: 30000 })
   assert.equal(requests.filter(path => path.startsWith('/api/mall/radio/audio/')).length, 0)
   assert.equal(await page.evaluate(() => window.__musicContexts.length), 0)
-  await sound.click()
+  if (!phone) await page.locator('.directory-mall').hover()
+  const toggle = () => phone ? sound.tap() : sound.click()
+  await toggle()
   await page.waitForFunction(() => {
     const audio = document.querySelector('audio[data-radio-active=true]')
     return audio && !audio.paused && audio.readyState >= 2 && audio.currentTime > .1
@@ -56,9 +62,9 @@ try {
   const range = await context.request.get(before.src, { headers: { Range: 'bytes=0-1' } })
   assert.equal(range.status(), 206); assert.equal((await range.body()).length, 2)
   await page.screenshot({ path: `${output}/playing.png` })
-  await sound.click()
+  await toggle()
   await page.waitForFunction(() => document.querySelector('audio[data-radio-active=true]').paused && window.__musicContexts[0]?.state === 'suspended')
-  await sound.click()
+  await toggle()
   await page.waitForFunction(() => !document.querySelector('audio[data-radio-active=true]').paused && window.__musicContexts[0]?.state === 'running')
   const heard = new Set([before.src]), samples = []
   if (soak) {
@@ -83,11 +89,11 @@ try {
     // then crash the Node 24 music manager. Check beyond that former deadline.
     for (let i = 0; i < 7; i++) {
       await delay(10000)
-      const response = await fetch('http://127.0.0.1:4179/api/music-admin/session', { signal: AbortSignal.timeout(5000) })
+      const response = await fetch(`${origin}/api/music-admin/session`, { signal: AbortSignal.timeout(5000) })
       assert.equal(response.status, 200); await response.body?.cancel()
     }
   }
-  const result = { at: new Date().toISOString(), passed: true, browser: 'Chrome, fresh incognito context',
+  const result = { at: new Date().toISOString(), passed: true, browser: phone ? 'WebKit, iPhone 13 profile' : 'Chrome, fresh incognito context',
     soundButtonEnabled: true, noAudioBeforeClick: true, decodedSignal: true,
     duration: before.duration, playbackAdvanced: true, rangeStatus: range.status(), muteAndResume: true,
     ...(soak ? { sustainedSeconds: 190, tracksHeard: heard.size, samples, aliveAfterListenerClosedSeconds: 70 } : {}), errors }

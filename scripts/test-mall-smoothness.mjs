@@ -67,3 +67,12 @@ test('cinema depth readback is asynchronous and stale completion cannot attach t
  assert.equal(entry.depthPending,false);assert.equal(entry.cinemaDepth,undefined);
  cinema.depthTarget.dispose();cinema.depthMaterial.dispose();
 });
+
+test('a late photo rebuilds cinematic backgrounds without restarting the camera movement',()=>{
+ const cinema=Object.create(CinemaRenderer.prototype);let disposed=0;
+ Object.assign(cinema,{requests:new Map([['next',{}]]),pending:{token:1},proxies:new Map([['view',{geometry:{dispose(){disposed++;}}}]]),current:'view',shotId:'tour:shop',age:2.75});
+ cinema.reset({preserveMotion:true});
+ assert.equal(disposed,1);assert.equal(cinema.requests.size,0);assert.equal(cinema.pending,null);assert.equal(cinema.proxies.size,0);
+ assert.equal(cinema.shotId,'tour:shop');assert.equal(cinema.age,2.75);
+ cinema.reset();assert.equal(cinema.shotId,null);assert.equal(cinema.age,0);
+});

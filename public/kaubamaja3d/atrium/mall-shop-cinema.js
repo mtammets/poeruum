@@ -63,11 +63,11 @@ export function shopCinemaChapters(layout){
   coverage.set(layout,chapters);return chapters;
 }
 
-// Preserve the existing architectural edit and its ending. Shop chapters
-// enter early and are spaced through the film instead of forming a long tail.
+// Introduce a shop after the opening building view, then distribute the other
+// chapters through the film while keeping its architectural ending.
 export function interleaveShopChapters(shots,chapters){
   if(!chapters.length)return shots;
-  const after=new Map(),first=3,last=shots.length-3;
+  const after=new Map(),first=0,last=shots.length-3;
   chapters.forEach((chapter,i)=>{
     const index=Math.min(last,first+Math.floor(i*(last-first+1)/chapters.length));
     if(!after.has(index))after.set(index,[]);after.get(index).push(...chapter);

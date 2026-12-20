@@ -1,8 +1,49 @@
 export function walkingSpeed(a){
-  if(a.cafeVisit&&(a.floorHeight??0)>5&&!a.upperVisit)return 1.25;
-  if(a.upperVisit)return 1.45+(a.seed%4)*.06;
-  if(a.builder)return 1.3;
-  return Math.min(1.78,(a.walkSpeed??(1.45+(a.seed%4)*.06))*(a.phase==='looking'?(a.browsePace??1):1));
+  const pace=a.walkSpeed??a.speed??(1.45+((a.seed??0)%4)*.06);
+  // Keep the person's own pace upstairs too; cafe aisles invite a gentler walk.
+  if(a.cafeVisit&&(a.floorHeight??0)>5&&!a.upperVisit)return Math.min(1.8,pace*.85);
+  return Math.min(2.2,pace*(a.builder?.9:1)*(a.phase==='looking'?(a.browsePace??1):1));
+}
+
+const acceleration=2.4,deceleration=3;
+export function walkingDistance(a){
+  let length=0,from=a;
+  for(const p of a.path||[]){length+=Math.hypot(p.x-from.x,p.z-from.z);from=p;}
+  return length;
+}
+// Brake for the destination, not for each navigation waypoint. The entrance
+// approach hands over to another route while the visitor is still walking.
+export function walkingStep(a,dt,distance=a.phase==='entering'?Infinity:walkingDistance(a),speedLimit=Infinity){
+  const before=a.walkVelocity??0,halfStep=deceleration*dt/2;
+  // Include the distance travelled during this step, so braking is not always
+  // one simulation step late and the final footfall can settle at low speed.
+  const stoppingSpeed=Math.max(0,Math.sqrt(Math.max(0,halfStep**2+2*deceleration*Math.max(0,distance-.02)-deceleration*dt*before))-halfStep);
+  const target=Math.min(walkingSpeed(a),speedLimit,stoppingSpeed);
+  a.walkVelocity=Math.max(0,before+Math.max(-deceleration*dt,Math.min(acceleration*dt,target-before)));
+  return Math.min(distance,(before+a.walkVelocity)*dt/2);
+}
+export function settleWalking(a,dt){
+  if(a.walkVelocity!==undefined)a.walkVelocity=Math.max(0,a.walkVelocity-deceleration*dt);
+}
+export function updateGait(a,distance,dt){
+  const target=a.transport&&!a.moving?0:Math.min(1,distance/Math.max(dt,.001)/Math.max(.1,walkingSpeed(a)*.55));
+  a.gaitWeight=(a.gaitWeight??0)+(target-(a.gaitWeight??0))*(1-Math.exp(-dt*12));
+  if(a.gaitWeight<.001)a.gaitWeight=0;
+}
+
+// Ease off before reaching another person's body, then accelerate once the
+// way clears. A very slow probe still permits the collision solver to sidestep.
+export function pedestrianSpeed(a,actors,heading){
+  let speed=Infinity;const dx=Math.sin(heading),dz=Math.cos(heading);
+  for(const b of actors){
+    if(b===a||Math.abs((b.floorHeight??0)-(a.floorHeight??0))>1)continue;
+    const x=b.x-a.x,z=b.z-a.z,forward=x*dx+z*dz,lateral=x*dz-z*dx,reach=a.radius+b.radius+.12;
+    if(forward<=0||forward>4||Math.abs(lateral)>=reach)continue;
+    const gap=Math.max(0,forward-Math.sqrt(reach*reach-lateral*lateral));
+    const ahead=b.moving?Math.cos((b.angle||0)-heading)*(b.walkVelocity??walkingSpeed(b)):0;
+    speed=Math.min(speed,Math.max(.12,ahead+Math.sqrt(2*deceleration*gap)));
+  }
+  return speed;
 }
 
 // Anticipate a nearby pedestrian before body colliders touch. A small, held

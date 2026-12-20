@@ -13,16 +13,15 @@ function stage(){return{shot:overview,ready:new Set(['overview']),pending:null,c
   commitShot(shot){if(!this.ready.has(shot.id))return false;this.shot=shot;return true;}
 };}
 
-test('quiet coverage waits before leaving the overview, prepares ahead and holds each visible shot',()=>{
+test('quiet coverage prepares immediately, leaves the overview after three seconds and holds each visible shot',()=>{
   const d=new SceneryDirector(),s=stage();
-  d.update(s,shots,overview,0);d.update(s,shots,overview,6);assert.equal(s.pending,null);
-  d.update(s,shots,overview,7);assert.equal(s.pending.id,'tree');assert.equal(s.shot,overview);
-  s.ready.add('tree');d.update(s,shots,overview,11);assert.equal(s.shot,overview);
-  assert.equal(d.update(s,shots,overview,12),true);assert.equal(s.shot.id,'tree');
-  s.ready.add('entrance');d.update(s,shots,overview,35.9);assert.equal(s.shot.id,'tree');
-  d.update(s,shots,overview,36);assert.equal(s.shot.id,'entrance');
-  d.update(s,shots,overview,61.9);assert.equal(s.shot.id,'entrance');
-  d.update(s,shots,overview,62);assert.equal(s.shot.id,'tree');
+  d.update(s,shots,overview,0);assert.equal(s.pending.id,'tree');assert.equal(s.shot,overview);
+  s.ready.add('tree');d.update(s,shots,overview,2.9);assert.equal(s.shot,overview);
+  assert.equal(d.update(s,shots,overview,3),true);assert.equal(s.shot.id,'tree');
+  s.ready.add('entrance');d.update(s,shots,overview,26.9);assert.equal(s.shot.id,'tree');
+  d.update(s,shots,overview,27);assert.equal(s.shot.id,'entrance');
+  d.update(s,shots,overview,52.9);assert.equal(s.shot.id,'entrance');
+  d.update(s,shots,overview,53);assert.equal(s.shot.id,'tree');
 });
 
 test('slow background preparation never shortens a scenic hold or commits an incomplete view',()=>{
@@ -36,12 +35,12 @@ test('slow background preparation never shortens a scenic hold or commits an inc
 
 test('activity cancels a pending scenic view and a later quiet period gets its own grace time',()=>{
   const d=new SceneryDirector(),s=stage();
-  d.update(s,shots,overview,0);d.update(s,shots,overview,7);
+  d.update(s,shots,overview,0);d.update(s,shots,overview,1);
   d.reset(s);assert.equal(s.pending,null);assert.equal(d.state.active,false);assert.equal(d.state.planned,null);
-  s.ready.add('tree');d.update(s,shots,overview,80);d.update(s,shots,overview,91);assert.equal(s.shot,overview);
-  d.update(s,shots,overview,92);assert.equal(s.shot.id,'tree');
+  s.ready.add('tree');d.update(s,shots,overview,80);d.update(s,shots,overview,82.9);assert.equal(s.shot,overview);
+  d.update(s,shots,overview,83);assert.equal(s.shot.id,'tree');
   d.reset(s);d.update(s,shots,overview,110);assert.equal(s.shot,overview);
-  s.ready.add('entrance');d.update(s,shots,overview,122);assert.equal(s.shot.id,'entrance','resume the sequence after activity');
+  s.ready.add('entrance');d.update(s,shots,overview,113);assert.equal(s.shot.id,'entrance','resume the sequence after activity');
 });
 
 test('next-view control waits for the image once, then returns to normal long holds',()=>{
@@ -111,7 +110,7 @@ test('a prepared earlier ride can cover a late cut with the same photographs and
 test('recurring overviews stay behind the facade, leaving one brief LED accent per tour',()=>{
  for(const count of[0,6,14,60]){
   const layout=makeLayout(Array.from({length:count},(_,i)=>({id:'s'+i,status:'open',products:[]}))),tour=sceneryShots(layout);
-  const rare=tour.filter(s=>s.rare);assert.equal(rare.length,1);assert.equal(rare[0].id,'scenery:led-glide');assert.equal(rare[0].duration,5);
+  const rare=tour.filter(s=>s.rare);assert.equal(rare.length,1);assert.equal(rare[0].id,'scenery:led-glide');assert.equal(rare[0].duration,2.5);
   assert.ok(rare[0].duration/tour.reduce((sum,s)=>sum+s.duration,0)<.021,'LED close-up is a short accent');
   for(const side of[-1,1])for(const aspect of[.46,1,16/9,2.5]){
    const shot=overviewShot(layout,aspect,side);assert.ok(shot.z+shot.offset[2]<facadeScreenBounds(layout.entrance).z-.5);
@@ -122,6 +121,6 @@ test('recurring overviews stay behind the facade, leaving one brief LED accent p
 
 test('a late cut never replays the rare LED close-up as a loading bridge',()=>{
  const shots=sceneryShots(makeLayout([])),rare=shots.find(s=>s.rare),normal=shots.find(s=>s.id==='scenery:atrium'),d=new SceneryDirector(),s=cinematicStage();
- s.ready.add(rare.id);s.ready.add(normal.id);s.shot=normal;d.quietSince=0;d.current=normal;d.previous=rare;d.started=0;d.cursor=1;
+ s.ready.add(rare.id);s.ready.add(normal.id);s.shot=normal;d.quietSince=0;d.current=normal;d.previous=rare;d.started=0;d.cursor=shots.findIndex(s=>s.id===normal.id)+1;
  assert.equal(d.update(s,shots,overview,normal.duration),true);assert.ok(s.shot.bridge);assert.equal(s.shot.sourceShot,overview);assert.ok(!s.shot.rare);
 });

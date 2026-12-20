@@ -6,6 +6,7 @@ import {buildUpperLevel} from '../public/kaubamaja3d/atrium/mall-upper-level.js'
 import {interiorPanoramaLayout} from '../public/kaubamaja3d/atrium/interior-panorama-layout.js';
 import {interiorShowZones,INTERIOR_SHOW_VERSION} from '../public/kaubamaja3d/atrium/interior-show-program.js';
 import {renderInteriorBrandAssets} from './render-interior-brand-assets.mjs';
+import {optimizeMallArtwork} from './optimize-mall-artwork.mjs';
 import {TOTEM_BRAND,TOTEM_LOGO_PATHS} from '../public/kaubamaja3d/atrium/totem-campaign.js';
 
 if(process.argv.includes('--branding-only'))await renderInteriorBrandAssets();
@@ -98,3 +99,4 @@ try{
 
 await renderInteriorBrandAssets();
 }
+await optimizeMallArtwork();

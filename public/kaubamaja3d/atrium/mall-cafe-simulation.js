@@ -1,6 +1,7 @@
 import {route} from './mall-layout.js';
 import {cafeRoute, cafeWalkable, escalatorSurface, ESCALATOR_SPEED, CAFE_FLOOR, sameLevel} from './mall-cafe-layout.js';
 import {smooth, visualPosition} from './mall-leisure.js';
+import {walkingStep} from './mall-walking.js';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // Cafe chairs already block their footprint. A seated guest occupies the
 // chair, not the standing approach point in the narrow aisle behind it.
@@ -148,7 +149,7 @@ export class CafeVisits {
     }
     const next = a.path[0], d = distance(a, next);
     if (d < .025) {a.path.shift(); return true;}
-    const heading = Math.atan2(next.x - a.x, next.z - a.z), length = Math.min(d, dt * 1.25);
+    const heading = Math.atan2(next.x - a.x, next.z - a.z), length = Math.min(d, walkingStep(a, dt));
     for (const offset of [0, .35, -.35, .7, -.7, 1.1, -1.1]) {
       const angle = heading + offset, x = a.x + Math.sin(angle) * length, z = a.z + Math.cos(angle) * length;
       if (!cafeWalkable(cafe, x, z, a.radius)) continue;
@@ -157,7 +158,7 @@ export class CafeVisits {
       a.angle += Math.atan2(Math.sin(angle - a.angle), Math.cos(angle - a.angle)) * Math.min(1, dt * 7);
       v.blocked = 0; return true;
     }
-    v.blocked += dt;
+    a.walkVelocity = 0; v.blocked += dt;
     if (v.blocked > 1.5) {
       const path = cafeRoute(cafe, a, a.goal, actors.filter(b => b !== a && sameLevel(a, b)).map(occupied));
       if (path.length) a.path = path;

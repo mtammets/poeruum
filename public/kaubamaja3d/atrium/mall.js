@@ -87,12 +87,15 @@ async function apply(data){
       prepareNavigation(nextLayout,browsingWalkable,[.56]);await yieldToBrowser();
       doors?.dispose();doors=nextDoors;layout=nextLayout;counters=createCounterReadings(layout);counters.refresh(counts);cleaningRobot.setLayout(layout);houseStaff.setLayout(layout);simulation.ambientObstacles=[cleaningRobot.actor,...houseStaff.actors,...(layout.info?[layout.info.attendant]:[])];simulation.setLayout(layout);caretaker.setLayout(layout);robotView.draw(cleaningRobot.actor);signature=next;
       if(!ready){
-        stage.setShot(hero());for(const shot of[hero(),hero(-1),entry(),entranceShot(compact(),-1),welcomeShot(),welcomeShot(-1),walking({x:-4,z:5,path:[{x:-8,z:-4}],seed:1}),walking({x:4,z:5,path:[{x:8,z:-4}],seed:1})].filter(Boolean)){await stage.prime(shot);}
+        doors.prepareProducts();
+        // Show one complete opening view; the editor prepares subsequent views
+        // in the background while this frame remains on screen.
+        stage.setShot(hero());await stage.prime(hero());
         people.draw([{x:0,z:4,angle:0,scale:1.45,seed:1,walked:0,moving:false,phase:'in_store'}],0);doors.update(simulation,0);await stage.prepare();people.draw([],0);
         const designView=preview&&params.get('view'),opening=designView==='exterior'?master():designView==='entry'?entry():designView==='shop'?shopPreview():designView?sceneryShots(layout,stage.aspect).find(s=>s.id==='scenery:'+designView):null;
         stage.setShot(opening||hero());if(opening)manual=true;
         ready=true;last=performance.now();nextFrame=last;
-      }else{director.reset();editor.reset({forgetCoverage:true});scenery.reset(stage,{forgetSequence:true});interludes.reset(stage,time);}
+      }else{doors.startProducts();director.reset();editor.reset({forgetCoverage:true});scenery.reset(stage,{forgetSequence:true});interludes.reset(stage,time);}
     }finally{rebuilding=false;}
   }
   refreshCatalogMetadata(layout,data.stores);
@@ -112,9 +115,10 @@ window.addEventListener('message',event=>{
   if(event.source!==window.parent||event.origin!==location.origin)return;
   const data=event.data;
   if(data?.type==='mall:building'&&validBuilding(data.building)&&JSON.stringify(data.building)!==JSON.stringify(buildingPlan)){
-    buildingPlan=data.building;pendingCatalog=pendingCatalog||latest?.stores||[];void drainCatalog();
+    buildingPlan=data.building;pendingCatalog=pendingCatalog||latest?.stores||null;if(pendingCatalog)void drainCatalog();
   }
   if(data?.type==='mall:catalog'&&Array.isArray(data.stores)){
+    if(validBuilding(data.building))buildingPlan=data.building;
     pendingCatalog=data.stores.filter(s=>s&&typeof s.id==='string'&&typeof s.name==='string'&&s.status==='open'&&Array.isArray(s.products)).slice(0,100);
     void drainCatalog();
   }
@@ -320,10 +324,14 @@ function advanceWorld(dt){
   houseStaff.advance(dt,simulation.people,[cleaningRobot.actor]);cleaningRobot.advance(dt,[...simulation.people,...houseStaff.actors]);
 }
 function frame(now){
-  requestAnimationFrame(frame);ledRest.setPlayback(!document.hidden&&hostActive&&!paused);doors?.setPlayback(!document.hidden&&hostActive&&!paused);if(document.hidden||!hostActive||(paused&&presented&&!stage.needsFrame&&!ledRest.needsFrame)){last=now;nextFrame=now;return;}
+  requestAnimationFrame(frame);ledRest.setPlayback(!document.hidden&&hostActive&&!paused);doors?.setPlayback(!document.hidden&&hostActive&&!paused);
+  if(document.hidden||!hostActive){last=now;nextFrame=now;return;}
+  // Photo arrivals also refresh a paused view; simulation time stays stopped.
+  if(presented&&!rebuilding)doors?.updateProducts(now/1000);
+  if(paused&&presented&&!stage.needsFrame&&!ledRest.needsFrame&&!doors?.needsFrame){last=now;nextFrame=now;return;}
   const deadline=nextFrameDeadline(now,nextFrame);if(deadline===null)return;nextFrame=deadline;
   const elapsed=now-last,dt=Math.min(.16,elapsed/1000);last=now;if(!ready||rebuilding)return;
-  if(!presented){stage.prepareNext();if(!stage.render())return;if(++warmFrames>=3){presented=true;frameTimes.length=0;last=performance.now();nextFrame=last;fpsStart=last;frames=0;document.getElementById('curtain').classList.add('ready');notify('mall:ready');sendAcoustics();}return;}
+  if(!presented){stage.prepareNext();if(!stage.render())return;if(++warmFrames>=3){presented=true;doors.startProducts();frameTimes.length=0;last=performance.now();nextFrame=last;fpsStart=last;frames=0;document.getElementById('curtain').classList.add('ready');notify('mall:ready');sendAcoustics();}return;}
   const frameStarted=performance.now();
   frameTimes.push(elapsed);if(frameTimes.length>300)frameTimes.shift();
   if(!paused){time+=dt;liveTick();advanceWorld(dt);}
@@ -349,6 +357,7 @@ Object.defineProperty(window.__atrium,'caretaker',{get:()=>caretaker.state});
 Object.defineProperty(window.__atrium,'cleaningRobot',{get:()=>cleaningRobot.state});
 Object.defineProperty(window.__atrium,'lift',{get:()=>layout.lift?{...simulation.lift.state}:null});
 Object.defineProperty(window.__atrium,'cafe',{get:()=>doors?.cafe});
+Object.defineProperty(window.__atrium,'productImages',{get:()=>doors?.productImages});
 Object.defineProperty(window.__atrium,'holiday',{get:()=>doors?.holiday});
 Object.defineProperty(window.__atrium,'facade',{get:()=>doors?.facade});
 Object.defineProperty(window.__atrium,'panorama',{get:()=>doors?.panorama});

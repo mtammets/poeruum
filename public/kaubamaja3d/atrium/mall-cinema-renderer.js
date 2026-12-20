@@ -141,7 +141,7 @@ export class CinemaRenderer{
   }
   cancel(){this.requests.clear();this.pending=null;}
   restart(){this.shotId=null;this.age=0;}
-  reset(){this.cancel();for(const p of this.proxies.values())p.geometry.dispose();this.proxies.clear();this.current=null;this.restart();}
+  reset({preserveMotion=false}={}){this.cancel();for(const p of this.proxies.values())p.geometry.dispose();this.proxies.clear();this.current=null;if(!preserveMotion)this.restart();}
   atmosphere(color){for(const m of this.materials.flat())m.uniforms.atmosphere.value.copy(color);}
   render(shot,dt,camera){
     const id=key(shot),proxy=this.proxies.get(id);if(!proxy)return false;
