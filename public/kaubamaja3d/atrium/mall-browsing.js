@@ -11,7 +11,12 @@ export function initBrowsing(a,time){
   if(a.browseProfile)return;
   const random=()=>browseRandom(a);
   a.browseProfile={curiosity:random(),patience:.65+random()*.9,side:random()<.5?-1:1};
-  a.walkSpeed=1.28+random()*.46;a.recentWindows=[];a.browseHistory=[];
+  a.browseProfile.orientOnArrival=seedFor(a.id+':arrival')%5===0;
+  // Distinct personal paces keep even a small crowd varied. The small jitter
+  // is chosen once, so people do not change tempo with each destination.
+  const paceGroup=(a.seed??seedFor(a.id))%5;
+  a.walkSpeed=(paceGroup===0?1.05:paceGroup<=2?1.4:1.9)+random()*.25;
+  a.recentWindows=[];a.browseHistory=[];
   a.visitedStops??={};a.visitedZones??={};
   a.nextRestAt=time+55+random()*55;a.nextDeviceAt=time+35+random()*45;a.nextCafeAt=time+90+random()*90;
 }
@@ -103,16 +108,23 @@ export function beginBrowsingPause(a,time){
 }
 export function foyerPoint(layout,a,actors){
   initBrowsing(a,0);const points=[],preferred=a.intent.storeId?Math.sign(layout.shops.find(s=>s.id===a.intent.storeId)?.x||a.browseProfile.side):a.browseProfile.side;
-  for(let i=0;i<16;i++){const side=i<8?preferred:-preferred;points.push({x:side*(2.5+browseRandom(a)*4.6),z:4.4+browseRandom(a)*3.2});}
-  return points.find(p=>walkable(layout,p.x,p.z,a.radius)&&!actors.some(b=>b!==a&&(distance(p,b)<1.5||b.goal&&distance(p,b.goal)<1.5)))||{x:preferred*5,z:4.5};
+  for(let i=0;i<16;i++){const side=i<8?preferred:-preferred;points.push({x:side*(4+browseRandom(a)*2.5),z:4.4+browseRandom(a)*2,kind:'orient',look:{x:layout.garden.x,z:layout.garden.z}});}
+  // An optional pause must never fall back to an occupied place or the doorway.
+  return points.find(p=>browsingWalkable(layout,p.x,p.z,a.radius)&&!layout.cafe?.escalators.some(e=>distance(p,e.lower)<1.8)&&!actors.some(b=>b!==a&&(b.floorHeight??0)<1&&(distance(p,b)<1.65||b.goal&&distance(p,b.goal)<1.65)))||null;
+}
+export function beginArrivalPause(a,time){
+  const duration=.8+browseRandom(a)*1.2;
+  a.browseAttention={mode:'orient',started:time,duration,side:a.browseProfile.side,scan:.28};
+  a.waitUntil=time+duration;
 }
 export function browsingGaze(a,time){
   if(a.intent?.storeId||a.intent?.support||a.sit||a.cafeVisit||a.upperVisit)return null;
-  if(a.phase==='looking'&&a.lookAt&&a.goal){
+  if(['looking','foyer'].includes(a.phase)&&a.lookAt&&a.goal){
     const near=clamp((4.5-distance(a,a.goal))/3,0,1),angle=Math.atan2(a.lookAt.x-a.x,a.lookAt.z-a.z)-a.angle;
-    return{yaw:clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-.5,.5)*near,pitch:0,think:0};
+    const scan=Math.sin(time*.65+a.seed)*(.1+(a.browseProfile?.curiosity??.5)*.1);
+    return{yaw:clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-.5,.5)*near+scan*(1-near),pitch:0,think:0};
   }
-  if(a.phase!=='browsing'||!a.browseAttention)return null;
+  if(!['browsing','welcome'].includes(a.phase)||!a.browseAttention)return null;
   const b=a.browseAttention,age=time-b.started,envelope=smooth(age/.8)*(1-smooth((age-b.duration+.8)/.8));
   return{yaw:Math.sin(age*.55)*b.scan*b.side*envelope,pitch:b.mode==='consider'?.09*envelope:0,think:b.mode==='consider'?envelope:0};
 }

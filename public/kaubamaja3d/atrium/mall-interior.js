@@ -30,6 +30,7 @@ import {buildFinishedWall,buildProductFrame,finishShopColumn} from './mall-shop-
 import {createProductLabels} from './mall-product-labels.js';
 import {buildWallBranding} from './mall-wall-branding.js';
 import {loadMallImage,yieldToBrowser} from './mall-media.js';
+import {createProductMedia} from './mall-product-media.js';
 
 const materials=new Map(),assets=new Map();
 const palette={stone:'#414e45',joint:'#344037',ivory:'#cfc5ac',cream:'#f4d8a1',ink:'#19352e',steel:'#596b62',brass:'#b5965d',wood:'#795938',walnut:'#483321',green:'#355b43',leaf:'#69885c',dark:'#10231e'};
@@ -44,9 +45,11 @@ function texture(draw,w=1024,h=256){const c=document.createElement('canvas');c.w
 function contain(ctx,img,x,y,w,h){const s=Math.min(w/img.width,h/img.height);ctx.drawImage(img,x+(w-img.width*s)/2,y+(h-img.height*s)/2,img.width*s,img.height*s);}
 
 export async function buildInterior(stage,layout,ledRest){
-  // Fetch appropriately sized photographs while the common architecture is
-  // being built. Each shop waits only for its own decoded pictures.
-  const media=new Map(layout.shops.map(s=>[s.id,Promise.all(s.status==='open'?(s.gallery||[]).map(f=>image(f.product.image,true)):[]).then(products=>({products}))]));
+  // Give each shop a turn before downloading the next photograph from a large
+  // gallery. The architecture never waits for a product image or its timeout.
+  const galleries=layout.shops.filter(s=>s.status==='open').map(s=>s.gallery||[]),frames=[];
+  for(let i=0;galleries.some(g=>i<g.length);i++)for(const g of galleries)if(g[i])frames.push(g[i]);
+  const media=createProductMedia(frames);let productsActive=false,lastProducts=-Infinity;
   const brand=await image('/kaubamaja3d/branding/poeruum.svg');prepareUpperNavigation(layout.upper);stage.clearArchitecture();
   const root=stage.staticRoot,batches=new Map(),geometries=new Map(),glazing=[],obj=new T.Object3D(),scope=new T.Matrix4();
   const shopFinishes=layout.shops.some(s=>s.status==='open')?shopMaterials(texture):null;
@@ -206,7 +209,7 @@ export async function buildInterior(stage,layout,ledRest){
   round(0,.072,ENTRANCE_Z,3.9,.07,2.15,'dark');for(let x=-1.8;x<1.9;x+=.16)box(x,.112,ENTRANCE_Z,.02,.008,1.94,'steel');
   for(const shop of layout.shops){
     shopScope=shop;scope.makeRotationY(shop.angle);scope.setPosition(shop.x,0,shop.z);owner=shop.id;
-    const d=shop.depth,open=shop.status==='open',profile=await media.get(shop.id);
+    const d=shop.depth,open=shop.status==='open';
     if(shop.corner){
       buildCornerShop(shop,{box,round,cyl,glassPanel,materials:shopFinishes,surface(kind,n){tag=kind;normal=n;}});
       for(const face of shopSignFaces(shop))buildShopSign(root,shop,face);
@@ -259,9 +262,11 @@ export async function buildInterior(stage,layout,ledRest){
     tag='shop-floor-join';normal=null;
     buildShopFloorJoin(shop,{box,material:open?shopFinishes.floor:'wood'});
     for(let i=0;open&&i<shop.gallery.length;i++){
-      const f=shop.gallery[i],img=profile.products[i];
+      const f=shop.gallery[i];
       normal=[Math.sin(f.localRotation),Math.cos(f.localRotation)];tag='wall';
-      const tex=texture((ctx,w,h)=>{
+      const tex=texture((ctx,w,h)=>{ctx.fillStyle='#f5f1e7';ctx.fillRect(0,0,w,h);},640,Math.round(640*f.height/f.width));
+      media.bind(f,img=>{
+        const canvas=tex.image,ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
         ctx.fillStyle='#f5f1e7';ctx.fillRect(0,0,w,h);
         const margin=w*Math.min(.085/f.width,.12);
         if(img)contain(ctx,img,margin,margin,w-2*margin,h-2*margin);
@@ -269,7 +274,8 @@ export async function buildInterior(stage,layout,ledRest){
           ctx.fillStyle='#566055';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='500 24px Archivo,Arial';
           ctx.fillText('Pilt lisamisel',w/2,h/2,w*.8);
         }
-      },640,Math.round(640*f.height/f.width));
+        tex.needsUpdate=true;
+      });
       buildProductFrame(f,{box,materials:shopFinishes});
       const print=picture(tex,f.localX,f.y,f.localZ,f.width,f.height,f.localRotation);
       print.name='Product photograph: '+f.product.id;print.userData.productId=f.product.id;
@@ -328,7 +334,19 @@ export async function buildInterior(stage,layout,ledRest){
   // Release full-size source photographs, including products later removed.
   assets.clear();
   await stage.prepareArchitecture();
-  return{refreshProducts(){if(productLabels.refresh())stage.invalidate({retain:true});},update(sim,dt,time=0){doors.update(sim,dt);infoMotion.update();glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update(dt);ceiling.update(dt);roofLed.update(dt);liftLed.update(dt);},setPlayback(active){facade.setPlayback(active);panorama.setPlayback(active);ceiling.setPlayback(active);roofLed.setPlayback(active);liftLed.setPlayback(active);},get facade(){return facade.state;},get panorama(){return panorama.state;},get liftLed(){return liftLed.state;},setLiftLed(settings){return liftLed.setSettings(settings);},get roofLed(){return roofLed.state;},setRoofLed(enabled){roofLed.setEnabled(enabled);},get ceiling(){return ceiling.state;},setCeiling(mode){ceiling.setMode(mode);},seekCeiling(seconds){ceiling.seek(seconds);},dispose(){doors.dispose();infoMotion.dispose();glow.dispose();totems.dispose();facade.dispose();panorama.dispose();ceiling.dispose();roofLed.dispose();liftLed.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;}};
+  return{
+    prepareProducts(){media.flush();},startProducts(){productsActive=true;},get productImages(){return media.state;},
+    get needsFrame(){return panorama.needsFrame;},
+    updateProducts(now){if(productsActive&&now-lastProducts>=.75&&media.flush()){lastProducts=now;stage.invalidate({retain:true,preserveMotion:true});}},
+    refreshProducts(){if(productLabels.refresh())stage.invalidate({retain:true});},
+    update(sim,dt,time=0){
+      doors.update(sim,dt);infoMotion.update();glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update(dt);ceiling.update(dt);roofLed.update(dt);liftLed.update(dt);
+    },
+    setPlayback(active){facade.setPlayback(active);panorama.setPlayback(active);ceiling.setPlayback(active);roofLed.setPlayback(active);liftLed.setPlayback(active);},
+    get facade(){return facade.state;},get panorama(){return panorama.state;},get liftLed(){return liftLed.state;},setLiftLed(settings){return liftLed.setSettings(settings);},get roofLed(){return roofLed.state;},setRoofLed(enabled){roofLed.setEnabled(enabled);},get ceiling(){return ceiling.state;},setCeiling(mode){ceiling.setMode(mode);},seekCeiling(seconds){ceiling.seek(seconds);},
+    dispose(){media.dispose();doors.dispose();infoMotion.dispose();glow.dispose();totems.dispose();facade.dispose();panorama.dispose();ceiling.dispose();roofLed.dispose();liftLed.dispose();cafe.dispose();lift.dispose();weather.dispose();landscape.dispose();},
+    get holiday(){return glow.state;},get totems(){return totems.state;},get cafe(){return cafe.state;},
+  };
 }
 
 function createEntranceAndGlazing(stage,glazing){

@@ -1,12 +1,17 @@
 # Kaubamaja jõuluteema arendus
 
-Arendusharu: `codex/christmas`. Eraldi Git worktree: `../Poeruum-christmas`.
-Alguspunkt: `main` commit `6cf03ac`.
+Teema kood on Poeruumi põhiharus. Algne haru `codex/christmas` on säilitatud,
+kuid lõpetatud töökoopia eemaldati 20.12.2026. Selle vajalikud kohalikud
+materjalid asuvad CODE all kaustas
+`Poeruum-arhiiv/2026-12-20/toomaterjalid/Poeruum-christmas/` ning kaks
+Gitti lisamata kampaaniafaili sama arhiivi `varad/joulukampaania/` all.
+Edasine kaubamaja arendus toimub `Poeruum-worktrees/kaubamaja/` all;
+vt [failide asukohad](poeruum-project-files.md).
 
 ## Käivitamine
 
 ```sh
-cd /Users/marektammets/Documents/CODE/Poeruum-christmas
+cd /Users/marektammets/Documents/CODE/Poeruum-worktrees/kaubamaja
 nvm use
 npm run dev:christmas
 ```

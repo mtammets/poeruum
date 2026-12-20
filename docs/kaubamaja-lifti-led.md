@@ -62,9 +62,7 @@ emulatsioonid, mitte füüsiliste seadmete jõudlusmõõtmised. Võrdluses oli
 väljalülitatud LED-i kiirus samas suurusjärgus. Veebi kontrolli tulemused ja
 pildid asuvad `output/lift-led/`.
 
-Pi allikas on `appzone/raspberry-pi/poeruum-kaubamaja/public/atrium`.
-Ühised uued moodulid kopeeritakse sinna eraldi; veebi ja Pi `mall.js` ning
-`mall-interior.js` erinevused tuleb säilitada. Pi avalik seadistus tuleb
-HTTPS-iga kaubamaja veebiserverist. Paigaldus ja CDP kontroll on kataloogis
-`appzone/raspberry-pi/poeruum-kaubamaja/output/lift-led-20261215/` ning jätavad
-Siiruse raadioprotsessi töötama.
+Raspberry pole enam kasutusel. Vana Pi lähtekood säilib Poeruumi kohalikus
+arhiivis `../../Poeruum-arhiiv/2026-12-20/raspberry-pi/poeruum-raspberry-pi/public/atrium/`; varasema
+paigalduse ja CDP kontrolli failid on sama arhiivi `output/lift-led-20261215/`
+kaustas. Praegust veebiversiooni arendatakse `public/kaubamaja3d/atrium/` all.

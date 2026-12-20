@@ -3,7 +3,7 @@ import {escalatorHeight,ESCALATOR_SPEED} from './mall-cafe-layout.js';
 import {PerspectiveCamera,OrthographicCamera,Vector3} from '../vendor/three.module.min.js';
 import {motionFraming} from './mall-framing.js';
 import {visualPosition} from './mall-leisure.js';
-import {walkingSpeed} from './mall-walking.js';
+import {walkingSpeed,walkingStep} from './mall-walking.js';
 const cameras=new Map(),point=new Vector3();
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 export function forecast(actor,seconds){
@@ -13,7 +13,20 @@ export function forecast(actor,seconds){
   const speed=walkingSpeed(actor);
   let x=actor.x,z=actor.z,left=seconds*speed,index=0;
   const path=actor.path||[];
-  for(const next of path){const distance=Math.hypot(next.x-x,next.z-z);if(distance>left){x+=(next.x-x)*left/distance;z+=(next.z-z)*left/distance;break;}x=next.x;z=next.z;left-=distance;index++;}
+  if(actor.walkVelocity===undefined||actor.phase==='lift_exit'){
+    for(const next of path){const distance=Math.hypot(next.x-x,next.z-z);if(distance>left){x+=(next.x-x)*left/distance;z+=(next.z-z)*left/distance;left=0;break;}x=next.x;z=next.z;left-=distance;index++;}
+  }else{
+    // Predict the same acceleration and destination braking as the walker.
+    // Staff and lift boarding retain their separately controlled motion.
+    const predicted={...actor,path:[...path]};let remaining=seconds;
+    while(remaining>0&&predicted.path.length){
+      const next=predicted.path[0],distance=Math.hypot(next.x-predicted.x,next.z-predicted.z);
+      if(distance<.025){predicted.path.shift();index++;continue;}
+      const dt=Math.min(.025,remaining),step=Math.min(distance,walkingStep(predicted,dt));
+      predicted.x+=(next.x-predicted.x)*step/distance;predicted.z+=(next.z-predicted.z)*step/distance;remaining-=dt;
+    }
+    x=predicted.x;z=predicted.z;left=remaining*speed;
+  }
   if(actor.cafeVisit&&path.length&&index===path.length&&left>0){
     const up=actor.phase==='to_cafe'&&Math.abs(x-6.1)<.25&&Math.abs(z-5.1)<.25;
     const down=actor.phase==='cafe_walk'&&actor.cafeVisit.mode==='exit'&&Math.abs(x-8.1)<.25&&Math.abs(z+9.1)<.25;

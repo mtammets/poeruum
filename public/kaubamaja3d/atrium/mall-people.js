@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {RoundedBoxGeometry} from '../vendor/RoundedBoxGeometry.js';
-import {gaitPhase,footPose} from './mall-gait.js';
+import {gaitPhase,gaitMotion,actorFootPose} from './mall-gait.js';
 import {visualPosition,visibleDevice} from './mall-leisure.js';
 import {workPose} from './mall-work.js';
 import {caretakerPose} from './mall-caretaker.js';
@@ -21,7 +21,7 @@ export function createPeople(scene,max=256){
     Object.values(meshes).forEach(m=>m.count=0);shadow.count=actors.length;
     function piece(key,x,y,z,sx,sy,sz,c,rx=0,rz=0){part.position.set(x,y,z);part.scale.set(sx,sy,sz);part.rotation.set(rx,0,rz);part.updateMatrix();matrix.multiplyMatrices(root.matrix,part.matrix);const m=meshes[key],i=m.count++;m.setMatrixAt(i,matrix);m.setColorAt(i,colorFor(c));}
     actors.forEach((a,index)=>{
-      const gait=gaitPhase(a),walk=a.moving?1:0,swing=Math.cos(gait)*.45*walk,working=a.phase==='working',bob=Math.sin(gait)**2*.022*walk;
+      const gait=gaitPhase(a),walk=gaitMotion(a),swing=Math.cos(gait)*.45*walk,working=a.phase==='working',bob=Math.sin(gait)**2*.022*walk;
       const floor=a.floorHeight??(a.inside?.148:a.z>10.6?.01:.065),sit=a.sit||0,device=visibleDevice(a,time),held=device?.amount||0,work=workPose(a,time),cleaning=caretakerPose(a,time);
       const position=visualPosition(a),drop=Math.max(0,floor-.1075*a.scale+.72*a.scale-(a.seat?.height??.52)-.12)*sit,staff=staffPose(a,time);
       root.position.set(position.x,floor-.1075*a.scale+bob-drop,position.z);root.rotation.set(0,a.angle,0);root.scale.setScalar(a.scale);root.updateMatrix();
@@ -36,7 +36,7 @@ export function createPeople(scene,max=256){
       head('ball',-.2,1.71+breath,.11,.11,.17,.1,hair);
       if(a.seed%3===0)head('ball',.23,1.75,-.12,.13,.15,.14,hair);
       for(const side of [-1,1]){
-        const foot=footPose(gait,side,a.scale,a.moving),lift=foot.lift-bob/a.scale;
+        const foot=actorFootPose(a,side),lift=foot.lift-bob/a.scale;
         const armSwing=-swing*side;
         const handZ=Math.sin(armSwing)*-.34;
         const leg=a.caretaker?'#334640':a.seed%2?'#475965':'#78614a',fz=mix(foot.z,.47,sit),fy=.2+lift+drop/a.scale;

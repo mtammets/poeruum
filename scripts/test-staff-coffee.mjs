@@ -10,7 +10,7 @@ import {visualPosition} from '../public/kaubamaja3d/atrium/mall-leisure.js';
 const plan=JSON.parse(await readFile(new URL('../public/kaubamaja3d/atrium/building-plan.json',import.meta.url)));
 const stores=Array.from({length:14},(_,i)=>({id:'s'+i,slug:['urgits','argentum-estonicum','kruk-kruk','moreamoreceramics'][i]||'store-'+i,status:'open',products:[]}));
 function setup(){const events=[],layout=makeBuildingLayout(plan,stores),sim=new MallSimulation(layout,e=>events.push(e)),staff=new MallStaff({lift:sim.lift,coffee:{firstBreak:1,drinkSeconds:32,breakSeconds:5}});staff.setLayout(layout);sim.ambientObstacles=[...staff.actors,staff.coffee.actor];return{sim,staff,events};}
-function step({sim,staff},seconds,check=()=>false){for(let i=0;i<seconds*30;i++){sim.advance(1/30,0);staff.advance(1/30,sim.people);if(check())return;}}
+function step({sim,staff,obstacles=[]},seconds,check=()=>false){for(let i=0;i<seconds*30;i++){sim.advance(1/30,0);staff.advance(1/30,sim.people,obstacles);if(check())return;}}
 test('one continuous cup journey uses the shared lift, drinking at the desk and both escalators without a visitor event',()=>{
  const env=setup(),{sim,staff,events}=env,c=staff.coffee,phases=new Set(),owners=new Set();let previous={...c.actor},cup={...c.state.cup.position};
  step(env,700,()=>{
@@ -56,9 +56,10 @@ test('the ambient coffee round completes alongside guests using the lift and esc
  assert.ok(c.cycles>0,JSON.stringify(c.state));assert.equal(returned.size,2);assert.ok(!sim.actors.has(c.actor.id));
 });
 test('a persistently blocked cafe postpones the break and the receptionist walks back to work',()=>{
- const env=setup(),{sim,staff}=env,c=staff.coffee,stamp=new Date(0).toISOString();c.nextAt=35;c.breakSeconds=300;
- sim.observe({server_time:stamp,stores,visitors:Array.from({length:4},(_,i)=>({id:'busy-'+i,store_id:null,entered_at:stamp,activity_at:stamp,seen_at:stamp})),events:[]});
- step(env,25);for(const a of sim.people)sim.cafe.visit(a,{via:'lift'});
+ const env=setup(),{staff}=env,c=staff.coffee;c.breakSeconds=300;
+ // Keep the pickup occupied explicitly; a moving crowd can clear it sooner
+ // when visitors have different paces and would no longer test cancellation.
+ env.obstacles=[{id:'occupied-pickup',...c.points.pickup,floorHeight:5.85,radius:.56}];
  step(env,600,()=>c.deferred===1&&c.phase==='idle');
- assert.equal(c.deferred,1);assert.equal(c.phase,'idle');assert.equal(c.cup.owner,'cafe');assert.equal(c.cup.fill,0);assert.ok(Math.abs(c.actor.floorHeight-.065)<1e-8);assert.equal(c.actor.coffeeAction.kind,'type');assert.ok(!c.barista.coffeeDuty);
+ assert.equal(c.deferred,1);assert.equal(c.cycles,0);assert.equal(c.phase,'idle');assert.equal(c.cup.owner,'cafe');assert.equal(c.cup.fill,0);assert.ok(Math.abs(c.actor.floorHeight-.065)<1e-8);assert.equal(c.actor.coffeeAction.kind,'type');assert.ok(!c.barista.coffeeDuty);
 });

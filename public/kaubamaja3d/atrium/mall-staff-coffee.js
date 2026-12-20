@@ -46,7 +46,7 @@ export class StaffCoffee{
  setLayout(layout){
   this.layout=layout;if(!layout.info||!layout.lift)return;
   this.points=coffeeLayout(layout.info);this.barista=this.staff.workers.find(a=>a.staff==='barista');this.barista.coffeeParticipant=true;
-  if(!this.actor){this.actor={...layout.info.attendant,...this.points.home,floorHeight:ground,staff:'reception',path:[],speed:1.12,phase:'staff_task',walked:0,moving:false,goal:this.points.home};this.action(this.actor,'type');}
+  if(!this.actor){this.actor={...layout.info.attendant,...this.points.home,floorHeight:ground,staff:'reception',path:[],speed:1.5,phase:'staff_task',walked:0,moving:false,goal:this.points.home};this.action(this.actor,'type');}
   layout.info.attendant=this.actor;layout.info.staffGate=this.gate;layout.info.coffee=this.cup;
   this.lift.registerStaff(this.actor,{walk:(a,p)=>this.walk(a,p),arrive:(a,floor)=>{
    if(floor===1){this.set('to_coffee');this.walk(a,this.points.pickup);this.barista.coffeeDuty=true;this.walk(this.barista,this.points.service);}

@@ -1,5 +1,5 @@
 import {cinematicTour,cinemaSequence} from './mall-cinema.js';
-const quietSeconds=12,prepareSeconds=5;
+const quietSeconds=3,prepareSeconds=5;
 const scenic=(shot,duration=24,zoom=1.07)=>({...shot,role:'scenery',duration,motion:{zoom,seconds:duration-2}});
 const lens=(angle,aspect)=>Math.atan(Math.tan(angle*Math.PI/360)*Math.min(1,(16/9)/aspect))*360/Math.PI;
 

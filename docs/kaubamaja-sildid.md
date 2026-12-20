@@ -38,7 +38,8 @@ ainult eraldatud kontrollbrauserisse ning live-andmeid ei kirjutata.
 Telefoni ja tahvli kontrollid kasutavad WebKiti seadmeprofiile, mitte
 füüsilisi seadmeid.
 
-Pi lähtekood asub `appzone/raspberry-pi/poeruum-kaubamaja/public/atrium`.
+Kasutusest eemaldatud Pi lähtekood säilib Poeruumi kohalikus arhiivis
+`../../Poeruum-arhiiv/2026-12-20/raspberry-pi/poeruum-raspberry-pi/public/atrium/`.
 Veebi `mall-interior.js` säilitab oma pildikvaliteedi, kaadrivahemälu ja
 ressursside teed. `mall-signs.js` erineb Pi versioonist Three.js-i imporditee
 poolest. Need muudatused ei vaja heliteenuse taaskäivitamist.

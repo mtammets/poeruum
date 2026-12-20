@@ -21,7 +21,10 @@ import DirectoryCampaignProvider from './DirectoryCampaignProvider'
 import KrukStoreCard from './themes/black-friday/KrukStoreCard'
 import KrukModelAd from './themes/black-friday/KrukModelAd'
 import useDirectoryPresentation from './useDirectoryPresentation'
+import DirectoryMallPoster from './DirectoryMallPoster'
+import DirectoryImage from './DirectoryImage'
 import './directoryMall.css'
+import './storeDirectoryDefault.css'
 
 const DirectoryMall = lazy(() => import('./DirectoryMall'))
 
@@ -82,7 +85,7 @@ const ProductCard = ({ store, product, index, placement = 'search' }: DirectoryP
   return <article className={`store-directory__product${placement === 'directory' ? ' store-directory__product--highlight' : ''}`}>
   <a href={getStoreDirectoryVisitUrl(store, product)} onClick={open} onAuxClick={(event) => { if (event.button === 1) open() }} aria-label={`${product.name} – ${store.name}`}>
     <div className="store-directory__product-media">
-      {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" decoding="async"
+      {product.imageUrl ? <DirectoryImage src={product.imageUrl} product alt=""
         onError={(event) => { event.currentTarget.style.visibility = 'hidden' }} /> : null}
       {product.stock === 0 ? <span className="store-directory__sold-out">Välja müüdud</span> : null}
     </div>
@@ -234,7 +237,7 @@ function StoreDirectory() {
 
   return <StoreDirectoryLayout campaignStore={campaignStore}>
     {theme === 'default' && presentation === null && <section className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />}
-    {showMall && <Suspense fallback={<section className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />}><DirectoryMall stores={stores} /></Suspense>}
+    {showMall && <Suspense fallback={<section className="directory-mall" aria-label="Kaubamaja" aria-busy="true"><DirectoryMallPoster /></section>}><DirectoryMall stores={stores} catalogReady={stores.length > 0 || status !== 'loading'} /></Suspense>}
     {theme === 'default' && presentation === 'standard' && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
       : <DirectoryHero products={heroProducts} />)}
 
@@ -246,6 +249,17 @@ function StoreDirectory() {
       </div>
     </div>}
 
+    {theme === 'default' && !isSearching && stores.length > 0 && <nav className="store-directory__brands" aria-label="Kauplused">
+      <ul>
+        {stores.map((store, index) => {
+          const open = () => trackDirectoryEvent({ event_name: 'store_click', store_id: store.id, placement: 'directory', position: index + 1 })
+          return <li key={store.id}>
+            <a className={store.name.length > 16 ? 'store-directory__brand--long' : undefined}
+              href={getStoreDirectoryVisitUrl(store)} onClick={open} onAuxClick={(event) => { if (event.button === 1) open() }}>{store.name}</a>
+          </li>
+        })}
+      </ul>
+    </nav>}
 
     {!isSearching && highlights.length > 0 && <section className="store-directory__highlights" aria-labelledby="directory-products-heading">
       <div className="store-directory__section-head"><div>

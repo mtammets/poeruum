@@ -486,13 +486,14 @@ const server = createServer(async (req, res) => {
           return await serveStaticVideo(req, res, file, fileStat)
         }
         const body = await readFile(file)
+        const revalidateAsset = url.pathname === '/admin-push-sw.js' || /^\/kaubamaja3d\/atrium\/(?:index\.html|entry\.js|mall-cinema-worker\.js)$/.test(url.pathname)
         return send(res, 200, req.method === 'HEAD' ? null : body, {
           'Content-Type': mime[path.extname(file)] || 'application/octet-stream',
           ...(url.pathname === '/kaubamaja3d/atrium/index.html' ? {
             'Content-Security-Policy': securityHeaders['Content-Security-Policy'].replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
             'X-Frame-Options': 'SAMEORIGIN', 'X-Robots-Tag': 'noindex',
           } : {}),
-          'Cache-Control': url.pathname === '/admin-push-sw.js' ? 'no-cache' : url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
+          'Cache-Control': revalidateAsset ? 'no-cache' : url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
         })
       }
     }

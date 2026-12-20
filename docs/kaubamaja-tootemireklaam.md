@@ -37,5 +37,6 @@ Andmed ja animatsioon on ühised; `mall-totems.js` säilitab veebiadapteri.
   mõlemad sõnumid, muutumatud tekstuurid/taustavahemälu ja täpsed GPU brändivärvid.
 - `TOTEM_PROFILE=phone` ja `TOTEM_PROFILE=tablet`: sama kontroll WebKitis vastava
   seadme mõõtudega. Need on brauseriprofiilid, mitte füüsilise telefoni jõudlustest.
-- Pi paigalduse varukoopia, kontrollsummad, kaadriajad ja kuvatõmmised salvestatakse
-  appzone projekti `output/totem-brand-20261215/` kausta.
+- Varasema Pi paigalduse varukoopia, kontrollsummad, kaadriajad ja kuvatõmmised
+  säilivad Poeruumi kohalikus arhiivis
+  `../../Poeruum-arhiiv/2026-12-20/raspberry-pi/poeruum-raspberry-pi/output/totem-brand-20261215/`.

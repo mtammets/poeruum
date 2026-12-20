@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {cinematicTour,cinemaPose,cinemaSources,cinemaSequence} from '../public/kaubamaja3d/atrium/mall-cinema.js';
+import {cinematicShot,cinematicTour,cinemaPose,cinemaSources,cinemaSequence} from '../public/kaubamaja3d/atrium/mall-cinema.js';
 import {makeLayout} from '../public/kaubamaja3d/atrium/mall-layout.js';
 const layout=n=>makeLayout(Array.from({length:n},(_,i)=>({id:'s'+i,status:'open',products:[]})));
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
@@ -7,10 +7,22 @@ test('idle film mixes scale, routes and details with short holds, including an e
  for(const n of[0,6,14,24])for(const aspect of[16/9,4/3,390/844,32/9]){
   const shots=cinematicTour(layout(n),aspect),kinds=new Set(shots.map(s=>s.cinema?.kind||s.shotType));
   assert.ok(shots.length>=18);assert.ok(kinds.size>=9);assert.equal(new Set(shots.map(s=>s.id)).size,shots.length);
-  assert.ok(shots.some(s=>s.duration<=6));assert.ok(shots.some(s=>s.duration>=10));
+  assert.ok(shots.some(s=>s.duration<=3));assert.ok(shots.some(s=>s.duration>=5));
   assert.ok(shots.filter(s=>s.id.startsWith('scenery:gallery:')).length<=1,'no three matching gallery views in a row');
-  for(const s of shots){assert.ok(s.duration>=5&&s.duration<=12);assert.ok(s.fov>20&&s.fov<100);if(s.storeId)assert.ok(s.id.startsWith('scenery:shop:'));assert.equal(s.productId,undefined);}
+  for(const s of shots){assert.ok(s.duration>=2.5&&s.duration<=5.5);assert.ok(s.fov>20&&s.fov<100);if(s.storeId)assert.ok(s.id.startsWith('scenery:shop:'));assert.equal(s.productId,undefined);}
  }
+});
+test('shorter edits retain the track centre and independent travel speed without replacing source images',()=>{
+ const base=cinematicShot({id:'paced',eye:[0,2,0],via:[1,2,-1],to:[2,2,-3],aim:[0,2,-6],endAim:[1,2,-6],duration:8});
+ const short={...base,duration:4},faster={...short,cinema:{...short.cinema,travelDuration:8/1.6}};
+ const speed=shot=>distance(cinemaPose(shot,shot.duration/2).eye,cinemaPose(shot,shot.duration/2+.1).eye)/.1;
+ for(const shot of[short,faster]){
+  assert.deepEqual(cinemaPose(shot,shot.duration/2),cinemaPose(base,base.duration/2));
+  assert.deepEqual(cinemaSources(shot),cinemaSources(base));
+  assert.ok(distance(cinemaPose(shot,shot.duration).eye,cinemaPose(shot,shot.duration+.25).eye)>.01);
+ }
+ assert.ok(Math.abs(speed(short)/speed(base)-1)<.001);
+ assert.ok(Math.abs(speed(faster)/speed(base)-1.6)<.001);
 });
 test('camera rides move in real metres, smoothly and within their authored path',()=>{
  for(const s of cinematicTour(layout(14))){

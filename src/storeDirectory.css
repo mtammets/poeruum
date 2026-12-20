@@ -23,6 +23,7 @@
 .store-directory__nav,
 .store-directory__hero,
 .store-directory__marquee,
+.store-directory__brands,
 .store-directory__highlights,
 .store-directory__stores,
 .store-directory__footer {
@@ -380,6 +381,47 @@
   font-size: .78rem;
   font-style: normal;
 }
+
+.store-directory__brands {
+  padding: clamp(2rem, 4vw, 3.5rem) 0;
+  border-bottom: 1px solid rgba(21, 37, 27, .16);
+}
+
+.store-directory__brands ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: center;
+  gap: 1.75rem clamp(2rem, 4vw, 4rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.store-directory__brands li {
+  display: flex;
+  min-width: 0;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+}
+.store-directory__brands a {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  color: #263d30;
+  font-family: Manrope, sans-serif;
+  font-size: clamp(1.25rem, 1.7vw, 1.75rem);
+  font-weight: 500;
+  letter-spacing: .12em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.store-directory__brands a:hover { color: #173d2b; text-decoration: underline; text-underline-offset: .25em; }
+.store-directory__brands a:focus-visible { outline: 2px solid #173d2b; outline-offset: 4px; border-radius: .15rem; }
 
 .store-directory__stores {
   padding-top: clamp(2.75rem, 4.5vw, 4rem);
@@ -773,6 +815,9 @@
 }
 
 @media (max-width: 48rem) {
+  .store-directory__brands ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1rem; }
+  .store-directory__brands a { font-size: 1.15rem; letter-spacing: .09em; }
+  .store-directory__brands .store-directory__brand--long { font-size: .85rem; letter-spacing: .04em; }
   .store-directory__section-head { align-items: stretch; flex-direction: column; gap: 1.5rem; }
   .store-directory__search { flex-basis: auto; }
   .store-directory__product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
@@ -856,6 +901,11 @@
 
   .store-directory__footer { align-items: flex-start; font-size: .78rem; }
   .store-directory__footer div { align-items: flex-end; flex-direction: column; gap: .85rem; }
+}
+
+@media (max-width: 22.5rem) {
+  .store-directory__brands ul { grid-template-columns: 1fr; gap: .75rem; }
+  .store-directory__brands .store-directory__brand--long { font-size: 1rem; }
 }
 
 @media (max-width: 22rem) {

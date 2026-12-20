@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { StoreDirectoryEntry } from '../shared/store-directory.mjs'
 import { ArrowUpRight } from './StoreDirectoryLayout'
+import DirectoryImage from './DirectoryImage'
 
 export default function StoreDirectoryCardContent({ store, index = 0, isExample = false, mediaActions }: {
   store: Pick<StoreDirectoryEntry, 'name' | 'description' | 'imageUrl' | 'logoUrl'>
@@ -11,12 +12,11 @@ export default function StoreDirectoryCardContent({ store, index = 0, isExample 
   const isInvitation = isExample && !store.imageUrl
   return <>
     <div className={`store-directory__media${isInvitation ? ' store-directory__media--invitation' : ''}`}>
-      {store.imageUrl ? <img
+      {store.imageUrl ? <DirectoryImage
         key={store.imageUrl}
         className="store-directory__cover"
         src={store.imageUrl}
         alt=""
-        loading={index < 2 ? 'eager' : 'lazy'}
         fetchPriority={index === 0 ? 'high' : 'auto'}
         decoding="async"
         onError={(event) => { event.currentTarget.style.visibility = 'hidden' }}

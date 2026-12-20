@@ -2,8 +2,8 @@ import {MallLift} from './mall-lift-simulation.js';
 import {UpperTours} from './mall-upper-simulation.js';
 import {route,walkable,clearPath,toWorld,toLocal} from './mall-layout.js';
 import {deviceType,loungeSeats,browsingWalkable,smooth,visualPosition} from './mall-leisure.js';
-import {initBrowsing,browseRandom,chooseBrowsingStop,beginBrowsingPause,foyerPoint,browsingRoute} from './mall-browsing.js';
-import {walkingSpeed,pedestrianBias} from './mall-walking.js';
+import {initBrowsing,browseRandom,chooseBrowsingStop,beginBrowsingPause,beginArrivalPause,foyerPoint,browsingRoute} from './mall-browsing.js';
+import {walkingStep,settleWalking,updateGait,pedestrianBias,pedestrianSpeed} from './mall-walking.js';
 import {workStation} from './mall-work.js';
 import {CafeVisits} from './mall-cafe-simulation.js';
 import {sameLevel} from './mall-cafe-layout.js';
@@ -61,8 +61,8 @@ export class MallSimulation{
         if(a.hadPresence&&!visitor.presence&&visitor.at<=a.lastAt)continue;
         const changed=visitor.storeId!==a.intent.storeId||visitor.product!==a.intent.product||!!visitor.support!==!!a.intent.support;
         a.until=visitor.until;a.intent=visitor;a.action=visitor.action;a.hadPresence||=!!visitor.presence;a.departed=false;a.device||=visitor.device;
-        if(changed&&!['entering','foyer','welcome','leaving'].includes(a.phase))this.sendToIntent(a);
-        if(a.phase==='leaving'&&(visitor.at>a.lastAt||visitor.presence)){a.phase='welcome';a.waitUntil=this.time+.4;a.path=[];a.screenExitComplete=false;a.screenExitAt=null;}
+        if(changed&&!['entering','leaving'].includes(a.phase))this.sendToIntent(a);
+        if(a.phase==='leaving'&&(visitor.at>a.lastAt||visitor.presence)){a.phase='welcome';a.waitUntil=this.time;a.path=[];a.screenExitComplete=false;a.screenExitAt=null;}
         a.lastAt=visitor.at;
       }else if(!this.waiting.get(visitor.id)?.presence||visitor.presence)this.waiting.set(visitor.id,visitor);
     }
@@ -133,10 +133,22 @@ export class MallSimulation{
       a.targetShop=null;a.focusProduct=null;this.wander(a);
     }
   }
+  arrive(a,actors){
+    if(!a.intent.storeId&&!a.intent.support&&!a.builder&&a.browseProfile.orientOnArrival){
+      const goal=foyerPoint(this.layout,a,actors);
+      if(goal){
+        const path=browsingRoute(this.layout,a,goal,null,false);
+        if(path.length){a.lookAt=goal.look;this.send(a,goal,'foyer',path);return;}
+      }
+    }
+    this.sendToIntent(a);
+  }
   advance(dt,wallNow){
     // Physics substeps prevent tunnelling even when a frame is delayed.
-    let remaining=Math.min(dt,.2);
+    const elapsed=Math.max(0,Math.min(dt,.2)),walked=new Map(this.people.map(a=>[a.id,a.walked||0]));
+    let remaining=elapsed;
     while(remaining>0){const step=Math.min(remaining,.025);this.step(step,wallNow);remaining-=step;}
+    if(elapsed>0)for(const a of this.actors.values())updateGait(a,(a.walked||0)-(walked.get(a.id)||0),elapsed);
   }
   step(dt,wallNow){
     this.time+=dt;
@@ -148,7 +160,7 @@ export class MallSimulation{
         const [id,v]=this.waiting.entries().next().value;this.waiting.delete(id);
         const seed=hash(id)%10000;
         const a={id,seed,browseStep:0,visitedStops:{},visitedZones:{},lastZone:null,lastRest:0,lastDevice:0,sit:0,seat:null,device:v.device||null,...start,angle:Math.PI,radius:.56,scale:1.42+(seed%3)*.035,moving:false,phase:'entering',path:[],
-          intent:v,until:v.until,lastAt:v.at,hadPresence:!!v.presence,action:v.action,builder:!!v.builder,waitUntil:0,blocked:0,walked:0,inside:false};
+          intent:v,until:v.until,lastAt:v.at,hadPresence:!!v.presence,action:v.action,builder:!!v.builder,waitUntil:0,blocked:0,walked:0,walkVelocity:0,gaitWeight:0,inside:false};
         initBrowsing(a,this.time);this.actors.set(id,a);this.send(a,{x:-.68,z:7.7},'entering');this.nextArrival=this.time+1.2+browseRandom(a)*1.6;
       }
     }
@@ -164,6 +176,7 @@ export class MallSimulation{
     const collisionActors=[...actors,...this.ambientObstacles];
     for(const a of actors){
       a.moving=false;
+      if(!a.path.length||a.transport||a.sit>0)settleWalking(a,dt);
       if(this.lift.step(a,dt,collisionActors)||this.upper.step(a,dt,collisionActors)||this.cafe.step(a,dt,collisionActors))continue;
       if(this.info.step(a))continue;
       if(a.phase==='settling'){
@@ -188,7 +201,7 @@ export class MallSimulation{
         if(dist(a,this.layout.exit)<.08)continue;
       }
       if(a.phase==='entering'&&a.z<8.4){
-        this.send(a,foyerPoint(this.layout,a,actors),'foyer');
+        this.arrive(a,collisionActors);
       }
       if(a.phase==='welcome'&&this.time>a.waitUntil)this.sendToIntent(a);
       if(a.phase==='route_wait'&&this.time>a.waitUntil)this.send(a,a.goal,a.resumePhase);
@@ -198,7 +211,8 @@ export class MallSimulation{
       }
       a.moving=false;
       if(!a.path.length){
-        if(a.phase==='entering'||a.phase==='foyer'){a.phase='welcome';a.waitUntil=this.time+.45+browseRandom(a)*2.5;}
+        if(a.phase==='entering'){this.arrive(a,collisionActors);}
+        else if(a.phase==='foyer'){a.phase='welcome';beginArrivalPause(a,this.time);}
         else if(a.phase==='to_shop'){a.phase=a.builder?'working':'in_store';if(a.builder)a.workStarted=this.time;a.waitUntil=this.time+8;this.onMoment({type:a.builder?'building':'inspect',actor:a,shop:a.targetShop});}
         else if(a.phase==='looking'){a.phase='browsing';beginBrowsingPause(a,this.time);}
         else if(a.phase==='to_seat'){a.phase='settling';a.transitionAt=this.time;a.sit=0;}
@@ -220,12 +234,13 @@ export class MallSimulation{
       }
       let next=a.path[0],distance=dist(a,next);
       // Reaching a waypoint's tolerance must not cut across a nearby jamb.
-      if(distance<(a.path.length===1?(a.phase==='foyer'?.6:.02):.07)&&(a.path.length===1||clearPath(this.layout,a,a.path[1],a.radius))){a.path.shift();if(!a.path.length)continue;next=a.path[0];distance=dist(a,next);}
+      if(distance<(a.path.length===1?.025:.07)&&(a.path.length===1||clearPath(this.layout,a,a.path[1],a.radius))){a.path.shift();if(!a.path.length)continue;next=a.path[0];distance=dist(a,next);}
       // One broad-phase check per walker, rather than testing the whole mall
       // for every attempted sidestep. Include the seated body's displaced hip.
       const nearby=actors.filter(b=>b!==a&&sameLevel(a,b)&&this.actors.has(b.id)&&
         (Math.abs(b.x-a.x)<4+a.radius+b.radius&&Math.abs(b.z-a.z)<4+a.radius+b.radius||b.sit>0&&b.seat&&Math.abs(b.seat.hip.x-a.x)<4+a.radius+b.radius&&Math.abs(b.seat.hip.z-a.z)<4+a.radius+b.radius));
-      const heading=Math.atan2(next.x-a.x,next.z-a.z),speed=walkingSpeed(a),length=Math.min(distance,speed*dt),bias=pedestrianBias(a,nearby,heading,dt)*Math.min(1,distance/1.5);
+      const heading=Math.atan2(next.x-a.x,next.z-a.z),bias=pedestrianBias(a,nearby,heading,dt)*Math.min(1,distance/1.5);
+      const pace=pedestrianSpeed(a,[...nearby,...this.ambientObstacles],heading+bias),length=Math.min(distance,walkingStep(a,dt,undefined,pace));
       let moved=false;
       for(const offset of [bias,0,.38,-.38,.75,-.75,1.1,-1.1,1.5,-1.5]){
         const angle=heading+offset,nx=a.x+Math.sin(angle)*length,nz=a.z+Math.cos(angle)*length;
@@ -241,7 +256,7 @@ export class MallSimulation{
         if(a.phase==='to_shop'&&!a.inside&&a.targetShop&&!contained(a.targetShop,before)&&contained(a.targetShop,a)){a.inside=a.targetShop.id;this.onMoment({type:'enter_shop',actor:a,shop:a.targetShop});}
         break;
       }
-      if(!moved){a.blocked+=dt;if(a.phase==='foyer'&&a.blocked>2){a.path=[];a.phase='welcome';a.waitUntil=this.time+.3+browseRandom(a);}
+      if(!moved){a.walkVelocity=0;a.blocked+=dt;if(a.phase==='foyer'&&a.blocked>2){this.sendToIntent(a);}
         else if(a.blocked>4&&a.targetShop&&a.phase==='to_shop')this.sendToIntent(a);
         else if(a.blocked>5&&!a.intent.storeId&&['looking','to_seat'].includes(a.phase)){a.seat=null;this.wander(a);}}
     }

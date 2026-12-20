@@ -1,8 +1,11 @@
 # Musta reede kujunduse arendus
 
-Branch: `codex/black-friday`. Eraldi Git worktree: `../Poeruum-black-friday`.
-Alguspunkt on `main`-i commit `b512dbd`; põhikausta commit'imata muudatused
-ei kuulu sellesse töökataloogi.
+Teema kood on Poeruumi põhiharus. Algne haru `codex/black-friday` on säilitatud,
+kuid lõpetatud töökoopia eemaldati 20.12.2026. Selle vajalikud kohalikud
+materjalid asuvad CODE all kaustas
+`Poeruum-arhiiv/2026-12-20/toomaterjalid/Poeruum-black-friday/`.
+Edasine kaubamaja arendus toimub `Poeruum-worktrees/kaubamaja/` all;
+vt [failide asukohad](poeruum-project-files.md).
 
 ## Käivitamine
 
@@ -10,7 +13,7 @@ Kasuta Node.js 22 (nvm-i korral `nvm use 22`). Sõltuvused paigalda esimesel kor
 käsuga `npm ci`.
 
 ```sh
-cd ../Poeruum-black-friday
+cd /Users/marektammets/Documents/CODE/Poeruum-worktrees/kaubamaja
 npm run dev:black-friday
 ```
 

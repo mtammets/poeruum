@@ -38,7 +38,7 @@ export class MallStaff{
   constructor({canRelocate=()=>true,lift=null,coffee={}}={}){
     this.time=0;this.canRelocate=canRelocate;
     this.workers=['barista','floor','gallery'].map((role,i)=>({id:'ambient:'+role,staff:role,seed:[263,318,477][i],scale:1.4,radius:.56,
-      floorHeight:role==='floor'?.065:CAFE_FLOOR,angle:0,walked:0,moving:false,phase:'staff_task',path:[],jobIndex:0,completed:0,blocked:0,progressAt:0,speed:[1.08,1.12,1.02][i]}));
+      floorHeight:role==='floor'?.065:CAFE_FLOOR,angle:0,walked:0,moving:false,phase:'staff_task',path:[],jobIndex:0,completed:0,blocked:0,progressAt:0,speed:[1.25,1.8,1.45][i]}));
     this.coffee=lift?new StaffCoffee(this,lift,coffee):null;
   }
   free(a,x,z){return a.staff==='floor'?browsingWalkable(this.layout,x,z,a.radius):upperWalkable(this.layout.upper,x,z,a.radius);}

@@ -3,16 +3,33 @@ import {interiorPanoramaLayout} from './interior-panorama-layout.js';
 import {exteriorLedView} from './mall-led-view.js';
 import {INTERIOR_SHOW_SECONDS,INTERIOR_SHOW_VERSION,interiorShowFrame,interiorShowZones} from './interior-show-program.js';
 import {createInteriorShowMaterial} from './interior-show-material.js';
-import {loadArtworkTexture} from './mall-media.js';
+import {loadArtworkTexture,warmSceneTextures} from './mall-media.js';
 
-export async function createInteriorPanorama(stage,layout,ledRest){
+export function createInteriorPanorama(stage,layout,ledRest){
+ let screen=null,disposed=false,active=true,failed=false,needsFrame=false;
+ // The decorative screens can start after the building is already visible.
+ // A slow artwork download must not hold the opening camera behind a curtain.
+ void buildInteriorPanorama(stage,layout,ledRest).then(value=>{
+  if(disposed)value.dispose();else{screen=value;screen.setPlayback(active);needsFrame=true;}
+ }).catch(()=>{failed=true;});
+ return{
+  update(dt){screen?.update(dt);needsFrame=false;},setPlayback(value){active=!!value;screen?.setPlayback(active);},get needsFrame(){return needsFrame;},
+  get state(){return screen?.state??{source:INTERIOR_SHOW_VERSION,failed,ready:false,visible:false,playing:false,videoDecoders:0};},
+  dispose(){disposed=true;screen?.dispose();},
+ };
+}
+
+async function buildInteriorPanorama(stage,layout,ledRest){
  const displayLevel=ledRest?.displayLevel??{value:1},plan=interiorPanoramaLayout(layout.upperLevel),zones=interiorShowZones(plan);
  const base=new URL(`./media/${INTERIOR_SHOW_VERSION}/`,import.meta.url),maps={};
  let metadata,failed=false;
  try{
   const response=await fetch(new URL('layout.json',base));if(!response.ok)throw Error('Interior artwork layout unavailable');metadata=await response.json();
+  const scale=stage.quality?.artworkScale??1,small=scale<=.5;
   const results=await Promise.allSettled(['rooms','detail','city','invitation','labels','logo'].map(async name=>{
-   maps[name]=await loadArtworkTexture(new URL(`${name}.png`,base).href,stage.quality?.artworkScale??1);
+   // Download the device-sized artwork, instead of resizing a full-size PNG
+   // after it has already crossed the network.
+   maps[name]=await loadArtworkTexture(new URL(`${name}${small?'-small':''}.webp`,base).href,small?scale*2:scale,{bitmap:small});
   }));
   if(results.some(result=>result.status==='rejected'))throw Error('Interior artwork unavailable');
  }catch{
@@ -30,7 +47,13 @@ export async function createInteriorPanorama(stage,layout,ledRest){
  }
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));geometry.setAttribute('wall',new T.Float32BufferAttribute(walls,4));geometry.computeBoundingSphere();
  const material=createInteriorShowMaterial(metadata,maps,displayLevel),mesh=new T.Mesh(geometry,material);
- mesh.name='Interior panoramic LED';mesh.renderOrder=4;mesh.visible=false;stage.life.add(mesh);
+ mesh.name='Interior panoramic LED';mesh.renderOrder=4;
+ // Upload and compile off screen before adding the finished display. This
+ // avoids a synchronous shader/texture stall during a camera movement.
+ const warmup=new T.Scene();warmup.add(mesh);
+ try{await warmSceneTextures(stage.renderer,warmup);await stage.renderer.compileAsync(warmup,stage.camera);}
+ catch{for(const texture of Object.values(maps))texture.dispose();material.dispose();geometry.dispose();throw Error('Interior display unavailable');}
+ warmup.remove(mesh);mesh.visible=false;stage.life.add(mesh);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)'),matrix=new T.Matrix4(),frustum=new T.Frustum();
  let active=true,visible=false,elapsed=0,ended=false,disposed=false,playing=false,updates=0,cycle=0,last=performance.now();
  function update(dt){

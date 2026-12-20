@@ -1,7 +1,9 @@
+Failiteed on Poeruumi kaubamaja töökausta suhtes (CODE/Poeruum-worktrees/kaubamaja).
+
 Mode: built-in image_gen
 Final export: 1200 × 628 px
 References:
-/Users/marektammets/Documents/CODE/Poeruum-black-friday/public/images/campaigns/kruk-cap-cutout-v1.webp
+public/images/campaigns/kruk-cap-cutout-v1.webp
 
 Use case: product-mockup. A premium photoreal text-free marketing image for responsive Google Display ads. Wide landscape EXACT aspect ratio 1200:628 (1.91:1), at least 1800 pixels wide.
 Reference 1: the actual black mesh trucker cap. Preserve the exact shape, proportions, seams, visor and white embroidered two-woodpecker logo with two red crowns. One cap only, no people.

@@ -82,7 +82,11 @@ window.__radioRoomCamera=async room=>{manual=true;const shot=room==='shop'?insid
     assert.equal(requests.filter(path => path.startsWith('/api/mall/radio/audio/')).length, 0, 'No audio bytes before a deliberate gesture')
     assert.equal(await page.locator('audio[data-radio-active=true]').evaluate(audio => audio.paused && !audio.getAttribute('src')), true)
     assert.equal(await page.evaluate(() => window.__roomContexts.length), 0, 'No room processor before the gesture')
-    const press = async control => profile.context.hasTouch ? control.tap({ position: { x: 25, y: 25 } }) : control.click({ position: { x: 25, y: 25 } })
+    const press = async control => {
+      if (profile.context.hasTouch) return control.tap({ position: { x: 25, y: 25 } })
+      await mall.hover()
+      return control.click({ position: { x: 25, y: 25 } })
+    }
     await press(sound)
     await page.waitForFunction(() => { const audio = document.querySelector('audio[data-radio-active=true]'); return !audio.paused && audio.readyState >= 2 && audio.currentTime > .1 }, undefined, { timeout: 45000 })
     await page.waitForFunction(() => {

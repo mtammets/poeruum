@@ -41,7 +41,8 @@ Korratav brauserikontroll: `node scripts/check-mall-lift.mjs`. Testikülastajad
 luuakse ainult kontrollbrauseris. Neid ei saadeta analüütikasse ega live API-sse.
 Automaattestid: `npm run test:mall-lift` ja `npm run test:mall-building`.
 
-Pi lähtekood asub `appzone/raspberry-pi/poeruum-kaubamaja/public/atrium`.
+Kasutusest eemaldatud Pi lähtekood säilib Poeruumi kohalikus arhiivis
+`../../Poeruum-arhiiv/2026-12-20/raspberry-pi/poeruum-raspberry-pi/public/atrium/`.
 Veebi `mall-layout.js` säilitab fikseeritud majaplaani toe ning `mall.js` ja
 `mall-interior.js` säilitavad veebi andmeühenduse ja kvaliteedilahenduse.
 `mall-people.js` ja `mall-lift.js` kasutavad veebis Three.js-i suhtelist

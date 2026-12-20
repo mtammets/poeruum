@@ -1,9 +1,11 @@
+Failiteed on Poeruumi kaubamaja töökausta suhtes (CODE/Poeruum-worktrees/kaubamaja).
+
 Mode: built-in image_gen
 Final export: 1080 × 1080 px
 References:
-/Users/marektammets/Documents/CODE/Poeruum-black-friday/public/images/campaigns/kruk-cap-cutout-v1.webp
-/Users/marektammets/Documents/CODE/Poeruum-black-friday/output/musta-rahni-campaign-pack/kruk-logo.webp
-/Users/marektammets/Documents/CODE/Poeruum-black-friday/public/images/social/musta-rahni-paevad-facebook-cover-v1.png
+public/images/campaigns/kruk-cap-cutout-v1.webp
+../../Poeruum-arhiiv/2026-12-20/toomaterjalid/Poeruum-black-friday/output/musta-rahni-campaign-pack/kruk-logo.webp
+public/images/social/musta-rahni-paevad-facebook-cover-v1.png
 
 Use case: ads-marketing. Finished premium Krük-Krük cap advertisement, not a website mockup.
 Reference 1: actual product cutout, preserve the exact black mesh trucker cap shape, visor, seams and especially the white embroidered two-woodpecker logo with two red crowns. Do not invent a new emblem.

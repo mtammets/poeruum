@@ -1,8 +1,10 @@
+Failiteed on Poeruumi kaubamaja töökausta suhtes (CODE/Poeruum-worktrees/kaubamaja).
+
 Mode: built-in image_gen edit
 References:
 /Users/marektammets/.codex/generated_images/01a15e20-2a99-7ef0-9fc2-38cd8ebcc97c/exec-51614801-afb1-4f13-a717-0fda6038ad94.png
-/Users/marektammets/Documents/CODE/Poeruum-black-friday/public/images/campaigns/kruk-cap-cutout-v1.webp
-/Users/marektammets/Documents/CODE/Poeruum-black-friday/output/musta-rahni-campaign-pack/kruk-logo.webp
+public/images/campaigns/kruk-cap-cutout-v1.webp
+../../Poeruum-arhiiv/2026-12-20/toomaterjalid/Poeruum-black-friday/output/musta-rahni-campaign-pack/kruk-logo.webp
 
 Use case: compositing. Edit target reference 1 is the finished 9:16 Story ad. Supporting reference 2 is the authoritative actual cap; reference 3 is the authoritative official logo.
 Make only a layout safety correction. Preserve the same image style, golden forest, burgundy sky, exact cap shape/embroidery and all existing wording and price. Keep exact 9:16 ratio.
