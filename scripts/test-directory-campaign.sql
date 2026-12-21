@@ -1,7 +1,10 @@
 \set ON_ERROR_STOP on
+-- Match PostgREST's mutation guard; run this script as supabase_admin.
+load 'safeupdate';
 begin;
 create function pg_temp.verify(ok boolean, message text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception '%', message; end if; end; $$;
+select pg_temp.verify(current_setting('safeupdate.enabled') = 'on', 'PostgREST safeupdate guard not enabled');
 insert into auth.users(id,aud,role,email,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('89000000-0000-4000-8000-000000000001','authenticated','authenticated','campaign-admin@example.invalid','{"role":"admin"}','{}',now(),now());
 
@@ -72,7 +75,7 @@ begin
   result := public.admin_set_directory_campaign('off',null,null,revision+2);
   perform pg_temp.verify(result->>'mode' = 'off', 'Manual stop failed');
   begin
-    update public.directory_campaign_settings set mode = 'on';
+    update public.directory_campaign_settings set mode = 'on' where id = 'black-friday';
     raise exception 'Direct mutation bypass accepted';
   exception when insufficient_privilege then null; end;
 end $$;
