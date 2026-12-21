@@ -14,7 +14,7 @@ Järgmised asukohad algavad kaustast `Documents/CODE/`.
 | `Poeruum-worktrees/kaubamaja/` | Kaubamaja, 3D-vaate ja muusikahalduse pooleliolev töö. Haru `codex/kaubamaja-veebivaade`. |
 | `Poeruum-worktrees/sisselogimine/` | Eraldi pooleliolev sisselogimisvaate töö. Haru `codex/sisselogimine`. |
 | `Poeruum-arhiiv/2026-12-20/` | Taastamisandmed, lõpetatud tööde kohalikud materjalid ja kasutuselt kõrvaldatud Pi projekt. |
-| `siirus-poeruum-web-radio/` | Siiruse eraldi rakenduse töökaust: muusikaprogramm ja helifailide teenindamine. |
+| `siirus-poeruum-web-radio/` | Siiruse eraldi rakenduse töökaust; Kaubamaja taustamuusika sellest enam ei sõltu. |
 | `appzone/` | Appzone'i ettevõtte koduleht. Poeruumi rakendust sealt ei käivitata. |
 
 Töökaustade käivitusjuhend on `Poeruum-worktrees/README.md`. Kaubamaja kohalik
@@ -38,8 +38,8 @@ ja hilisemad edasiarendused asuvad Poeruumi põhiharus.
 | Rakenduse vaated: kaubamaja, e-poed ja haldus | `src/` |
 | Kasutusel olev 3D-kaubamaja | `public/kaubamaja3d/` |
 | Veebiserver ja serveripoolsed ühendused | `server.mjs`, `shared/` |
-| Veebis kasutatav muusikahaldus | `src/AdminMallMusic.tsx` ja `tools/music-admin/` |
-| Muusikahalduse aktiivne seadistus ja järjekord | Renderi serverikeskkond ja Poeruumi `mall_music_admin_state` tabel |
+| Veebis kasutatav muusikahaldus | `src/AdminMallMusic.tsx` ja `src/data/mallMusic.json` |
+| Kaubamaja helifailid | `public/audio/kaubamaja/` |
 | Reklaamtulpade kujunduskavandid | `output/poeruum-totem-concepts/` |
 | Kaubamaja lehe kavandid | `output/poeruum-visualizations/` |
 | Arendus- ja kontrollijuhendid | `docs/` |
@@ -58,6 +58,6 @@ inventuur, failide kontrollsummad ja taastamisandmed asuvad sama kuupäeva
 arhiivi juures. Arhiiv on aktiivsetest rakendustest eraldi.
 
 Ühine kohalik Poeruumi seadistus jääb `Poeruum/.env` faili. Kaubamaja lisaseadistus
-asub `.env.local` failis. Muusikahalduse vana kohalik olek `.private/music-admin/` all on üleviimise varukoopia; aktiivset järjekorda hoiab serveri andmebaas.
+asub `.env.local` failis. Muusika esitusjärjekord asub lähtekoodis; serverivõtmeid see ei vaja.
 Need ning `output/` on Gitist eiratud. Arhiiv ja privaatne seadistus ei kuulu
 avalikku ehituspaketti. Korrastamine ei avalda veebiversiooni.

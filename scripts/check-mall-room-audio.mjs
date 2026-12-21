@@ -62,10 +62,10 @@ try {
   assert.ok(result.entrance.peak < result.atrium.peak, 'The separate entrance mix still works')
   assert.ok(result.bass.tone < result.presence.tone * .1 && result.treble.tone < result.presence.tone * .1, 'Music sounds like room speakers, with reduced bass and treble')
   assert.equal(result.muted.peak, 0, 'Mute silences the entire room, including reflections')
-  assert.equal(result.zeroVolume.peak, 0, 'Joining Siirus at zero volume stays completely silent')
-  assert.ok(Math.abs(result.halfVolume.tone / result.presence.tone - .25) < .02, 'Siirus volume applies once to the whole graph')
+  assert.equal(result.zeroVolume.peak, 0, 'Starting playback at zero volume stays completely silent')
+  assert.ok(Math.abs(result.halfVolume.tone / result.presence.tone - .25) < .02, 'Playback volume applies once to the whole graph')
   assert.ok(Object.values(result).every(r => r.peak < 1), 'No output clips')
   await mkdir('output/mall-campaign', { recursive: true })
   await writeFile('output/mall-campaign/audio-response.json', JSON.stringify(result, null, 2))
-  console.log('Room audio: consistent indoor sound across camera cuts, real reflections, stereo, decay, speaker filtering, Siirus volume and silence verified.')
+  console.log('Room audio: consistent indoor sound across camera cuts, real reflections, stereo, decay, speaker filtering, playback volume and silence verified.')
 } finally { await browser.close() }

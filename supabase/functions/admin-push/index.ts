@@ -30,7 +30,6 @@ Deno.serve(async (request) => {
       && (!preferences || typeof preferences.visits !== 'boolean' || typeof preferences.accounts !== 'boolean'
         || (preferences.directory !== undefined && typeof preferences.directory !== 'boolean')
         || (preferences.support !== undefined && typeof preferences.support !== 'boolean')
-        || (preferences.radioCosts !== undefined && typeof preferences.radioCosts !== 'boolean')
         || (preferences.revenue !== undefined && typeof preferences.revenue !== 'boolean'))) {
       return json({ error: 'Märguannete valikud on vigased.' }, 400)
     }
@@ -38,18 +37,17 @@ Deno.serve(async (request) => {
       ? { visits_enabled: preferences.visits, accounts_enabled: preferences.accounts,
         ...(preferences.directory !== undefined ? { directory_visits_enabled: preferences.directory } : {}),
         ...(preferences.support !== undefined ? { support_enabled: preferences.support } : {}),
-        ...(preferences.radioCosts !== undefined ? { radio_costs_enabled: preferences.radioCosts } : {}),
         ...(preferences.revenue !== undefined ? { revenue_enabled: preferences.revenue } : {}) } : {}
     const subscription = input.action === 'subscribe' ? parsePushSubscription(input.subscription) : null
     const endpoint = subscription?.endpoint ?? input.endpoint
     if (!validPushEndpoint(endpoint) || (input.action === 'subscribe' && !subscription)) return json({ error: 'Seadme märguannete andmed on vigased.' }, 400)
-    const { data: existing, error: readError } = await admin.from('admin_push_subscriptions').select('id, endpoint, p256dh, auth, visits_enabled, directory_visits_enabled, accounts_enabled, support_enabled, revenue_enabled, radio_costs_enabled').eq('endpoint', endpoint).eq('user_id', user.id).maybeSingle()
+    const { data: existing, error: readError } = await admin.from('admin_push_subscriptions').select('id, endpoint, p256dh, auth, visits_enabled, directory_visits_enabled, accounts_enabled, support_enabled, revenue_enabled').eq('endpoint', endpoint).eq('user_id', user.id).maybeSingle()
     if (readError) throw new Error('Subscription lookup failed')
-    const savedPreferences = { visits: existing?.visits_enabled ?? true, directory: existing?.directory_visits_enabled ?? true, accounts: existing?.accounts_enabled ?? true, support: existing?.support_enabled ?? true, revenue: existing?.revenue_enabled ?? true, radioCosts: existing?.radio_costs_enabled ?? true }
+    const savedPreferences = { visits: existing?.visits_enabled ?? true, directory: existing?.directory_visits_enabled ?? true, accounts: existing?.accounts_enabled ?? true, support: existing?.support_enabled ?? true, revenue: existing?.revenue_enabled ?? true }
     // Older open tabs omit newer categories; preserve their saved choices.
     const updatedPreferences = preferences ? { ...savedPreferences, visits: preferences.visits, accounts: preferences.accounts,
       directory: preferences.directory ?? savedPreferences.directory,
-      support: preferences.support ?? savedPreferences.support, revenue: preferences.revenue ?? savedPreferences.revenue, radioCosts: preferences.radioCosts ?? savedPreferences.radioCosts } : savedPreferences
+      support: preferences.support ?? savedPreferences.support, revenue: preferences.revenue ?? savedPreferences.revenue } : savedPreferences
     if (input.action === 'status') return json({ enabled: Boolean(existing), preferences: savedPreferences })
     if (input.action === 'preferences') {
       if (!existing) return json({ error: 'Luba esmalt selles seadmes märguanded.' }, 404)

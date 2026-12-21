@@ -1,6 +1,6 @@
 import { configuredLiftLedService, serveLiftLed } from './shared/mall-lift-led-server.mjs'
 import { createServer } from 'node:http'
-import { serveStaticVideo } from './shared/static-video.mjs'
+import { serveStaticMedia } from './shared/static-media.mjs'
 import { createReviewHandler, reviewBackend } from './previews/company-homepage/server.mjs'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
@@ -8,9 +8,6 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { normalizeClosedStore, renderClosedStoreDocument } from './shared/closed-storefront.mjs'
 import { configuredMallLiveService, serveMallLive, serveMallBuilding } from './shared/mall-live-server.mjs'
-import { configuredMallRadioService, serveMallRadio } from './shared/mall-radio-server.mjs'
-import { configuredMusicAdmin } from './tools/music-admin/production.mjs'
-import { configuredSiirusPlayer } from './tools/siirus-player/runner.mjs'
 import { getHoroscopeShareMetadata, getHoroscopeSharePath, getHoroscopeSignFromLocation } from './shared/horoscope-share.mjs'
 import { COMPANY_HOMEPAGE_HOST, COMPANY_HOMEPAGE_URL, COMPANY_HOMEPAGE_IMAGE, COMPANY_HOMEPAGE_PATH, companyHomepageMetadata, getCompanyHomepageStoreSlug, hasCompanyHomepage, isCompanyHomepagePath } from './shared/company-homepage.mjs'
 import { companyCopyDefaults, normalizeCompanyCopy } from './shared/company-homepage-copy.mjs'
@@ -43,9 +40,6 @@ const port = Number(process.env.PORT || 10000)
 const storeCache = new Map()
 const liftLed = configuredLiftLedService(process.env)
 const mallLive = configuredMallLiveService(process.env)
-const mallRadio = configuredMallRadioService(process.env)
-const musicAdmin = configuredMusicAdmin(process.env)
-const siirusPlayer = configuredSiirusPlayer(process.env)
 let storeDirectoryCache = { value: null, expires: 0 }
 
 const securityHeaders = {
@@ -451,7 +445,7 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url || '/', `https://${host}`)
     // Render probes a custom domain, so its root can be a database-backed shop.
     // Check this process and its built app without making other services a
-    // prerequisite for serving the mall, cached assets or the Siirus relay.
+    // prerequisite for serving the mall or its cached media.
     if (url.pathname === '/healthz') {
       const headers = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }
       if (!['GET', 'HEAD'].includes(req.method)) return send(res, 405, null, { ...headers, Allow: 'GET, HEAD' })
@@ -459,17 +453,9 @@ const server = createServer(async (req, res) => {
       return send(res, 200, req.method === 'HEAD' ? null : 'ok\n', headers)
     }
     if (url.pathname === '/muusika' || url.pathname === '/muusika/') return send(res, 302, null, { Location: '/admin/kaubamaja?view=music', 'Cache-Control': 'no-store' })
-    if (url.pathname === '/api/admin/music' || url.pathname.startsWith('/api/admin/music/')) {
-      for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
-      return await musicAdmin.handle(req, res, url.pathname)
-    }
     if (url.pathname === '/api/mall/lift-led') {
       for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
       return await serveLiftLed(req, res, liftLed)
-    }
-    if (url.pathname === '/api/mall/radio' || url.pathname.startsWith('/api/mall/radio/')) {
-      for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
-      return await serveMallRadio(req, res, mallRadio)
     }
     if (url.pathname === '/api/mall/live' || url.pathname === '/api/mall/building') {
       for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
@@ -499,9 +485,10 @@ const server = createServer(async (req, res) => {
     if (isStaticAsset && !url.pathname.endsWith('/') && file.startsWith(dist)) {
       const fileStat = await stat(file).catch(() => null)
       if (fileStat?.isFile()) {
-        if (/^\/kaubamaja3d\/atrium\/media\/(?:christmas-facade|poeruum-panorama)-v\d+\.mp4$/.test(url.pathname)) {
+        if (/^\/kaubamaja3d\/atrium\/media\/(?:christmas-facade|poeruum-panorama)-v\d+\.mp4$/.test(url.pathname)
+          || /^\/audio\/kaubamaja\/[a-z0-9-]+-[a-f0-9]{16}\.m4a$/.test(url.pathname)) {
           for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
-          return await serveStaticVideo(req, res, file, fileStat)
+          return await serveStaticMedia(req, res, file, fileStat, mime[path.extname(file)])
         }
         const body = await readFile(file)
         const revalidateAsset = url.pathname === '/admin-push-sw.js' || /^\/kaubamaja3d\/atrium\/(?:index\.html|entry\.js|mall-cinema-worker\.js)$/.test(url.pathname)
@@ -745,13 +732,12 @@ const server = createServer(async (req, res) => {
   }
 }).listen(port, '0.0.0.0', () => console.log(`Poeruum server kuulab pordil ${port}.`))
 
-// Flush cumulative telemetry and release private temporary files during a rolling deploy.
+// Drain active media responses during a rolling deploy.
 let stopping = false
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
   if (stopping) return
   stopping = true
   const deadline = setTimeout(() => process.exit(0), 12000); deadline.unref()
-  const playerClosing = siirusPlayer.close()
-  server.close(() => { void Promise.allSettled([mallRadio.close(), musicAdmin.close(), playerClosing]).finally(() => process.exit(0)) })
+  server.close(() => process.exit(0))
   server.closeIdleConnections()
 })

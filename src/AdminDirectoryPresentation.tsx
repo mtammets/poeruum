@@ -59,7 +59,7 @@ export default function AdminDirectoryPresentation() {
         <legend>Kaubamaja vaade</legend>
         {([
           ['standard', 'Tavavaade', 'Senine avaleht lugude ja tootevalikuga.'],
-          ['3d', '3D-kaubamaja', 'Live-vaade lehe ülaosas. Pildile vajutus käivitab Siiruse heli; ikoonist saab avada täisekraani.'],
+          ['3d', '3D-kaubamaja', 'Liikuv vaade lehe ülaosas. Helinupust saab käivitada taustamuusika ja täisekraaninupust avada suure vaate.'],
         ] as const).map(([value, title, hint]) => <label key={value}>
           <input type="radio" name="directory-presentation" value={value} checked={view === value}
             onChange={() => { setView(value); setError(''); setNotice('') }} />

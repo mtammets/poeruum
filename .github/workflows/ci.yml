@@ -97,8 +97,8 @@ jobs:
         if: needs.scope.outputs.mode == 'full'
         run: npm run test:withdrawal-edge
 
-      - name: Mall radio caching, authorization and disconnects
-        run: npm run test:mall-radio
+      - name: Mall music assets, caching and ranges
+        run: npm run test:mall-music
 
       - name: Mall adaptive quality and GPU frame budget
         run: npm run test:mall-quality && npm run test:mall-building && npm run test:mall-lift && npm run test:mall-totems && npm run test:mall-facade && npm run test:mall-panorama && npm run test:mall-ceiling && npm run test:mall-lift-led
@@ -217,6 +217,10 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Install Chrome for AAC music playback
+        if: needs.scope.outputs.mode == 'full'
+        run: npx playwright install chrome
+
       - name: Run selected browser checks
         env:
           CI_MODE: ${{ needs.scope.outputs.mode }}
@@ -279,6 +283,9 @@ jobs:
 
       - name: Apply every migration from zero
         run: npx supabase db reset --local --no-seed
+
+      - name: Retired radio capabilities and preserved history
+        run: npm run test:mall-music-db
 
       - name: Lift LED admin and storage authorization
         run: psql postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres --file scripts/test-mall-lift-led.sql

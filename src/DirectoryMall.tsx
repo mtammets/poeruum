@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { StoreDirectoryEntry } from '../shared/store-directory.mjs'
 import type { MallActivity, MallBuilding } from '../shared/mall-live-server.mjs'
 import { publicMallCatalog } from './lib/directoryPresentation'
-import { DirectoryMallRadio } from './lib/directoryMallRadio'
+import { DirectoryMallMusic, type MallMusicStatus } from './lib/directoryMallMusic'
 import useSceneFullscreen from './themes/christmas/useChristmasFullscreen'
 import DirectoryMallPoster from './DirectoryMallPoster'
 import DirectoryMallLoading from './DirectoryMallLoading'
@@ -20,9 +20,9 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   const root = useRef<HTMLElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const media = useRef<HTMLAudioElement>(null)
-  const radio = useRef<DirectoryMallRadio | null>(null)
+  const music = useRef<DirectoryMallMusic | null>(null)
   const [soundEnabled, setSoundEnabled] = useState(false)
-  const [radioAvailable, setRadioAvailable] = useState(false)
+  const [musicStatus, setMusicStatus] = useState<MallMusicStatus>('off')
   const fullscreen = useSceneFullscreen(root)
   const [near, setNear] = useState(false)
   const [visible, setVisible] = useState(false)
@@ -97,15 +97,15 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
 
   useEffect(() => {
     if (!media.current) return
-    const sound = new DirectoryMallRadio(media.current, (enabled, available) => {
-      setSoundEnabled(enabled); setRadioAvailable(available)
+    const sound = new DirectoryMallMusic(media.current, (enabled, status) => {
+      setSoundEnabled(enabled); setMusicStatus(status)
     })
-    radio.current = sound
-    return () => { radio.current = null; sound.dispose() }
+    music.current = sound
+    return () => { music.current = null; sound.dispose() }
   }, [])
 
   useEffect(() => {
-    radio.current?.setVisible(visible && pageVisible && state === 'ready' && revealed && !paused)
+    music.current?.setVisible(visible && pageVisible && state === 'ready' && revealed && !paused)
   }, [visible, pageVisible, state, revealed, paused])
 
   useEffect(() => {
@@ -173,7 +173,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return
       if (event.data?.type === 'mall:request-catalog') send()
-      if (event.data?.type === 'mall:acoustics') radio.current?.setEnvironment(event.data.acoustics)
+      if (event.data?.type === 'mall:acoustics') music.current?.setEnvironment(event.data.acoustics)
       if (event.data?.type === 'mall:ready') setState('ready')
       if (event.data?.type === 'mall:error') setState('error')
     }
@@ -222,15 +222,16 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
         aria-label={paused ? 'Jätka kaubamaja vaadet' : 'Peata kaubamaja vaade'} onClick={togglePlayback}>
         {paused ? <PlayIcon /> : <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>}
       </button>
-      <button className="directory-mall__sound" type="button" disabled={state !== 'ready' || paused || (!radioAvailable && !soundEnabled)}
-        aria-label={!radioAvailable && !soundEnabled ? 'Kaubamaja heli pole saadaval' : soundEnabled ? 'Lülita kaubamaja heli välja' : 'Lülita kaubamaja heli sisse'} aria-pressed={soundEnabled}
-        onClick={() => radio.current?.toggle()}>
+      <button className="directory-mall__sound" type="button" disabled={state !== 'ready' || paused}
+        data-status={musicStatus} aria-label={musicStatus === 'error' ? 'Proovi kaubamaja muusikat uuesti' : soundEnabled ? 'Lülita kaubamaja heli välja' : 'Lülita kaubamaja heli sisse'} aria-pressed={soundEnabled}
+        onClick={() => music.current?.toggle()}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m11 5-6 4H2v6h3l6 4V5Z" />
-          {soundEnabled ? <path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /> : <path d="m16 9 6 6m0-6-6 6" />}
+          {musicStatus === 'playing' ? <path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /> : <path d="m16 9 6 6m0-6-6 6" />}
         </svg>
       </button>
       <span className="directory-mall__control-divider" aria-hidden="true" />
+      {(musicStatus === 'loading' || musicStatus === 'error') && <span className="directory-mall__sound-status" role="status">{musicStatus === 'loading' ? 'Muusika laadimine…' : 'Muusika ei käivitu. Proovi uuesti.'}</span>}
       <button ref={fullscreen.button} className="directory-mall__fullscreen" type="button" onClick={() => void fullscreen.toggle()}
         aria-label={fullscreen.expanded ? 'Välju kaubamaja täisekraanivaatest' : 'Ava kaubamaja täisekraanivaade'} aria-pressed={fullscreen.expanded}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

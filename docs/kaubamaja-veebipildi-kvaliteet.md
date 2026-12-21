@@ -67,7 +67,7 @@ npm run test:mall-building
 node scripts/check-mall-quality.mjs
 node scripts/check-mall-building.mjs
 npm run build
-node scripts/check-directory-mall-radio.mjs
+npm run check:mall-music
 ```
 
 Brauserikontrollide jaoks peab arendus töötama pordil 5177. Raadiokontroll

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "our-warmest-time-of-year",
+    "title": "Our Warmest Time of Year",
+    "src": "/audio/kaubamaja/our-warmest-time-of-year-6ac789d4441648c1.m4a",
+    "duration": 180.0359375,
+    "bytes": 5858913,
+    "sha256": "6ac789d4441648c11e118328f2e793613f569e43f1b151e0ff93aade13a06e29"
+  },
+  {
+    "id": "wintertime-serenade",
+    "title": "Wintertime Serenade",
+    "src": "/audio/kaubamaja/wintertime-serenade-cce7309f5c990854.m4a",
+    "duration": 180.0359375,
+    "bytes": 5850197,
+    "sha256": "cce7309f5c9908544888fd9b313c18a10549e5e71a8399c33bad7ceefee78fd1"
+  }
+]

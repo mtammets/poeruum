@@ -1,11 +1,11 @@
 import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 
-// Used only for versioned facade films. Safari requests byte ranges, and each
-// viewer can cache the file instead of downloading it on every loop or visit.
-export async function serveStaticVideo(req,res,file,info){
+// Versioned local films and music share range delivery and immutable caching.
+export async function serveStaticMedia(req,res,file,info,type='video/mp4'){
   const size=info.size,etag=`"${size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
-  res.setHeader('Content-Type','video/mp4');res.setHeader('Accept-Ranges','bytes');
+  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD'}).end();return;}
+  res.setHeader('Content-Type',type);res.setHeader('Accept-Ranges','bytes');
   res.setHeader('Cache-Control','public, max-age=31536000, immutable');res.setHeader('ETag',etag);
   res.setHeader('Last-Modified',info.mtime.toUTCString());
   if(req.headers['if-none-match']===etag){res.writeHead(304).end();return;}

@@ -327,40 +327,14 @@ kontrollib brauseris olemasoleva „Loe edasi” artikli avamist/sulgemist,
 horoskoopi ning sama teekonna säilimist eraldi artiklilehel ja tagasi tulles.
 Brauseripildid ja raport: `output/mall-reading/`.
 
-## Siiruse veebiraadio
+## Kaubamaja taustamuusika
 
-Poeruumi veebiraadio programm töötab Siiruse serveris. Playlist, valmis helifailid,
-teated ja nende ajastus asuvad Siiruses; Poeruum vahendab sama programmi brauserisse.
-Raspberry esitusinfot ei loeta ning Appzone'i teenust ei ole vaja käivitada.
-Ülesehitus ja kohalik seadistus: [Poeruumi muusikahaldus ja veebiraadio](poeruum-music.md).
+Kaks praegust lugu asuvad Poeruumi `public/audio/kaubamaja/` kaustas ning mängivad
+külastaja brauseris lõputu ringina. Siiruse ühendust ega serverimängijat pole vaja.
+Helinupp alustab esitust; paus ja peitmine säilitavad loo koha. Ruumikõla säilib.
+Esitusjärjekord ja eelkuulamine asuvad `/admin/kaubamaja?view=music` vaates.
 
-Muusikahaldus asub Poeruumi projektis `tools/music-admin/` ning avaneb Vite'i kaudu
-`http://kaubamaja.localhost:5177/muusika`. Haldus käivitub koos kaubamaja kohaliku
-serveriga. Privaatne seadistus ja tööjärjekord asuvad `.private/music-admin/` all.
-Haldus pole avalikus tootmisserveris lubatud. Testide üleslaadimine, eemaldamine ja
-taastamine kasutavad eraldatud testandmeid; päris playlisti kontrollitakse lugedes.
-
-`GET /api/mall/radio` jagab Siiruse olekupäringuid sekundilise vahemälu kaudu.
-Nähtav vaigistatud vaade küsib olekut iga 10 sekundi järel, kuulamise ajal iga
-sekundi järel. `GET/HEAD /api/mall/radio/audio/:id` vahendab lubatud heli koos
-baitvahemikega. Helifaili ei küsita enne helinupu vajutamist. Brauserile ei anta
-Siiruse kuulamisvõtit, haldusvõtit ega privaatse Storage'i aadressi.
-
-Kuulaja liitub Siiruse serveri jooksva esituskoha pealt. Muusikaüleminekud,
-teated, eelkõllid ning muusika peal olevad kõllid kasutavad sama programmi.
-Teate esitamine lõpeb tervikuna; lühike ühendustõrge ei käivita lugu uuesti.
-Peidetud vahelehel ja ekraanilt ära kerimisel heli peatub, tagasi tulles
-liitutakse värske esituskoha pealt. Õiguste kontrolli pikem tõrge sulgeb heli.
-
-Ruumikõla rakendab Poeruumi `mallRoomAudio.ts`: samasugune helitase ja kaja
-avatud poes ning aatriumis, sissepääsul eraldi kõla. Kaameravahetus ei taaskäivita
-muusikat. Brauseri puudutus lubab kõik püsivad helikanalid korraga; Web Audio
-töötlus säilitab nende eraldi helitugevused ka iOS-i WebKitis.
-
-Kontrollid: `npm run test:mall-radio`, `npm run check:music-admin`,
-`node scripts/check-mall-local-radio.mjs --soak`. Telefoni heli kontrollib
-`MALL_RADIO_BROWSER=webkit node scripts/check-mall-local-radio.mjs`.
-Brauserikatsed blokeerivad külastuste telemeetria.
+Ülesehitus ja kontrollid: [Kaubamaja taustamuusika](poeruum-music.md).
 
 ## Seadistus ja avaldamine
 

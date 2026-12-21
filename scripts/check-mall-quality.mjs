@@ -37,7 +37,6 @@ for (const p of profiles.filter(p => !process.argv[2] || p.name === process.argv
     await context.route('**/rest/v1/rpc/get_directory_campaign_v2', r => r.fulfill({ json: { theme: 'christmas', mode: 'off', revision: 0, serverNow: new Date().toISOString() } }))
     await context.route('**/functions/v1/**', r => r.fulfill({ json: { ok: true } }))
     await context.route('**/api/mall/live', r => r.fulfill({ json: { version: 1, state: 'live', observedAt: new Date().toISOString(), hall: crowdCount, stores: [] } }))
-    await context.route('**/api/mall/radio', r => r.fulfill({ json: { version: 1, state: 'unavailable', observedAt: null, serverNow: new Date().toISOString(), trackId: null, playbackId: null, position: 0, duration: 0, volume: 0 } }))
     await context.route('**/kaubamaja3d/atrium/mall.js', r => r.fulfill({ contentType: 'text/javascript', body: scene + hook }))
     const page = await context.newPage()
     page.on('pageerror', e => errors.push(e.message))

@@ -9,9 +9,7 @@ const settings = {
   entrance: { level: .065, cutoff: 2100, wet: .20, dry: .48 },
 }
 
-/** Same speaker filtering and four damped reflections as the Pi's radio/room-audio.js.
- * Own nodes only: no interception of AudioNode.prototype or changes to Siirus.
- */
+/** Indoor speaker filtering and four damped reflections, shared by every song. */
 export function createMallRoomGraph(context: BaseAudioContext) {
   const nodes: AudioNode[] = []
   const keep = <T extends AudioNode>(node: T): T => { nodes.push(node); return node }
@@ -66,7 +64,7 @@ export function createMallRoomGraph(context: BaseAudioContext) {
       const next = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0
       if (next === volume) return
       input.gain.cancelScheduledValues(context.currentTime)
-      // Joining a silent Siirus source must never briefly start at full volume.
+      // Initial volume must be applied before the first audible sample.
       if (volume === null || next === 0) input.gain.setValueAtTime(next, context.currentTime)
       else input.gain.setTargetAtTime(next, context.currentTime, .08)
       volume = next

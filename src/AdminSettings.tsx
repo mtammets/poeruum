@@ -18,7 +18,6 @@ export default function AdminSettings({ push }: { push: AdminPushFeedback }) {
         ['accounts', 'Uued kontod'],
         ['support', 'Uued tugipöördumised'],
         ['revenue', 'Teenustasude laekumised'],
-        ['radioCosts', 'Live-heli kuluhoiatused'],
       ] as const).map(([kind, label]) => <div className="admin-notification-settings__row" key={kind}>
         <span className={`admin-notification-settings__icon${push.enabled && push.preferences[kind] ? ' is-on' : ''}`} aria-hidden="true">
           <svg viewBox="0 0 24 24">{kind === 'visits' || kind === 'directory'

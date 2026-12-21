@@ -195,9 +195,3 @@ Deno.test('admin push API authenticates, scopes device operations to the owner a
     assert((await call({ action: 'config' })).status === 429, 'Rate limit ignored')
   } finally { globalThis.fetch = originalFetch; Deno.serve = originalServe; restore() }
 })
-
-Deno.test('cost warning uses the estimated USD amount and opens the cost report', () => {
-  const notice = pushNotice('radio_cost', 'cost-80', { amount_cents: 1600, currency: 'usd' })
-  assert(notice.title === 'Live-heli kuluhoiatus' && notice.body.includes('16,00') && notice.body.includes('hinnanguline'), 'Cost must be labelled as an estimate')
-  assert(notice.url === '/admin/kaubamaja?view=radio' && notice.tag === 'poeruum-cost-80', 'Wrong cost destination or retry identity')
-})

@@ -133,3 +133,6 @@
   .directory-mall:is(:fullscreen, [data-fullscreen='true']) { height: 100dvh; }
   .directory-mall__controls { bottom: max(14px, env(safe-area-inset-bottom)); }
 }
+
+.directory-mall__sound-status { max-width: 170px; font-size: 12px; line-height: 1.3; color: #fff; }
+@media (max-width: 600px) { .directory-mall__sound-status { max-width: 90px; font-size: 10px; } }

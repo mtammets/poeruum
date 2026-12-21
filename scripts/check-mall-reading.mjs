@@ -42,7 +42,6 @@ try{
   finish(){until(()=>simulation.people[0]?.phase==='in_store');return{reader:simulation.people[0].id,people:simulation.people.length,shop:simulation.people[0].targetShop.id,glError:stage.renderer.getContext().getError()};}};`;
   await context.route('**/kaubamaja3d/atrium/mall.js',r=>r.fulfill({contentType:'text/javascript',body:source+hook}));
   await context.route('**/api/mall/live',r=>r.fulfill({json:{version:1,state:'live',observedAt:new Date().toISOString(),hall:0,stores:[]}}));
-  await context.route('**/api/mall/radio',r=>r.fulfill({json:{version:1,state:'unavailable'}}));
   const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));
   await page.goto(origin+'/?theme=default&mall=3d',{waitUntil:'domcontentloaded'});
   await page.addStyleTag({content:'.directory-mall{height:850px!important;aspect-ratio:auto!important}'});

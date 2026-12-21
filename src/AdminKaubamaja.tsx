@@ -5,12 +5,11 @@ import AdminHomepageShowcase from './AdminHomepageShowcase'
 import AdminStories from './AdminStories'
 import AdminDirectoryCampaign from './AdminDirectoryCampaign'
 import AdminDirectoryPresentation from './AdminDirectoryPresentation'
-import AdminMallRadioUsage from './AdminMallRadioUsage'
 import AdminMallMusic from './AdminMallMusic'
 import AdminMallLiftLed from './AdminMallLiftLed'
 import './directoryAnalytics.css'
 
-const tabs = [['stats', 'Statistika'], ['order', 'Poodide järjekord'], ['homepage', 'Avalehe eelvaade'], ['stories', 'Poeruumi lood'], ['campaign', 'Kampaania'], ['presentation', 'Veebivaade'], ['lift', 'Lifti LED'], ['music', 'Muusika'], ['radio', 'Live-heli kulud']] as const
+const tabs = [['stats', 'Statistika'], ['order', 'Poodide järjekord'], ['homepage', 'Avalehe eelvaade'], ['stories', 'Poeruumi lood'], ['campaign', 'Kampaania'], ['presentation', 'Veebivaade'], ['lift', 'Lifti LED'], ['music', 'Muusika']] as const
 
 export default function AdminKaubamaja() {
   const requested = new URLSearchParams(window.location.search).get('view')
@@ -60,9 +59,6 @@ export default function AdminKaubamaja() {
     </div>
     <div id="directory-panel-music" role="tabpanel" aria-labelledby="directory-tab-music" hidden={tab !== 'music'}>
       {tab === 'music' && <AdminMallMusic />}
-    </div>
-    <div id="directory-panel-radio" role="tabpanel" aria-labelledby="directory-tab-radio" hidden={tab !== 'radio'}>
-      {visited.has('radio') && <AdminMallRadioUsage />}
     </div>
     <div id="directory-panel-lift" role="tabpanel" aria-labelledby="directory-tab-lift" hidden={tab !== 'lift'}>
       {visited.has('lift') && <AdminMallLiftLed />}

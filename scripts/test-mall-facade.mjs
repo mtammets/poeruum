@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {mkdtemp,writeFile,stat,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {serveStaticVideo} from '../shared/static-video.mjs';
+import {serveStaticMedia} from '../shared/static-media.mjs';
 import {facadeScreenBounds} from '../public/kaubamaja3d/atrium/facade-screen-layout.js';
 import {facadeShot} from '../public/kaubamaja3d/atrium/mall-scenery.js';
 import * as T from '../public/kaubamaja3d/vendor/three.module.min.js';
@@ -23,7 +23,7 @@ test('facade fills the upper glass height and fits narrow and wide cameras',()=>
 
 test('facade video supports cached, bounded byte-range delivery',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'mall-video-')),file=join(dir,'film.mp4'),bytes=Buffer.from('0123456789');await writeFile(file,bytes);const info=await stat(file);
- const server=createServer((req,res)=>void serveStaticVideo(req,res,file,info));await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/film.mp4`;
+ const server=createServer((req,res)=>void serveStaticMedia(req,res,file,info));await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/film.mp4`;
  try{
   const full=await fetch(url);assert.equal(full.status,200);assert.equal(await full.text(),'0123456789');assert.match(full.headers.get('cache-control'),/immutable/);
   const partial=await fetch(url,{headers:{Range:'bytes=2-5'}});assert.equal(partial.status,206);assert.equal(partial.headers.get('content-range'),'bytes 2-5/10');assert.equal(await partial.text(),'2345');

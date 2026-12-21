@@ -15,7 +15,6 @@ try{
   await context.route('**/rest/v1/rpc/get_directory_presentation',r=>r.fulfill({json:{view:'3d',revision:0}}));
   await context.route('**/functions/v1/**',r=>r.fulfill({json:{ok:true}}));
   await context.route('**/api/mall/live',r=>r.fulfill({json:{version:1,state:'live',observedAt:new Date().toISOString(),hall:0,stores:[]}}));
-  await context.route('**/api/mall/radio',r=>r.fulfill({json:{version:1,state:'unavailable',observedAt:null,serverNow:new Date().toISOString()}}));
   await context.route('**/kaubamaja3d/atrium/mall.js',r=>r.fulfill({contentType:'text/javascript',body:source+hook}));
   await context.route('**/kaubamaja3d/atrium/mall-facade-screen.js',r=>r.fulfill({contentType:'text/javascript',body:facade}));
   if(posterOnly){const image=await readFile(out+'/greeting-8.png');await context.route('**/media/christmas-facade-*.png',r=>r.fulfill({contentType:'image/png',body:image}));}

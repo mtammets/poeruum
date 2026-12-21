@@ -9,7 +9,7 @@ const out = 'output/lift-led'
 await mkdir(out, { recursive: true })
 const source = await readFile('public/kaubamaja3d/atrium/mall.js', 'utf8')
 // Test-only access. Synthetic visitors stay in this isolated browser and never
-// enter analytics, the public live feed, a Pi or a Siirus player.
+// enter analytics, the public live feed, an external player.
 const hook = `
 window.__liftAudit={
  async led(mode){return doors.setLiftLed({...((await import('./lift-led-settings.js')).DEFAULT_LIFT_LED),mode});},
@@ -43,7 +43,6 @@ for (const profile of profiles.filter(p => !process.argv[2] || process.argv[2] =
     await context.route('**/functions/v1/**', r => r.fulfill({ json: { ok: true } }))
     await context.route('**/api/mall/lift-led', r => r.fulfill({ json: { version:1,revision:0,mode:'visual',brandName:'Poeruum',message:'RUUM ON SINU',website:'POERUUM.EE',primary:'#265f43',accent:'#e5f25a',logoUrl:'' } }))
     await context.route('**/api/mall/live', r => r.fulfill({ json: { version: 1, state: 'live', observedAt: new Date().toISOString(), hall: 0, stores: [] } }))
-    await context.route('**/api/mall/radio', r => r.fulfill({ json: { version: 1, state: 'unavailable', observedAt: null, serverNow: new Date().toISOString() } }))
     await context.route('**/kaubamaja3d/atrium/mall.js', r => r.fulfill({ contentType: 'text/javascript', body: source + hook }))
     const page = await context.newPage(); page.on('pageerror', e => result.errors.push(e.message))
     await page.goto(`${origin}/?theme=default&mall=3d`)

@@ -37,11 +37,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.serviceworker },
   },
   {
-    files: ['public/closed-storefront.js', 'tools/music-admin/ui/app.js', 'tools/character-viewer/*.js'],
+    files: ['public/closed-storefront.js', 'tools/character-viewer/*.js'],
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['scripts/**/*.mjs', 'tools/music-admin/*.mjs', 'tools/character-viewer/*.mjs', 'shared/mall-live-server.mjs', 'shared/mall-lift-led-server.mjs', 'shared/mall-radio-server.mjs', 'shared/mall-radio-cache.mjs', 'shared/mall-radio-usage.mjs', 'previews/company-homepage/server.mjs', 'server.mjs', 'eslint.config.js', 'vite.config.ts', 'playwright*.config.ts'],
+    files: ['scripts/**/*.mjs', 'tools/character-viewer/*.mjs', 'shared/mall-live-server.mjs', 'shared/mall-lift-led-server.mjs', 'previews/company-homepage/server.mjs', 'server.mjs', 'eslint.config.js', 'vite.config.ts', 'playwright*.config.ts'],
     languageOptions: {
       globals: globals.node,
     },

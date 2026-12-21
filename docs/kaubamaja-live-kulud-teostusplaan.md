@@ -1,3 +1,5 @@
+> Ajalooline dokument. Siiruse raadiolahendus asendati iseseisva taustamuusikaga. Praegune ülesehitus: [Kaubamaja taustamuusika](poeruum-music.md).
+
 **Kaubamaja live-vaate koormuse ja kulude teostusplaan — 15.12.2026**
 
 Staatus: analüüs ja kavandatud tööd. Selle ülesande käigus loeti lähtekoodi,
