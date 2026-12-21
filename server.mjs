@@ -10,6 +10,7 @@ import { normalizeClosedStore, renderClosedStoreDocument } from './shared/closed
 import { configuredMallLiveService, serveMallLive, serveMallBuilding } from './shared/mall-live-server.mjs'
 import { configuredMallRadioService, serveMallRadio } from './shared/mall-radio-server.mjs'
 import { configuredMusicAdmin } from './tools/music-admin/production.mjs'
+import { configuredSiirusPlayer } from './tools/siirus-player/runner.mjs'
 import { getHoroscopeShareMetadata, getHoroscopeSharePath, getHoroscopeSignFromLocation } from './shared/horoscope-share.mjs'
 import { COMPANY_HOMEPAGE_HOST, COMPANY_HOMEPAGE_URL, COMPANY_HOMEPAGE_IMAGE, COMPANY_HOMEPAGE_PATH, companyHomepageMetadata, getCompanyHomepageStoreSlug, hasCompanyHomepage, isCompanyHomepagePath } from './shared/company-homepage.mjs'
 import { companyCopyDefaults, normalizeCompanyCopy } from './shared/company-homepage-copy.mjs'
@@ -44,6 +45,7 @@ const liftLed = configuredLiftLedService(process.env)
 const mallLive = configuredMallLiveService(process.env)
 const mallRadio = configuredMallRadioService(process.env)
 const musicAdmin = configuredMusicAdmin(process.env)
+const siirusPlayer = configuredSiirusPlayer(process.env)
 let storeDirectoryCache = { value: null, expires: 0 }
 
 const securityHeaders = {
@@ -740,6 +742,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
   if (stopping) return
   stopping = true
   const deadline = setTimeout(() => process.exit(0), 12000); deadline.unref()
-  server.close(() => { void Promise.allSettled([mallRadio.close(), musicAdmin.close()]).finally(() => process.exit(0)) })
+  const playerClosing = siirusPlayer.close()
+  server.close(() => { void Promise.allSettled([mallRadio.close(), musicAdmin.close(), playerClosing]).finally(() => process.exit(0)) })
   server.closeIdleConnections()
 })

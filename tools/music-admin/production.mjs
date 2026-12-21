@@ -32,8 +32,7 @@ export function productionMusicHandler({getManager,authorize,origins=['https://p
       const manager=await getManager(),route=pathname.slice(base.length);
       if(route==='/status'&&req.method==='GET'){json(res,{...await manager.status(),connectionError:manager.lastError??null});return true;}
       if(route==='/playlist'&&req.method==='PUT'){
-        const body=await readJson(req);
-        await manager.arrange(body.trackIds,body.options,body.revision);
+        throw new MusicError('Esitust ja järjekorda juhitakse Siiruses.',405);
       }else if(route==='/uploads'&&req.method==='POST'){
         if(uploads>=2)throw new MusicError('Üleslaadimine käib. Proovi hetke pärast uuesti.',429);
         let name;try{name=decodeURIComponent(req.headers['x-filename']??'');}catch{throw new MusicError('Failinimi ei sobi.',400);}

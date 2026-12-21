@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fixture} from './helpers/music-db.mjs';
 import {MusicManager} from '../tools/music-admin/manager.mjs';
-import {MusicError,musicTrack} from '../tools/music-admin/catalog.mjs';
+import {MusicError} from '../tools/music-admin/catalog.mjs';
 import {cloudMusicStore,guardedCatalog} from '../tools/music-admin/cloud-store.mjs';
 import {productionMusicHandler,adminMusicAuth} from '../tools/music-admin/production.mjs';
 
@@ -59,19 +59,6 @@ test('a failed staged download leaves a retryable job and releases its controlle
   assert.equal(instance.manager.controllers.size,0);
   assert.equal(f.saved.state.jobs[0].state,'failed');assert.equal(f.uploads.size,1);
 });
-test('ordering and playback settings validate the complete list and reject stale edits',async t=>{
-  const f=durableFixture(),instance=await f.create();t.after(()=>instance.close());const {manager}=instance;
-  const original=f.db.tables.playlists[0],track=structuredClone(f.db.tables.siirus_catalog_tracks[0]);track.id=randomUUID();
-  f.db.tables.siirus_catalog_tracks.push(track);original.playlist.tracks.push(musicTrack(track,f.db.tables.siirus_catalog_audio[0]));
-  for(const policy of f.db.tables.playback_device_music_policies)policy.track_ids.push(track.id);
-  const ids=[track.id,f.oldId],options={shuffle:false,repeat:true};
-  await manager.arrange(ids,options,'1');
-  assert.deepEqual(original.playlist.tracks.map(t=>t.providerTrackId),ids);assert.deepEqual(original.playback_options,options);
-  assert.ok(f.db.tables.playback_device_music_policies.every(p=>p.announcements_enabled));
-  await assert.rejects(manager.arrange(ids,options,'1'),{status:409});
-  await assert.rejects(manager.arrange([track.id,track.id],options,original.updated_at),{status:400});
-  await assert.rejects(manager.arrange([randomUUID(),f.oldId],options,original.updated_at),{status:400});
-});
 test('interrupted playlist policy change is repaired from the durable journal',async t=>{
   const f=durableFixture(),first=await f.create();t.after(()=>first.close());
   await first.store.saveJournal({playlistId:f.config.playlistId});
@@ -106,7 +93,11 @@ test('production API verifies server-side admin role before reads, writes and au
   let response=await fetch(base+'/status',{headers});assert.equal(response.status,200);assert.equal((await response.json()).tracks.length,1);
   response=await fetch(base+`/tracks/${f.oldId}/audio`,{headers});assert.equal(response.status,200);assert.equal(await response.text(),'audio');
   response=await fetch(base+`/tracks/${f.oldId}`,{method:'DELETE',headers:{Authorization:'Bearer seller'},body:'{"revision":"1"}'});assert.equal(response.status,403);
-  response=await fetch(base+'/playlist',{method:'PUT',headers,body:'null'});assert.equal(response.status,400);
+  const before = structuredClone(f.db.tables.playlists[0]);
+  response=await fetch(base+'/playlist',{method:'PUT',headers,body:JSON.stringify({revision:before.updated_at,trackIds:[f.oldId],options:{shuffle:false,repeat:false}})});
+  assert.equal(response.status,405);assert.deepEqual(f.db.tables.playlists[0],before,'Poeruum must not change Siirus playback settings');
+  response=await fetch(base+'/status',{headers});const status=await response.json();
+  assert.equal(status.studioUrl,`https://siirus.ee/studio/${f.config.venueId}/devices`);assert.equal(status.options,undefined);
   response=await fetch(base+`/tracks/${f.oldId}`,{method:'DELETE',headers,body:'{"revision":"old"}'});assert.equal(response.status,409);
   response=await fetch(base+`/tracks/${f.oldId}`,{method:'DELETE',headers,body:'{"revision":"1"}'});assert.equal(response.status,200);
   response=await fetch(base+`/tracks/${f.oldId}/restore`,{method:'POST',headers});assert.equal(response.status,200);

@@ -2,9 +2,15 @@
 
 Muusikahaldus asub Poeruumi adminis: **Kaubamaja → Muusika**,
 `/admin/kaubamaja?view=music`. `/muusika` suunab samasse vaatesse.
-Administraator saab lugusid lisada, eelkuulata, eemaldada, taastada ning
-järjestada. Juhuslik järjekord ja kordamine salvestatakse Siiruse playlisti.
-Järjestamise nupud on lubatud, kui juhuslik järjekord on välja lülitatud.
+Administraator saab oma helifaile Siiruse kaubamaja playlisti lisada, eemaldada
+ja taastada. „Ava Siirus” viib õige asukoha Stuudiosse, kus juhitakse esitust,
+järjekorda, üleminekuid ja teateid. Poeruumi lehel neid seadeid ei muudeta;
+varasem `PUT /api/admin/music/playlist` tagastab 405.
+
+Rea kuulamisnupp kontrollib üht helifaili ainult administraatori brauseris.
+Faili lõpp lõpetab eelkuulamise; järgmise loo valimise ega korduse loogikat siin
+pole. Paus säilitab selle faili koha. Valmis üleslaadimisi ei näidata loendi all
+uuesti; „Lisamisel” sisaldab pooleliolevaid ja ebaõnnestunud töid.
 
 ## Vastutus
 
@@ -15,7 +21,8 @@ Järjestamise nupud on lubatud, kui juhuslik järjekord on välja lülitatud.
 | Playlisti muutmine ja helitöötluse jälgimine | `tools/music-admin/manager.mjs` |
 | Tööde järjekord, taastamisloend ja muudatuste taastamine | Poeruumi `mall_music_admin_state` tabel |
 | Algfailid, töötlus, valmis heli, playlist, õigused, teated | Siirus |
-| Ühine esitusajakava ja selle kell | Siiruse `PoeruumProgramme` |
+| Esitus, järjekord ja juhtimine | Siiruse olemasolev Mängija (`PlayerApp`) |
+| Siiruse mängija brauseri käitamine | `tools/siirus-player/runner.mjs`, olemasolev Poeruumi server |
 | Heli vahendamine ja vahemälu | `shared/mall-radio-server.mjs` |
 | Brauseri esitus ja ruumikõla | `src/lib/directoryMallRadio.ts` |
 
@@ -68,15 +75,61 @@ profiilide õigusi iga muudatuse eel.
 
 Loo lisamine ootab Siiruse helitöötluse lõppu. Eemaldamine muudab playlisti
 ja lubatud lugude hulka; algset kataloogikirjet ega valmis heli ei kustutata.
-Playlisti, järjekorra või esituse seadete muutus loob Siiruses uue ajakava;
-see võib muuta ka parajasti mängivat lugu. Kõik kuulajad saavad sama ajakava.
-Tavaline serveri taaskäivitus taastab esituse ühise kella järgi.
-Puuduvad õigused, tühi playlist või Siiruse kättesaamatus ei käivita
-asendusmuusikat. Appzone'i, Raspberryt ega kasutaja arvutit ei ole vaja.
+Avalik raadio järgib Siiruse mängija kinnitatud `playback_device_live` olekut.
+Stuudio paus, jätkamine, loovahetus ja helitugevus jõuavad kuulajani sama mängija
+kaudu. Üleslaadimine ei käivita uut serverikella ega muuda esitusseadeid.
+Kaubamaja külastaja helinupp mõjutab ainult tema enda kuulamist.
+
+Siiruse Mängija peab töötama ja edastama värsket olekut. Üle 15 sekundi aegunud
+olek, puuduvad õigused või tühi lubatud playlist ei käivita asendusmuusikat.
+Poeruumi ühendus ei arvuta playlisti salvestusajast iseseisvat esitusjärjekorda.
+
+## Mängija olemasolevas pilveserveris
+
+Poeruumi senine `server.mjs` käivitab Siiruse päris `/player/:id` veebirakenduse
+taustal. Uut Renderi teenust, paketti ega püsiketast pole. Käivitaja ei vali
+lugusid ega saada esitusjuhtkäske: kõik need teeb Siiruse olemasolev Mängija.
+Linuxi brauser ja vajalikud teegid tulevad versiooniga lukustatud Chromiumi
+paketist; käivitamisel pole vaja süsteemipakette paigaldada.
+
+- `SIIRUS_PLAYER_ID`: olemasoleva „Poeruumi kaubamaja” mängija UUID.
+- `SIIRUS_PLAYER_URL`: `https://siirus.ee`.
+- `SIIRUS_PLAYER_PROVISIONING_KEY`: selle mängija privaatne registreerimisvõti.
+- Siiruse serveri `SIIRUS_HOSTED_PLAYER_ID`: sama UUID, et taastada viimase
+  esituse paus ja helitugevus enne mängija esimest olekuteadet.
+
+Võtme või ID puudumisel käivitaja ei tööta. Tavaline arendusserver ei käivita
+pilvemängijast teist koopiat. Kohalik eelvaade kuulab avalikku raadiot.
+Brauseri taaskäivitus kasutab säilinud sessiooni; uus server registreerib end
+olemasoleva ühekordse pileti kaudu. See asendab vana sessiooni atomaarse
+Siiruse toiminguga. Vana protsess sulgeb seejärel oma mängija ega võta juhtimist
+tagasi. Viimase esituse taastamine algab loo piirilt; paus ei muutu Play-käsuks.
+Pausil mängija jätkab olekuteateid. Puuduvad olekuteated või brauseri krahh
+käivitavad brauseri uuesti kasvava viivitusega; serveri sulgemine sulgeb ka mängija.
+
+`PLAYWRIGHT_BASE_URL=http://127.0.0.1:5181 node scripts/check-siirus-player.mjs`
+kontrollib sama käivitajat kohaliku Siiruse päris PlayerAppiga ja eraldatud
+testandmetega: ühendamine, järgmine lugu, loomulik loovahetus, helitugevus,
+paus, taastumine ja juhtimise üleandmine uuele serverile.
+
+## Kohalik eelvaade
+
+Kui Vite'i eelvaates puudub `MALL_RADIO_SOURCE_URL` ja raadio pole väärtusega
+`MALL_RADIO_ENABLED=false` välja lülitatud, vahendab arendusserver avalikku
+`https://kaubamaja.poeruum.ee/api/mall/radio` olekut ja heli. See kuulab sama raadiot
+kui külastajad ning ei vaja Siiruse serverivõtmeid. Vahendatakse ainult GET- ja
+HEAD-päringuid; kohalikud küpsised ja Authorization-päised eemaldatakse.
+Selgesõnaliselt seadistatud raadioallikas jääb eelisjärjekorda. Tootmisserveri
+allika- ja ligipääsukontrollid jäävad eraldi.
+
+Käivitusskriptid määravad `--config vite.config.ts`, et varasemast koostamisest
+jäänud ignoreeritud `vite.config.js` ei jätaks eelvaate API-sid käivitamata.
+Muusikahalduse server vajab endiselt eespool kirjeldatud administraatori seadistust;
+avaliku raadio eelvaade neid õigusi ei anna.
 
 ## Kontrollid
 
-- `npm run test:music-admin`: üleslaadimine, taastamine, järjekord, esitusseaded,
+- `npm run test:music-admin`: üleslaadimine, taastamine, Siiruse esitusseadete säilitamine,
   seansid, õigused, serveri taaskäivitus, kirjutamisõigus ja katkenud helivoog.
 - `npm run test:music-admin-db`: päris PostgreSQL eraldatud ajutises andmebaasis;
   ligipääs, kattuvad protsessid, aegumine, versioonid ja oleku säilimine.

@@ -11,11 +11,21 @@ export default defineConfig(({ mode }) => {
   const liftLed = configuredLiftLedService(env)
   const live = configuredMallLiveService(env, { localVisits: true })
   const radio = configuredMallRadioService(env)
+  const publicRadioPreview = !env.MALL_RADIO_SOURCE_URL && env.MALL_RADIO_ENABLED !== 'false'
   let music: ReturnType<typeof configuredMusicAdmin> | undefined
   return { server: { fs: { deny: [
     '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
     '**/mall-building-bindings.json', '**/.private/**',
-  ] } }, plugins: [react(), {
+  ] }, proxy: publicRadioPreview ? {
+    '/api/mall/radio': {
+      target: 'https://kaubamaja.poeruum.ee', changeOrigin: true, proxyTimeout: 20000,
+      configure(proxy) {
+        // The development preview listens to the same public radio as visitors.
+        // Local sessions and credentials must never accompany these requests.
+        proxy.on('proxyReq', request => { request.removeHeader('authorization'); request.removeHeader('cookie') })
+      },
+    },
+  } : undefined }, plugins: [react(), {
     name: 'mall-live',
     async closeBundle() { await music?.close(); await radio.close() },
     async configureServer(server) {
@@ -33,6 +43,7 @@ export default defineConfig(({ mode }) => {
         }
         if (path === '/api/mall/lift-led') { void serveLiftLed(req, res, liftLed).catch(next); return }
         if (path === '/api/mall/radio' || path?.startsWith('/api/mall/radio/')) {
+          if (publicRadioPreview && ['GET', 'HEAD'].includes(req.method || '')) { next(); return }
           void serveMallRadio(req, res, radio).catch(next); return
         }
         if (path !== '/api/mall/live' && path !== '/api/mall/building') { next(); return }

@@ -55,7 +55,7 @@ export class MusicManager{
     }else tracks=old.filter(t=>t.providerTrackId!==row.id);
     return this.writePlaylist(p,policies,tracks);
   }
-  async writePlaylist(p,policies,tracks,options){
+  async writePlaylist(p,policies,tracks){
     const ids=tracks.map(t=>t.providerTrackId),playlist={...p.playlist,tracks,generatedAt:new Date().toISOString()};
     // Descriptions generated from the previous songs must not describe a new set.
     for(const key of ['rationaleBasis','visualSummary','selectionProfile','searchDiagnostics','refreshOutcome','retainedTrackIds'])delete playlist[key];
@@ -63,20 +63,12 @@ export class MusicManager{
     await this.store.saveJournal(journal);
     for(const policy of policies){const allowed=[...new Set([...policy.track_ids,...ids])];
       if(!same(policy.track_ids,allowed))await this.db.update('playback_device_music_policies',{device_id:`eq.${policy.device_id}`,updated_at:`eq.${policy.updated_at}`},{track_ids:allowed});}
-    const changed=await this.db.update('playlists',{id:`eq.${p.id}`,updated_at:`eq.${p.updated_at}`},{playlist,...(options?{playback_options:{...p.playback_options,...options}}:{})});
+    const changed=await this.db.update('playlists',{id:`eq.${p.id}`,updated_at:`eq.${p.updated_at}`},{playlist});
     await this.repair();return changed;
   }
-  async arrange(ids,options,revision){return this.lock(async()=>{
-    await this.repair();const {p,policies}=await this.programme();
-    if(!revision||revision!==p.updated_at)throw new MusicError('Playlist muutus vahepeal. Värskenda loendit.',409);
-    if(!Array.isArray(ids)||ids.length>500||new Set(ids).size!==ids.length||!same(ids,p.playlist.tracks.map(t=>t.providerTrackId))
-      ||typeof options?.shuffle!=='boolean'||typeof options?.repeat!=='boolean')throw new MusicError('Playlisti järjekord või seaded ei sobi.',400);
-    const tracks=ids.map(id=>p.playlist.tracks.find(t=>t.providerTrackId===id));
-    return this.writePlaylist(p,policies,tracks,{shuffle:options.shuffle,repeat:options.repeat});
-  });}
   async status(){
     const {p}=await this.programme();
-    return {name:p.name,revision:p.updated_at,options:{shuffle:p.playback_options?.shuffle===true,repeat:p.playback_options?.repeat!==false},tracks:p.playlist.tracks.map(t=>({id:t.providerTrackId,title:t.title,creator:t.creator,duration:t.duration})),
+    return {name:p.name,revision:p.updated_at,studioUrl:`https://siirus.ee/studio/${encodeURIComponent(this.config.venueId)}/devices`,tracks:p.playlist.tracks.map(t=>({id:t.providerTrackId,title:t.title,creator:t.creator,duration:t.duration})),
       jobs:this.state.jobs.slice(-50).map(j=>({id:j.id,name:j.name,title:j.title,state:j.state,bytes:j.bytes,sent:j.sent??0,error:j.error??null})),
       removed:this.state.removed.filter(r=>!p.playlist.tracks.some(t=>t.providerTrackId===r.id)).slice(-20).map(r=>({id:r.id,title:r.title})),maxBytes:MAX_BYTES};
   }

@@ -16,7 +16,7 @@ process.on('SIGINT', stop)
 process.on('SIGTERM', stop)
 
 for (const [name, script, args] of [
-  ['Rakendus', '../node_modules/vite/bin/vite.js', process.argv.slice(2)],
+  ['Rakendus', '../node_modules/vite/bin/vite.js', ['--config', 'vite.config.ts', ...process.argv.slice(2)]],
   ['Maksete eelvaade', './payment-preview.mjs', []],
 ]) {
   const child = spawn(process.execPath, [fileURLToPath(new URL(script, import.meta.url)), ...args], {
