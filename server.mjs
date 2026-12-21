@@ -449,6 +449,15 @@ const server = createServer(async (req, res) => {
   try {
     const host = String(req.headers['x-forwarded-host'] || req.headers.host || platformHost).split(',')[0].trim().toLowerCase().split(':')[0]
     const url = new URL(req.url || '/', `https://${host}`)
+    // Render probes a custom domain, so its root can be a database-backed shop.
+    // Check this process and its built app without making other services a
+    // prerequisite for serving the mall, cached assets or the Siirus relay.
+    if (url.pathname === '/healthz') {
+      const headers = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }
+      if (!['GET', 'HEAD'].includes(req.method)) return send(res, 405, null, { ...headers, Allow: 'GET, HEAD' })
+      await templatePromise
+      return send(res, 200, req.method === 'HEAD' ? null : 'ok\n', headers)
+    }
     if (url.pathname === '/muusika' || url.pathname === '/muusika/') return send(res, 302, null, { Location: '/admin/kaubamaja?view=music', 'Cache-Control': 'no-store' })
     if (url.pathname === '/api/admin/music' || url.pathname.startsWith('/api/admin/music/')) {
       for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)

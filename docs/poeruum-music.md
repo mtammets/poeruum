@@ -107,6 +107,16 @@ tagasi. Viimase esituse taastamine algab loo piirilt; paus ei muutu Play-käsuks
 Pausil mängija jätkab olekuteateid. Puuduvad olekuteated või brauseri krahh
 käivitavad brauseri uuesti kasvava viivitusega; serveri sulgemine sulgeb ka mängija.
 
+Renderi HTTP-tervisekontroll kasutab `/healthz`, mis kontrollib veebiprotsessi
+ja koostatud rakenduse olemasolu enne domeenipõhist suunamist. Avaleht `/`
+ei sobi selleks: Render võib kontrolli Host-päiseks valida ka `kruk-kruk.ee`,
+mille avaleht vajab värsket poeandmete päringut. Selle päringu aegumine ei tohi
+katkestada ka teisi poode ega Siiruse mängijat. GET ja HEAD vastavad `200`,
+vastust ei salvestata vahemällu. Poe andmebaasi tõrke mõju kontrollib
+`npm run test:company-homepage-server` kõigi kasutatavate domeenitüüpidega.
+Olemasolevas Renderi teenuses muudetakse tervisekontrolli aadress alles siis,
+kui `/healthz` sisaldav kood on avaldatud; `render.yaml` säilitab sama seadistuse.
+
 `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5181 node scripts/check-siirus-player.mjs`
 kontrollib sama käivitajat kohaliku Siiruse päris PlayerAppiga ja eraldatud
 testandmetega: ühendamine, järgmine lugu, loomulik loovahetus, helitugevus,

@@ -5,9 +5,12 @@ import { once } from 'node:events'
 
 async function verify(primaryHost) {
   let published = true
+  let backendOffline = false, backendRequests = 0
   let companyHomepage = {}
   const settings = () => ({ storeDescription: 'Loodusest inspireeritud Eesti disain.', businessName: 'Krük-Krük OÜ', contactEmail: 'hello@example.invalid', companyHomepage })
   const backend = createServer(async (req, res) => {
+    backendRequests++
+    if (backendOffline) { res.writeHead(503); res.end(); return }
     let raw = ''
     for await (const chunk of req) raw += chunk
     const body = JSON.parse(raw || '{}')
@@ -41,10 +44,26 @@ async function verify(primaryHost) {
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }))
     })
     req.on('error', reject)
+    req.setTimeout(8000, () => req.destroy(new Error('Preview request timed out')))
     req.end()
   })
   try {
     await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('Server exited before listening') })])
+    backendOffline = true
+    const callsBeforeHealth = backendRequests
+    for (const host of ['poeruum-web.onrender.com', 'poeruum.ee', 'kaubamaja.poeruum.ee', 'kruk-kruk.ee', primaryHost]) {
+      const health = await visit(host, '/healthz')
+      assert.equal(health.status, 200)
+      assert.equal(health.body, 'ok\n')
+      assert.equal(health.headers['cache-control'], 'no-store')
+      assert.equal(health.headers['x-robots-tag'], 'noindex')
+      const healthHead = await visit(host, '/healthz', 'HEAD')
+      assert.equal(healthHead.status, 200)
+      assert.equal(healthHead.body, '')
+      assert.equal((await visit(host, '/healthz', 'POST')).status, 405)
+    }
+    assert.equal(backendRequests, callsBeforeHealth, 'Health probes must not depend on a shop database or its domain routing')
+    backendOffline = false
     const page = await visit(primaryHost)
     assert.equal(page.status, 200)
     assert.equal(page.headers['cache-control'], 'private, no-store')
