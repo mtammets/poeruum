@@ -261,8 +261,16 @@ andmeid kuni kord 1,5 sekundi jooksul. Brauser küsib samuti 1,5-sekundilise
 sammuga; vastuse päis on `Cache-Control: private, no-store`.
 Korduv samade väärtustega `mall:playback` sõnum ei lähtesta enam animatsiooni
 kaadrikella; seda teeb ainult tegelik peatamine, jätkamine või nähtavuse muutus.
-20.12.2026 lisandus tootmisvaatesse samasugune anonüümse külastuse järjepidevus,
-aga toote sihtkoht ja seadmekategooria jäävad ainult kohalikku arendusvaatesse.
+20.12.2026 lisandus tootmisvaatesse samasugune anonüümse külastuse järjepidevus.
+21.12.2026 parandus lisab avalikku veebivaatesse ka vaadatava avaliku toote sihtkoha.
+Sama tegelane liigub saabudes õige tootepildi juurde ning järgib tootevahetusi.
+Nii avaliku kui kohaliku vaate serveripuhver ja brauseri päringusamm on 1,5 sekundit;
+tegelase kohalejõudmine sõltub kõndimise ajast. Edastatakse ainult külastatava
+poe avalikus kataloogis oleva toote tunnus. Seadmekategooria jääb kohalikku
+arendusvaatesse ning lähteallika külastustunnuseid ei edastata kummaski vaates.
+Avaliku andmevoo regressioonitestid failis `scripts/test-mall-live.mjs`
+kontrollivad tootevahetust HTTP-liideses, sama tegelase jõudmist mõlema
+tootepildi juurde ning avaldamata ja teise poe toodete välistamist.
 Mobiilis tuleb külastuse tekitamiseks avada avalik kaubamaja;
 arenduslehe enda vaatamine ei tekita külastajaliiklust.
 

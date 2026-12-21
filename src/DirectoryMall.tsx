@@ -125,7 +125,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
         if (!stopped) setActivity(unavailable)
       } finally {
         window.clearTimeout(timeout); controller = null
-        if (!stopped) timer = window.setTimeout(() => { void refresh() }, import.meta.env.DEV ? 1500 : 10000 + Math.random() * 1000)
+        if (!stopped) timer = window.setTimeout(() => { void refresh() }, 1500)
       }
     }
     void refresh()

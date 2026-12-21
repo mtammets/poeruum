@@ -37,14 +37,14 @@ function setup(count=1,variant=0){
   feed();return{sim,staff,visitors,feed,advance,events,details};
 }
 
-test('public reading visits keep an anonymous actor without content, product or device details',()=>{
+test('public reading visits keep an anonymous actor through product changes without article or device details',()=>{
   const project=createMallVisitProjector();
   const raw={server_time:stamp(instant),stores:[{id:'shop',status:'open',products:[{id:'product'}]}],visitors:[{
     id:'source-reader',seen_at:stamp(instant),entered_at:stamp(instant),activity_at:stamp(instant),store_id:null,
     reading_active:true,article:'private-title',sign:'aries',device_type:'mobile'}]};
-  const first=project(raw,instant).visitors[0];assert.match(first.id,/^web-visit:[a-f0-9]{24}$/);assert.equal(first.reading_active,true);
+  const first=project(raw,instant).visitors[0];assert.match(first.id,/^web-visit:[a-f0-9]{24}$/);assert.equal(first.reading_active,true);assert.equal(first.product_id,null);
   raw.visitors[0]={...raw.visitors[0],store_id:'shop',product_id:'product'};
-  const next=project(raw,instant).visitors[0];assert.equal(next.id,first.id);assert.equal(next.reading_active,false);assert.equal(next.product_id,null);assert.equal(next.device_type,null);
+  const next=project(raw,instant).visitors[0];assert.equal(next.id,first.id);assert.equal(next.reading_active,false);assert.equal(next.product_id,'product');assert.equal(next.device_type,null);
   assert.ok(!/source-reader|private-title|aries|mobile/.test(JSON.stringify([first,next])));
 });
 

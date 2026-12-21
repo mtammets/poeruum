@@ -2,7 +2,7 @@ const LIMIT = 24;
 const MAX_AGE = 35000;
 
 // Anonymous journeys preserve each reader through the cafe and back to a shop.
-// Count-only snapshots remain supported; only local previews carry products.
+// Public and local visits carry product destinations; count-only snapshots remain supported.
 export class LivePopulation {
   constructor(){this.rows=[];this.sequence=0;this.receivedAt=-Infinity;this.sourceAge=Infinity;this.live=false;this.lastObserved=0;}
   update(value,now,allowedStores){

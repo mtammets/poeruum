@@ -42,8 +42,8 @@ export function createMallBuildingProjector() {
   }
 }
 
-// Only counts for published shops leave this server. In particular, never
-// forward visitor IDs, product views, support activity or device credentials.
+// The aggregate feed contains only counts for published shops, without
+// visitor IDs, product views, support activity or device credentials.
 export function aggregateMallActivity(scene, now = Date.now()) {
   const observed = Date.parse(scene?.server_time)
   if (!scene || !Array.isArray(scene.stores) || !Array.isArray(scene.visitors)
@@ -70,9 +70,9 @@ export function aggregateMallActivity(scene, now = Date.now()) {
   }
 }
 
-// Re-key journeys for this server process. Public readers keep the same actor
-// when they move to a shop; content identifiers and source IDs never leave here.
-// Only the local development feed includes published product destinations.
+// Re-key journeys for this server process. Both feeds keep the same actor
+// through shop and published product changes. Source IDs remain server-only;
+// only local development includes device categories.
 export function createMallVisitProjector({ local = false } = {}) {
   const salt = randomBytes(32)
   return (scene, now = Date.now()) => {
@@ -94,7 +94,7 @@ export function createMallVisitProjector({ local = false } = {}) {
       seen.add(v.id)
       visitors.push({
         id: (local ? 'local-visit:' : 'web-visit:') + createHmac('sha256', salt).update(v.id).digest('hex').slice(0, 24),
-        store_id: store, product_id: local && stores.get(store)?.has(v.product_id) ? v.product_id : null,
+        store_id: store, product_id: stores.get(store)?.has(v.product_id) ? v.product_id : null,
         reading_active: store === null && v.reading_active === true,
         entered_at: stamp(v.entered_at), activity_at: stamp(v.activity_at), seen_at: stamp(v.seen_at),
         device_type: local && ['mobile', 'tablet', 'desktop'].includes(v.device_type) ? v.device_type : null,
@@ -107,7 +107,7 @@ export function createMallVisitProjector({ local = false } = {}) {
 
 export const createLocalMallVisitProjector = () => createMallVisitProjector({ local: true })
 
-export function createMallLiveService({ readScene, now = Date.now, localVisits = false, visits = false, ttl = localVisits ? 1500 : 10000 }) {
+export function createMallLiveService({ readScene, now = Date.now, localVisits = false, visits = false, ttl = localVisits || visits ? 1500 : 10000 }) {
   const projectActivity = localVisits ? createLocalMallVisitProjector() : visits ? createMallVisitProjector() : aggregateMallActivity
   let cached = projectActivity(null, now()), pending = null, refreshAt = 0, failures = 0, reads = 0
   let building = initialBuilding
