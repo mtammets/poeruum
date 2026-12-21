@@ -3,6 +3,8 @@
 [Kaustade ja failide asukohad](docs/poeruum-project-files.md).
 Kaubamaja arendus: [käivitamine ja admini valik](docs/kaubamaja-web-development.md).
 
+3D-kaubamaja [jõudluse audit ja mõõtmised, 22.12.2026](docs/kaubamaja-joudluse-audit-20261222.md).
+
 Poeruum on Eesti väikeettevõtjale mõeldud e-poeplatvorm. Rakendus ühendab
 poe loomise ja halduse, avaliku storefront'i, Stripe'i maksed, tarne,
 tellimused, klienditoe ning administraatori tööriistad.

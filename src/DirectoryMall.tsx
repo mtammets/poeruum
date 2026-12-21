@@ -34,6 +34,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   const [activity, setActivity] = useState<MallActivity | null>(null)
   const [building, setBuilding] = useState<MallBuilding | null>(null)
   const catalog = useMemo(() => publicMallCatalog(stores), [stores])
+  const sentCatalog = useRef<{ target: Window; catalog: typeof catalog; building: MallBuilding | null; posterAspect: number | null } | null>(null)
   const mounted = near && state !== 'idle'
 
   const togglePlayback = () => {
@@ -127,21 +128,30 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   }, [])
 
   useEffect(() => {
-    if (!mounted || !visible || !pageVisible) return
+    if (!mounted || !visible || !pageVisible || paused || state === 'error') return
     let stopped = false, timer = 0
+    let buildingRefreshAt = 0
     let controller: AbortController | null = null
     async function refresh() {
       controller = new AbortController()
       const timeout = window.setTimeout(() => controller?.abort(), 7000)
       try {
-        await Promise.allSettled(['/api/mall/live', '/api/mall/building'].map(async url => {
+        const urls = ['/api/mall/live']
+        if (Date.now() >= buildingRefreshAt) {
+          urls.push('/api/mall/building')
+          buildingRefreshAt = Date.now() + 15_000
+        }
+        await Promise.allSettled(urls.map(async url => {
           try {
             const response = await fetch(url, { signal: controller!.signal, credentials: 'omit' })
             if (!response.ok) throw Error('Mall source unavailable')
             const value = await response.json()
             if (stopped) return
             if (url === '/api/mall/building') {
-              if (value?.version === 1 && Array.isArray(value.rooms)) setBuilding(value as MallBuilding)
+              if (value?.version === 1 && Array.isArray(value.rooms)) {
+                setBuilding(value as MallBuilding)
+                buildingRefreshAt = Date.now() + 60_000
+              }
             } else setActivity(value?.version === 1 && ['live', 'unavailable'].includes(value.state) ? value : unavailable)
           } catch {
             if (!stopped && url === '/api/mall/live') setActivity(unavailable)
@@ -156,23 +166,28 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
     }
     void refresh()
     return () => { stopped = true; controller?.abort(); window.clearTimeout(timer) }
-  }, [mounted, visible, pageVisible])
+  }, [mounted, visible, pageVisible, paused, state])
 
   useEffect(() => {
     if (!mounted) return
-    const send = () => {
+    const send = (requested = false) => {
       const target = frame.current?.contentWindow
       // An unresolved catalogue is not an empty mall. Send the plan and shops
       // together so a plan update cannot start an empty building first.
       const poster = root.current?.querySelector('picture img') as HTMLImageElement | null
       const posterAspect = poster?.naturalHeight ? poster.naturalWidth / poster.naturalHeight : null
-      if (catalogReady) target?.postMessage({ type: 'mall:catalog', stores: catalog, building, posterAspect }, window.location.origin)
+      const previous = sentCatalog.current
+      if (catalogReady && target && (requested || previous?.target !== target || previous.catalog !== catalog
+        || previous.building !== building || previous.posterAspect !== posterAspect)) {
+        target.postMessage({ type: 'mall:catalog', stores: catalog, building, posterAspect }, window.location.origin)
+        sentCatalog.current = { target, catalog, building, posterAspect }
+      }
       target?.postMessage({ type: 'mall:playback', active: visible && pageVisible, paused: paused || !revealed || state !== 'ready' }, window.location.origin)
       target?.postMessage({ type: 'mall:activity', activity: activity ?? unavailable }, window.location.origin)
     }
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return
-      if (event.data?.type === 'mall:request-catalog') send()
+      if (event.data?.type === 'mall:request-catalog') send(true)
       if (event.data?.type === 'mall:acoustics') music.current?.setEnvironment(event.data.acoustics)
       if (event.data?.type === 'mall:ready') setState('ready')
       if (event.data?.type === 'mall:error') setState('error')

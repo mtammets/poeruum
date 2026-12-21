@@ -2,8 +2,11 @@
 import {chromium,webkit,devices} from '@playwright/test';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {performance} from 'node:perf_hooks';
+import {blockPreviewTelemetry} from './lib/block-preview-telemetry.mjs';
 
-const profile=process.env.PERF_PROFILE||'desktop',variant=process.env.PERF_VARIANT||'baseline',out=`output/mall-performance-20261216/${profile}${variant==='baseline'?'':'-'+variant}`;
+const profile=process.env.PERF_PROFILE||'desktop',variant=process.env.PERF_VARIANT||'baseline',out=process.env.PERF_OUTPUT||`output/mall-performance-20261216/${profile}${variant==='baseline'?'':'-'+variant}`;
+const origin=process.env.MALL_ORIGIN||'http://kaubamaja.localhost:5177';
+if(!['localhost','127.0.0.1'].includes(new URL(origin).hostname)&&!new URL(origin).hostname.endsWith('.localhost'))throw Error('Use a local development server');
 await mkdir(out,{recursive:true});
 const report={profile,variant,localOnly:true,errors:[],phases:[],emulation:profile==='phone'};
 const hook=`
@@ -80,6 +83,7 @@ function summarize(data,label){
 }
 try{
  const context=await browser.newContext(profile==='phone'?{...devices['iPhone 13'],reducedMotion:'no-preference'}:{viewport:{width:1680,height:1050},deviceScaleFactor:2,reducedMotion:'no-preference'});
+ await blockPreviewTelemetry(context);
  await context.addInitScript(()=>{window.__perfLongTasks=[];try{new PerformanceObserver(list=>{for(const e of list.getEntries())window.__perfLongTasks.push({start:e.startTime,ms:e.duration});}).observe({type:'longtask',buffered:true});}catch{/* WebKit does not expose long tasks. */}});
  await context.route('**/api/mall/live',r=>r.fulfill({json:{version:1,state:'live',observedAt:new Date().toISOString(),hall:crowdCount,stores:[]}}));
  await context.route('**/kaubamaja3d/atrium/mall-renderer.js',async r=>{
@@ -109,7 +113,7 @@ try{
   if(variant==='baseline'){await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:1000});await cdp.send('Profiler.start');}
   const system=await browser.newBrowserCDPSession();report.system=await system.send('SystemInfo.getInfo');await system.detach();
  }
- const began=performance.now();await page.goto('http://kaubamaja.localhost:5177/?theme=default&mall=3d',{waitUntil:'domcontentloaded'});
+ const began=performance.now();await page.goto(origin+'/?theme=default&mall=3d',{waitUntil:'domcontentloaded'});
  await page.locator('.directory-mall[data-state=ready]').waitFor({timeout:120000});report.readyMs=performance.now()-began;
  frame=page.frames().find(f=>f.url().includes('/kaubamaja3d/atrium/'));await frame.waitForFunction(()=>window.__mallPerf);
  console.log(JSON.stringify({profile,readyMs:report.readyMs}));
@@ -124,9 +128,9 @@ try{
  };
  await frame.evaluate(()=>__mallPerf.fixed('overview'));await sample('embedded-overview',variant==='baseline'?12:3);
  if(cdp&&variant==='baseline'){const cpu=await cdp.send('Profiler.stop');await writeFile(out+'/startup.cpuprofile',JSON.stringify(cpu.profile));}
- await sample('enter-fullscreen',10,async()=>{await page.locator('.directory-mall__fullscreen').click();await page.locator('.directory-mall[data-fullscreen=true]').waitFor();});
+ await sample('enter-fullscreen',10,async()=>{await page.locator('.directory-mall').hover();await page.locator('.directory-mall__fullscreen').click();await page.locator('.directory-mall[data-fullscreen=true]').waitFor();});
  await frame.evaluate(()=>__mallPerf.fixed('overview'));await sample('fullscreen-overview',variant==='baseline'?12:3);
- await sample('automatic-tour',profile==='phone'?85:variant==='pin-next'?95:170,async()=>frame.evaluate(()=>__mallPerf.tour()));
+ await sample('automatic-tour',Number(process.env.PERF_TOUR_SECONDS)||(profile==='phone'?85:variant==='pin-next'?95:170),async()=>frame.evaluate(()=>__mallPerf.tour()));
  if(profile!=='phone'&&variant==='baseline'){
   await sample('prepare-cafe',15,async()=>frame.evaluate(()=>__mallPerf.ready('scenery:cafe-atrium')));
   await sample('cafe-steady',10);

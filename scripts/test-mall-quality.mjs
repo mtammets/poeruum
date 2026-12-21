@@ -63,6 +63,15 @@ test('context failure reduces the ceiling and persists a conservative recovery w
   assert.equal(c.quality.current.level, 3)
 })
 
+test('very slow devices lower resolution without waiting half a minute for enough frames', () => {
+  const c = clockedPolicy()
+  c.frames(75, 200)
+  assert.equal(c.quality.current.level, 3, 'Sustained 5 fps must adapt within 15 seconds, including startup warmup')
+  c.quality.reset()
+  c.frames(20, 200)
+  assert.equal(c.quality.current.level, 3, 'A resumed view still receives its warmup window')
+})
+
 function targets(budget = 2400) {
   let serial = 0
   const destroyed = [], cache = new Map()

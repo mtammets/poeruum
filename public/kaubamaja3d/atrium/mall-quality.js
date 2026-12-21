@@ -36,7 +36,9 @@ export function createQualityPolicy({touch=false,shortEdge=800,memory=0,recovery
       if(now()<warmUntil||!Number.isFinite(elapsed)||elapsed<=0)return false;
       if(elapsed>1000){reset();return false;}
       samples.push(elapsed);sum+=elapsed;
-      if(samples.length<90||sum<4000)return false;
+      // Bound the observation in wall time even on struggling devices. Ninety
+      // samples took 18 seconds at 5 fps, twice before the first reduction.
+      if(samples.length<24||sum<4000)return false;
       const sorted=samples.toSorted((a,b)=>a-b),median=sorted[Math.floor(sorted.length*.5)],p95=sorted[Math.floor(sorted.length*.95)];
       const slow=samples.filter(t=>t>45).length/samples.length;
       const struggling=median>40||slow>.22&&p95>45;

@@ -48,7 +48,7 @@ export function buildCommonFloor(root,layout){
 }
 
 // Both storeys use the same stone, slab size and world-aligned joints.
-export function buildStoneFloor(root,rectangles,y,kind){
+export function buildStoneFloor(root,rectangles,y,kind,sharedMaterial=null){
   const positions=[],normals=[],uvs=[],repeat=4.8; // Four 120 cm slabs per repeat.
   for(const r of rectangles){
     for(const [x,z] of[[r.x0,r.z0],[r.x0,r.z1],[r.x1,r.z1],[r.x0,r.z0],[r.x1,r.z1],[r.x1,r.z0]]){
@@ -57,7 +57,7 @@ export function buildStoneFloor(root,rectangles,y,kind){
   }
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
-  const material=new T.MeshStandardMaterial({...porcelain(),roughness:.34,metalness:.015,envMapIntensity:.5,bumpScale:.008});
+  const material=sharedMaterial||new T.MeshStandardMaterial({...porcelain(),roughness:.34,metalness:.015,envMapIntensity:.5,bumpScale:.008});
   const floor=new T.Mesh(geometry,material);floor.receiveShadow=true;
   Object.assign(floor.userData,{kind,ownedMaterial:true});root.add(floor);return floor;
 }

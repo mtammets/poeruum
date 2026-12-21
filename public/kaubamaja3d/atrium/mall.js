@@ -100,7 +100,7 @@ async function apply(data){
           openingView.fov=2*Math.atan(Math.tan(source.fov*Math.PI/360)*Math.min(1,posterAspect/stage.aspect))*180/Math.PI;
         }
         stage.setShot(openingView);await stage.prime(openingView);
-        people.draw([{x:0,z:4,angle:0,scale:1.45,seed:1,walked:0,moving:false,phase:'in_store'}],0);doors.update(simulation,0);await stage.prepare();people.draw([],0);
+        people.prepare();people.draw([{x:0,z:4,angle:0,scale:1.45,seed:1,walked:0,moving:false,phase:'in_store'}],0);doors.update(simulation,0);await stage.prepare();people.draw([],0);
         const designView=preview&&params.get('view'),opening=designView==='exterior'?master():designView==='entry'?entry():designView==='shop'?shopPreview():designView?sceneryShots(layout,stage.aspect).find(s=>s.id==='scenery:'+designView):null;
         stage.setShot(opening||openingView);if(opening)manual=true;
         ready=true;last=performance.now();nextFrame=last;

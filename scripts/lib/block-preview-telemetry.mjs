@@ -1,8 +1,8 @@
 /* global window, location */
 // Keep visual checks and pagehide requests out of real visitor notifications.
-export async function blockPreviewTelemetry(context){
+export async function blockPreviewTelemetry(context,{routing=true}={}){
   const paths=new Set(['/functions/v1/directory-analytics','/functions/v1/mall-presence']);
-  await context.route(url=>paths.has(url.pathname.replace(/\/$/,'')),route=>route.fulfill({status:202,json:{accepted:false}}));
+  if(routing)await context.route(url=>paths.has(url.pathname.replace(/\/$/,'')),route=>route.fulfill({status:202,json:{accepted:false}}));
   await context.addInitScript(()=>{
     const paths=new Set(['/functions/v1/directory-analytics','/functions/v1/mall-presence']);
     const blocked=input=>{

@@ -25,6 +25,16 @@ export function createPeople(scene,max=256){
   Object.assign(counts,{newspaperLeft:1,newspaperRight:1,newspaperTurn:1});
   for(const key of Object.keys(geometry)){const m=new T.InstancedMesh(geometry[key],material,max*counts[key]);m.name='People '+key;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;scene.add(m);meshes[key]=m;}
   let printMaterial,paperMaterial;
+  function prepare(){
+    // Staff and newspaper readers can enter a later camera for the first time.
+    // Create their materials and instance-color shader variants before the
+    // renderer compiles the scene, rather than during that visible frame.
+    printMaterial??=staffPrintMaterial();paperMaterial??=newspaperMaterial();
+    meshes.uniformPrint.material=meshes.uniformBackPrint.material=printMaterial;
+    for(const key of['newspaperLeft','newspaperRight','newspaperTurn'])meshes[key].material=paperMaterial;
+    const white=new T.Color('#ffffff');
+    for(const mesh of Object.values(meshes))if(!mesh.instanceColor)mesh.setColorAt(0,white);
+  }
   const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;const ctx=shadowCanvas.getContext('2d');const gradient=ctx.createRadialGradient(32,32,1,32,32,30);gradient.addColorStop(0,'rgba(24,32,35,.29)');gradient.addColorStop(1,'rgba(24,32,35,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64);
   const shadow=new T.InstancedMesh(new T.PlaneGeometry(1.7,1.7),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}),max);shadow.frustumCulled=false;scene.add(shadow);
   const root=new T.Object3D(),part=new T.Object3D(),matrix=new T.Matrix4(),colors=new Map();
@@ -348,5 +358,5 @@ export function createPeople(scene,max=256){
       if(m.instanceColor){m.instanceColor.clearUpdateRanges();m.instanceColor.addUpdateRange(0,m.count*3);m.instanceColor.needsUpdate=true;}
     }
   }
-  return{draw,dispose(){clothing.dispose();physicalCups.dispose();for(const m of Object.values(meshes)){scene.remove(m);m.geometry.dispose();}scene.remove(shadow);shadow.geometry.dispose();shadow.material.map.dispose();shadow.material.dispose();printMaterial?.dispose();paperMaterial?.map.dispose();paperMaterial?.dispose();material.dispose();}};
+  return{draw,prepare,dispose(){clothing.dispose();physicalCups.dispose();for(const m of Object.values(meshes)){scene.remove(m);m.dispose();m.geometry.dispose();}scene.remove(shadow);shadow.dispose();shadow.geometry.dispose();shadow.material.map.dispose();shadow.material.dispose();printMaterial?.dispose();paperMaterial?.map.dispose();paperMaterial?.dispose();material.dispose();}};
 }

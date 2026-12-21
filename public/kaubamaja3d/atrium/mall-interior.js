@@ -101,7 +101,7 @@ export async function buildInterior(stage,layout,ledRest){
   for(const f of layout.floors){
     round(f.x,-.24,f.z,f.w+.42,.48,f.d+.42,'dark',.15);
   }
-  buildCommonFloor(root,layout);
+  const floorMaterial=buildCommonFloor(root,layout).material;
   await yieldToBrowser();
   // Glazed infill closes the gaps between boutiques and joins the corridors.
   // Shop backs and side walls already occupy their portions of this outline.
@@ -127,7 +127,7 @@ export async function buildInterior(stage,layout,ledRest){
   }
   tag='upper-frame';layout.upperLevel=buildUpperLevel(layout,{box,glassPanel});
   tag='shop-ceiling';layout.ceilings=buildShopCeilings(layout,{box});
-  tag='upper-gallery';buildUpperGallery(layout,{box,round,cyl,ball,glassPanel,floor(rectangles,y){buildStoneFloor(root,rectangles,y,'upper-gallery');}});
+  tag='upper-gallery';buildUpperGallery(layout,{box,round,cyl,ball,glassPanel,floor(rectangles,y){buildStoneFloor(root,rectangles,y,'upper-gallery',floorMaterial);}});
   tag='roof-frame';layout.roof=buildMallRoof(layout,{box,glassPanel});tag=null;await yieldToBrowser();
   // Retain arcade framing only along the remaining original shop bays.
   // The corner shop and info desk already have complete fascia and ceilings;
@@ -338,7 +338,9 @@ export async function buildInterior(stage,layout,ledRest){
   return{
     prepareProducts(){media.flush();},startProducts(){productsActive=true;},get productImages(){return media.state;},
     get needsFrame(){return panorama.needsFrame;},
-    updateProducts(now){if(productsActive&&now-lastProducts>=.75&&media.flush()){lastProducts=now;stage.invalidate({retain:true,preserveMotion:true});}},
+    // Slow image batches must not cancel the replacement still being baked.
+    // Their decoded pictures stay queued until a complete view is visible.
+    updateProducts(now){if(productsActive&&!stage.needsFrame&&now-lastProducts>=.75&&media.flush()){lastProducts=now;stage.invalidate({retain:true,preserveMotion:true});}},
     refreshProducts(){if(productLabels.refresh())stage.invalidate({retain:true});},
     update(sim,dt,time=0){
       doors.update(sim,dt);infoMotion.update(sim.time);readerCups.update(sim.cafe,sim.time);glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update(dt);ceiling.update(dt);roofLed.update(dt);liftLed.update(dt);

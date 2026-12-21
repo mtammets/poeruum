@@ -2,8 +2,11 @@
 import assert from 'node:assert/strict';
 import {chromium,webkit,devices} from '@playwright/test';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {blockPreviewTelemetry} from './lib/block-preview-telemetry.mjs';
 
 const profile=process.env.TOUR_PROFILE||'desktop',out=process.env.TOUR_OUTPUT||`output/mall-tour-progress-20261216/${profile}`;
+const origin=process.env.MALL_ORIGIN||'http://kaubamaja.localhost:5177';
+if(!['localhost','127.0.0.1'].includes(new URL(origin).hostname)&&!new URL(origin).hostname.endsWith('.localhost'))throw Error('Use a local development server');
 await mkdir(out,{recursive:true});
 const report={profile,localOnly:true,errors:[]};let crowd=0;
 const hook=`
@@ -17,7 +20,7 @@ window.__tourReview={recording:false,cuts:[],losses:[],samples:[],lastSample:0,l
   if(this.cuts.at(-1)?.id!==s.id)this.cuts.push({time,id:s.id,source:s.cinema?.sourceId||s.sourceId||s.id,bridge:!!s.bridge,cinema:!!s.cinema,cursor:scenery.cursor});
   if(time-this.lastSample>=1){this.lastSample=time;this.samples.push({time,fps,shot:s.id,cursor:scenery.cursor,quality:d.quality.level,
    bytes:d.quality.cache.bytes,budget:d.quality.cache.budget,evictions:d.quality.cache.evictions,preparation:stage.__tourPreparation()});}},
- read(){return{time,elapsed:time-this.started,cursor:scenery.cursor,cuts:this.cuts,losses:this.losses,samples:this.samples,
+ read(){return{time,cameraMode,elapsed:time-this.started,cursor:scenery.cursor,cuts:this.cuts,losses:this.losses,samples:this.samples,
   state:__atrium.state,preparation:stage.__tourPreparation()};},
  async lifecycle(){this.recording=false;manual=true;paused=true;scenery.reset(stage);stage.cancelPreload();
   const shots=sceneryShots(layout,stage.aspect),future=shots.find(s=>!stage.hasShot(s));
@@ -39,6 +42,7 @@ const browser=await(profile==='phone'?webkit:chromium).launch({headless:true,...
 let page,frame;
 try{
  const context=await browser.newContext(profile==='phone'?{...devices['iPhone 13'],reducedMotion:'no-preference'}:{viewport:{width:1680,height:1050},deviceScaleFactor:2,reducedMotion:'no-preference'});
+ await blockPreviewTelemetry(context);
  await context.route('**/api/mall/live',r=>r.fulfill({json:{version:1,state:'live',observedAt:new Date().toISOString(),hall:crowd,stores:[]}}));
  await context.route('**/kaubamaja3d/atrium/mall.js',async r=>r.fulfill({contentType:'text/javascript',body:await readFile('public/kaubamaja3d/atrium/mall.js','utf8')+hook}));
  await context.route('**/kaubamaja3d/atrium/mall-renderer.js',async r=>{
@@ -48,10 +52,10 @@ try{
  });
  page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|THREE/i.test(m.text()))report.errors.push(m.text());});
- await page.goto('http://kaubamaja.localhost:5177/?theme=default&mall=3d',{waitUntil:'domcontentloaded'});
- await page.locator('.directory-mall[data-state=ready]').waitFor({timeout:120000});
+ await page.goto(origin+'/?theme=default&mall=3d',{waitUntil:'domcontentloaded'});
+ await page.locator('.directory-mall[data-state=ready][data-revealed=true]').waitFor({timeout:120000});
  frame=page.frames().find(f=>f.url().includes('/kaubamaja3d/atrium/'));
- await page.locator('.directory-mall__fullscreen').click();await page.locator('.directory-mall[data-fullscreen=true]').waitFor();
+ await page.locator('.directory-mall').press('f');await page.locator('.directory-mall[data-fullscreen=true]').waitFor();
  const shots=await frame.evaluate(()=>__tourReview.start()),target=profile==='phone'?12:shots.length+2;
  report.expected=shots;let data,previousCursor=-1,lastAdvance=Date.now();const started=Date.now();
  do{
@@ -73,11 +77,12 @@ try{
   secondPass:data.cursor>shots.length,bridges:data.cuts.filter(c=>c.bridge).length,losses:data.losses,
   maxCacheBytes:Math.max(...data.samples.map(s=>s.bytes)),budget:data.state.quality.cache.budget};
  await page.locator('.directory-mall').screenshot({path:out+'/tour.png'});
- // A real activity update interrupts scenery and releases its preparation.
+ // Visitor updates must preserve the configured presentation mode.
  crowd=1;const arrivalAt=Date.now();
- await frame.waitForFunction(()=>{const s=__atrium.state;return s.people===1&&s.director.subjectId&&!s.shot.startsWith('scenery:');},null,{timeout:15000});
+ if(data.cameraMode==='activity')await frame.waitForFunction(()=>{const s=__atrium.state;return s.people===1&&s.director.subjectId&&!s.shot.startsWith('scenery:');},null,{timeout:15000});
+ else await frame.waitForFunction(()=>__atrium.state.people===1&&__atrium.state.shot.startsWith('scenery:'),null,{timeout:15000});
  report.visitor={ms:Date.now()-arrivalAt,state:await frame.evaluate(()=>__tourReview.read())};
- assert.ok(!report.visitor.state.preparation.priority?.startsWith('scenery:'),'Visitor activity releases scenery preparation');
+ if(data.cameraMode==='activity')assert.ok(!report.visitor.state.preparation.priority?.startsWith('scenery:'),'Visitor activity releases scenery preparation');
  report.lifecycle=await frame.evaluate(()=>__tourReview.lifecycle());
  assert.equal(report.lifecycle.requested.priority,report.lifecycle.future);
  assert.equal(report.lifecycle.bridged.priority,report.lifecycle.future,'A fallback cut preserves the planned next shot');
