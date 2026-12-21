@@ -34,6 +34,8 @@ const stage=createMallRenderer(document.getElementById('screen'),{quality:create
 // Public website views do not connect to a provisioned Siirus/Pi device.
 const audio={activate:async()=>{},toggle(){},moment(){},update(){},state:{enabled:false}};
 const params=new URLSearchParams(location.search),testMode=false,preview=false;
+// Temporary public presentation: use 'activity' to restore visitor-led cameras.
+const cameraMode='tour';
 // The reviewed Pi building remains available even when the live API is offline.
 let buildingPlan=await fetch('./building-plan.json').then(r=>{if(!r.ok)throw Error('Building unavailable');return r.json();});
 if(!validBuilding(buildingPlan))throw Error('Invalid building plan');
@@ -69,7 +71,7 @@ function shopPreview(){
   return{id:'preview:shop:'+shop.id,...target,height:2.7,offset:[eye.x-target.x,-.75,eye.z-target.z],perspective:true,fov,focalLength,storeId:shop.id,role:'scenery',motion:{zoom:1.02,seconds:24}};
 }
 function setShot(shot){stage.setShot(shot);}
-function moment(e){audio.moment(e);director.moment(e,time);}
+function moment(e){audio.moment(e);if(cameraMode==='activity')director.moment(e,time);}
 const onScreen=a=>actorIntersectsFrame((x,y,z)=>stage.project(x,y,z),a);
 const simulation=new MallSimulation(layout,moment,{cafe:true,canAppear:a=>!onScreen(a),canRetire:a=>!onScreen(a)});
 const caretaker=new MallCaretaker();
@@ -264,6 +266,9 @@ function onEdit({phase,actor,shot,event}){
 }
 function directCamera(force=false){
   if(manual||!force&&time-lastDirectorAt<.2)return;lastDirectorAt=time;
+  if(cameraMode==='tour'){
+    scenery.update(stage,sceneryShots(layout,stage.aspect),hero(),time,{force});return;
+  }
   const visible=simulation.actors.get(editor.subjectId);
   // An intentional entrance/exit at the image edge is a complete take. Let
   // the person cross the border instead of treating it as a framing failure.
