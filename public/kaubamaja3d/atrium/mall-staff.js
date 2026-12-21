@@ -4,7 +4,8 @@ import {browsingRoute} from './mall-browsing.js';
 import {upperWalkable,upperRoute,upperClear} from './mall-upper-layout.js';
 import {CAFE_FLOOR,sameLevel,coffeeStation} from './mall-cafe-layout.js';
 import {StaffCoffee,coffeePose} from './mall-staff-coffee.js';
-import {gaitPhase,gaitMotion} from './mall-gait.js';
+import {gaitSwing,gaitProfile} from './mall-gait.js';
+import {updateGait} from './mall-walking.js';
 import {CafeOrders} from './mall-cafe-orders.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const job=(id,x,z,look,task='check')=>({id,x,z,look,task});
@@ -75,8 +76,11 @@ export class MallStaff{
     a.phase='staff_wait';a.path=[];a.waitUntil=this.time+2.5;
   }
   advance(dt,visitors=[],obstacles=[]){
-    let remaining=Math.min(Math.max(0,dt),.2);
+    const elapsed=Math.min(Math.max(0,dt),.2),actors=[...this.actors,...(this.coffee?.actor?[this.coffee.actor]:[])];
+    const walked=new Map(actors.map(a=>[a,a.walked||0]));
+    let remaining=elapsed;
     while(remaining>0){const step=Math.min(remaining,.025);this.step(step,visitors,obstacles);remaining-=step;}
+    if(elapsed>0)for(const a of actors)updateGait(a,(a.walked||0)-walked.get(a),elapsed);
   }
   step(dt,visitors,obstacles){
     this.time+=dt;if(!this.layout)return;
@@ -133,17 +137,17 @@ export function staffPose(a,time){
   if(!a.staff)return null;
   if(a.coffeeAction){
     const pose=coffeePose(a);if(!pose||a.staff!=='barista')return pose;
-    if(pose.cup)pose.right={x:pose.cup.x+.137,y:pose.cup.y+.005,z:pose.cup.z};
+    if(pose.cup&&!pose.cup.physical)pose.right={x:pose.cup.x+.137,y:pose.cup.y+.005,z:pose.cup.z};
     return staffArms(pose);
   }
   const age=time-(a.started??time),duration=(a.waitUntil??time)-(a.started??time),working=a.phase==='staff_task';
   const amount=working?smooth(age/.8)*smooth((duration-age)/.8):0;
   if(a.staff==='barista'){
-    const swing=Math.cos(gaitPhase(a))*.45*gaitMotion(a);
+    const swing=gaitSwing(a),elbow=gaitProfile(a).elbow;
     const rest={left:{x:-.30,y:.78,z:Math.sin(swing)*-.34},right:{x:.30,y:.78,z:Math.sin(-swing)*-.34}};
     const presenting=working&&!a.coffeeParticipant;
     if(!presenting)return{...rest,amount:0,pitch:0,
-      leftElbow:{x:-.31,y:1.035,z:rest.left.z*.48+.02},rightElbow:{x:.31,y:1.035,z:rest.right.z*.48+.02}};
+      leftElbow:{x:-.31,y:1.035,z:rest.left.z*.48+elbow},rightElbow:{x:.31,y:1.035,z:rest.right.z*.48+elbow}};
     const reach=(.5-.5*Math.cos(Math.max(0,age-.8)*1.1))*.07;
     const cup={x:-.025,y:1.08,z:.43+reach,tilt:0,fill:1,saucer:true,latte:true};
     return staffArms({amount,pitch:.10*amount,cup,
@@ -155,9 +159,9 @@ export function staffPose(a,time){
       return staffArms({amount,pitch:.16*amount,tablet,
         left:{x:-.195,y:tablet.y-.006,z:tablet.z},right:{x:.195,y:tablet.y+tap,z:tablet.z}});
     }
-    const swing=Math.cos(gaitPhase(a))*.45*gaitMotion(a),z=Math.sin(swing)*.34;
+    const swing=gaitSwing(a),z=Math.sin(swing)*.34,elbow=gaitProfile(a).elbow;
     return{amount:0,pitch:0,left:{x:-.30,y:.78,z:-z},right:{x:.30,y:.78,z},
-      leftElbow:{x:-.31,y:1.035,z:-z*.48+.02},rightElbow:{x:.31,y:1.035,z:z*.48+.02}};
+      leftElbow:{x:-.31,y:1.035,z:-z*.48+elbow},rightElbow:{x:.31,y:1.035,z:z*.48+elbow}};
   }
   return{amount,pitch:amount*.18,left:{x:-.13,y:1.02,z:.35},right:{x:.13+Math.sin(age*2.7)*.035*amount,y:1.07,z:.38},clipboard:true};
 }

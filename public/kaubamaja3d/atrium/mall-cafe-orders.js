@@ -1,5 +1,7 @@
 import {coffeeStation} from './mall-cafe-layout.js';
 import {heldCoffeePosition} from './mall-staff-coffee.js';
+import {COFFEE_BREW,coffeeBrew} from './mall-coffee-brew.js';
+import {HANDOFF,makeHandoff,handoffFrame} from './mall-coffee-motion.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
@@ -13,6 +15,10 @@ export class CafeOrders{
   get reserved(){const coffee=this.staff.coffee;return !coffee||coffee.barista.coffeeDuty||['exit_gate','up_call','going_up','to_coffee'].includes(coffee.phase);}
   set(phase){this.phase=phase;this.started=this.staff.time;}
   release(){
+    const a=this.customer;
+    if(a?.coffeeAction?.handoff&&(a.departed||!a.intent.reading||!a.cafeVisit||a.cafeVisit.mode==='exit')){
+      a.coffeeAction=a.coffeeHeld?{kind:'take',target:{...this.cup.position},duration:.45,at:this.cafe.sim.time,age:0}:null;
+    }
     this.staff.coffee.releaseBarista();this.customer=null;this.cup=null;this.set('idle');
   }
   step(dt){
@@ -23,7 +29,7 @@ export class CafeOrders{
       const a=this.cafe.sim.people.filter(a=>a.cafeVisit?.reading&&a.cafeVisit.mode==='order'&&a.intent.reading&&!a.departed
         &&['cafe_walk','cafe_order'].includes(a.phase)&&a.goal&&distance(a.goal,station.queue[0])<.01).sort((a,b)=>a.cafeVisit.orderTicket-b.cafeVisit.orderTicket)[0];
       if(!a)return;
-      this.customer=a;this.cup={owner:'machine',position:station.guestCup,fill:0};this.set('approach');routine.walk(b,station.guestService);
+      this.customer=a;this.cup={owner:'machine',position:station.guestCup,outlets:station.guestOutlets,fill:0,flow:0,physical:true};this.set('approach');routine.walk(b,station.guestService);
     }
     const a=this.customer,v=a.cafeVisit;
     if(!v||!a.intent.reading||a.departed||v.mode==='exit'){
@@ -43,19 +49,31 @@ export class CafeOrders{
       if(a.phase==='cafe_order'&&distance(a,station.queue[0])<.1){this.set('brew');routine.action(b,'make',station.guestControl);}
     }else if(this.phase==='brew'){
       routine.turn(b,station.guestCup,dt);
-      if(age>=4){this.cup.owner=b.id;this.cup.fill=1;b.coffeeHeld=this.cup;routine.action(b,'take',station.guestCup,1.3);this.set('take');}
+      Object.assign(this.cup,coffeeBrew(age));
+      if(age>=COFFEE_BREW.take){this.cup.owner=b.id;this.cup.fill=1;this.cup.flow=0;this.cup.relativeAngle=-b.angle;b.coffeeHeld=this.cup;routine.action(b,'take',station.guestCup,1.3);this.set('take');}
     }else if(this.phase==='take'){
       if(age>=1.3){
-        this.set('offer');routine.action(b,'offer',{x:(a.x+b.x)/2,y:station.guestCup.y-.1,z:(a.z+b.z)/2},1.6);
+        this.set('turn');routine.action(b,'walk');
       }
-    }else if(this.phase==='offer'){
+    }else if(this.phase==='turn'){
       routine.turn(b,a,dt);
-      if(age>=1.8){
-        const point=heldCoffeePosition(b);b.coffeeHeld=null;this.cup.owner=a.id;a.coffeeHeld=this.cup;
-        a.coffeeAction={kind:'take',target:point,duration:1.2,at:this.cafe.sim.time,age:0};
-        a.phase='cafe_receive';v.mode='receive';v.received=true;routine.action(b,'wait');this.set('receive');
+      const heading=Math.atan2(a.x-b.x,a.z-b.z),error=Math.atan2(Math.sin(heading-b.angle),Math.cos(heading-b.angle));
+      if(age>=.55&&Math.abs(error)<.035){
+        const handoff=makeHandoff(b,a,heldCoffeePosition(b),b.angle+this.cup.relativeAngle);
+        b.coffeeAction={kind:'handoff_give',handoff,duration:HANDOFF.end,at:now,age:0};
+        a.coffeeAction={kind:'handoff_receive',handoff,duration:HANDOFF.end,at:this.cafe.sim.time,age:0};
+        this.set('offer');
       }
-    }else if(this.phase==='receive'&&age>=1.2){this.release();return;}
+    }else if(this.phase==='offer'||this.phase==='receive'){
+      const handoff=b.coffeeAction.handoff;handoff.age=now-b.coffeeAction.at;
+      if(this.phase==='offer'&&handoff.age>=HANDOFF.transfer){
+        b.coffeeHeld=null;this.cup.owner=a.id;this.cup.relativeAngle=0;a.coffeeHeld=this.cup;
+        a.phase='cafe_receive';v.mode='receive';v.received=true;this.set('receive');
+      }
+      if(handoff.age>=HANDOFF.end){this.release();return;}
+      const frame=handoffFrame(handoff);this.cup.position=frame.position;this.cup.angle=frame.angle;
+      return;
+    }
     if(this.cup?.owner===b.id)this.cup.position=heldCoffeePosition(b);
     if(this.cup?.owner===a.id)this.cup.position=heldCoffeePosition(a);
   }

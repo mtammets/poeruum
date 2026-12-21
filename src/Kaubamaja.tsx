@@ -22,6 +22,7 @@ import KrukStoreCard from './themes/black-friday/KrukStoreCard'
 import KrukModelAd from './themes/black-friday/KrukModelAd'
 import useDirectoryPresentation from './useDirectoryPresentation'
 import DirectoryMallPoster from './DirectoryMallPoster'
+import DirectoryMallLoading from './DirectoryMallLoading'
 import DirectoryImage from './DirectoryImage'
 import './directoryMall.css'
 import './storeDirectoryDefault.css'
@@ -237,7 +238,7 @@ function StoreDirectory() {
 
   return <StoreDirectoryLayout campaignStore={campaignStore}>
     {theme === 'default' && presentation === null && <section className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />}
-    {showMall && <Suspense fallback={<section className="directory-mall" aria-label="Kaubamaja" aria-busy="true"><DirectoryMallPoster /></section>}><DirectoryMall stores={stores} catalogReady={stores.length > 0 || status !== 'loading'} /></Suspense>}
+    {showMall && <Suspense fallback={<section className="directory-mall" aria-label="Kaubamaja" aria-busy="true"><DirectoryMallPoster /><DirectoryMallLoading /></section>}><DirectoryMall stores={stores} catalogReady={stores.length > 0 || status !== 'loading'} /></Suspense>}
     {theme === 'default' && presentation === 'standard' && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
       : <DirectoryHero products={heroProducts} />)}
 

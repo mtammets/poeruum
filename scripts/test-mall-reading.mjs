@@ -105,6 +105,17 @@ test('an order cancelled during brewing releases the same barista for the next r
   assert.equal(cancelled.coffeeHeld,null);assert.equal(staff.orders.busy,false);
 });
 
+test('a recipient leaving during handoff keeps the cup attached and releases the shared barista',()=>{
+  const env=setup(2),{sim,staff,visitors,advance}=env;
+  assert.ok(advance(240,()=>staff.orders.phase==='receive'));
+  const a=staff.orders.customer,source=sim.people.indexOf(a),cup=a.coffeeHeld;
+  assert(cup);visitors[source].reading_active=false;env.feed();advance(.1);
+  assert.equal(a.coffeeAction?.handoff,undefined,'the departed customer cannot retain a frozen shared handoff');
+  assert.equal(a.coffeeHeld,cup,'the already received cup stays with its recipient');
+  assert.ok(advance(360,()=>sim.people.some(b=>b!==a&&b.phase==='cafe_seated')&&!a.cafeVisit));
+  assert.equal(staff.orders.busy,false);
+});
+
 for(let variant=0;variant<4;variant++)test(`reception and customer orders share the barista (arrival mix ${variant})`,()=>{
   const {sim,staff,advance,details}=setup(2,variant);staff.coffee.nextAt=0;
   let overlap=false;

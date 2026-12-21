@@ -2,6 +2,8 @@ import {route,walkable} from './mall-layout.js';
 import {upperRoute,upperWalkable} from './mall-upper-layout.js';
 import {CAFE_FLOOR,ESCALATOR_SPEED,escalatorSurface,sameLevel,coffeeStation} from './mall-cafe-layout.js';
 import {visualPosition,smooth} from './mall-leisure.js';
+import {COFFEE_BREW,coffeeBrew} from './mall-coffee-brew.js';
+import {coffeeGrip,handoffPose} from './mall-coffee-motion.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),ground=.065;
 const receptionCarry={x:.38,y:1.10,z:.48},baristaCarry={x:.22,y:1.10,z:.19};
@@ -19,6 +21,7 @@ export function heldCoffeePosition(a){
 }
 export function coffeePose(a){
  const action=a.coffeeAction;if(!action)return null;
+ const handoff=handoffPose(a);if(handoff)return handoff;
  const carry=a.staff==='barista'||a.cafeVisit?.reading?baristaCarry:receptionCarry;
  const age=action.age??0,t=smooth(age/(action.duration||1)),target=action.target?local(a,action.target):carry;
  let cup={...carry},tilt=0;
@@ -40,7 +43,9 @@ export function coffeePose(a){
  const press=smooth((age-.5)/.5)*(1-smooth((age-1.6)/.5));
  const right=holding?{x:cup.x-.09,y:cup.y-.055,z:cup.z-.02}:typing?{x:.18,y:1.02+Math.sin(age*7.1)*.012,z:.43}:making?blend({x:.30,y:.81,z:.08},target,press):{x:.30,y:.81,z:.08};
  const left=typing?{x:-.18,y:1.02+Math.sin(age*6.3+1)*.014,z:.43}:{x:-.30,y:.81,z:.06};
- return{amount:1,pitch:typing?.14:making?.13:0,right,left,cup:holding?{...cup,tilt,fill:a.coffeeHeld.fill}:null,apron:a.staff==='barista'};
+ const physical=holding&&a.coffeeHeld.physical,worldAngle=a.angle+(a.coffeeHeld?.relativeAngle||0);
+ const held=holding?{...cup,tilt,fill:a.coffeeHeld.fill,physical,worldAngle}:null;
+ return{amount:1,pitch:typing?.14:making?.13:0,right:physical?coffeeGrip(a,held):right,left,cup:held,apron:a.staff==='barista'};
 }
 
 // One ambient routine, never a visitor or a camera subject. Only the lift's
@@ -57,6 +62,7 @@ export class StaffCoffee{
   this.points=coffeeLayout(layout.info,layout.cafe);this.barista=this.staff.workers.find(a=>a.staff==='barista');this.barista.coffeeParticipant=true;
   if(!this.actor){this.actor={...layout.info.attendant,...this.points.home,floorHeight:ground,staff:'reception',path:[],speed:1.5,phase:'staff_task',walked:0,moving:false,goal:this.points.home};this.action(this.actor,'type');}
   layout.info.attendant=this.actor;layout.info.staffGate=this.gate;layout.info.coffee=this.cup;
+  this.cup.outlets=coffeeStation(layout.cafe).outlets;
   this.lift.registerStaff(this.actor,{walk:(a,p)=>this.walk(a,p),arrive:(a,floor)=>{
    if(floor===1){this.set('to_coffee');this.walk(a,this.points.pickup);this.barista.coffeeDuty=true;this.walk(this.barista,this.points.service);}
    else{this.set('return_gate');this.walk(a,this.points.outside);}
@@ -88,7 +94,11 @@ export class StaffCoffee{
   }
  }
  assignCup(owner){
-  this.cup.owner=owner;for(const a of[this.actor,this.barista])a.coffeeHeld=owner===a.id?this.cup:null;
+  this.cup.owner=owner;
+  for(const a of[this.actor,this.barista]){
+   if(owner===a.id)a.coffeeHeld=this.cup;
+   else if(a.coffeeHeld===this.cup)a.coffeeHeld=null;
+  }
  }
  updateCup(){
   if(!this.points)return;
@@ -143,7 +153,8 @@ export class StaffCoffee{
     break;
    case 'brew':
     this.turn(a,b,dt);this.turn(b,{x:b.x,z:b.z-1},dt);
-    if(this.elapsed>4){this.cup.fill=1;this.assignCup(b.id);this.action(b,'take',p.cafeCup,1.3);this.set('barista_take');}break;
+    Object.assign(this.cup,coffeeBrew(this.elapsed));
+    if(this.elapsed>COFFEE_BREW.take){this.cup.fill=1;this.cup.flow=0;this.assignCup(b.id);this.action(b,'take',p.cafeCup,1.3);this.set('barista_take');}break;
    case 'barista_take':
     if(this.elapsed>1.3){this.set('offer');this.action(b,'offer',{x:(a.x+b.x)/2,y:CAFE_FLOOR+1.52,z:(a.z+b.z)/2},1.6);}break;
    case 'offer':

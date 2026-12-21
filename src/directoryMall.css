@@ -1,5 +1,7 @@
 .directory-mall {
   --mall-gutter: clamp(1.25rem, 3.5vw, 3.75rem);
+  --mall-ink: #f7f3e7;
+  --mall-glass: #102b21e8;
   position: relative;
   width: calc(100% + var(--mall-gutter) * 2);
   height: clamp(28rem, 42vw, 42rem);
@@ -9,7 +11,8 @@
   border-radius: 0;
   overflow: hidden;
   isolation: isolate;
-  background: #081321;
+  background: #10241d;
+  touch-action: pan-y;
 }
 
 .directory-mall iframe {
@@ -20,72 +23,113 @@
   height: 100%;
   border: 0;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity .55s ease;
 }
 
-.directory-mall__poster { position: absolute; inset: 0; display: block; opacity: 1; transition: opacity .55s ease; }
+/* Fade the opaque poster above the prepared frame. Fading both layers would
+   expose the dark background halfway through the transition. */
+.directory-mall__poster {
+  position: absolute; inset: 0; z-index: 1;
+  display: block; opacity: 1; pointer-events: none;
+  transition: opacity 650ms cubic-bezier(.22, 1, .36, 1);
+}
 .directory-mall__poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.directory-mall[data-state='ready'] iframe { opacity: 1; }
 .directory-mall[data-state='ready'] .directory-mall__poster { opacity: 0; }
-
-@media (prefers-reduced-motion: reduce) {
-  .directory-mall iframe, .directory-mall__poster { transition: none; }
-}
 
 .directory-mall:focus-visible { outline: 2px solid #e5f25a; outline-offset: -4px; }
 .directory-mall:is(:fullscreen, [data-fullscreen='true']) {
   position: fixed; inset: 0; z-index: 2147483647;
   width: 100vw; height: 100dvh; margin: 0;
 }
-.directory-mall::backdrop { background: #081321; }
+.directory-mall::backdrop { background: #10241d; }
 
-.directory-mall__sound {
-  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
-  padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent;
-  color: #fff; cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent;
+.directory-mall__loading,
+.directory-mall__play,
+.directory-mall__error,
+.directory-mall__controls {
+  position: absolute; z-index: 2;
+  color: var(--mall-ink); background: var(--mall-glass);
+  border: 1px solid #f1e7c52b;
+  box-shadow: 0 4px 24px #071b2226, inset 0 1px 0 #ffffff08;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
 }
-.directory-mall__sound:disabled { cursor: default; }
-.directory-mall__sound-icon,
-.directory-mall__fullscreen {
-  position: absolute; bottom: max(1rem, env(safe-area-inset-bottom));
-  display: grid; width: 48px; height: 48px; padding: 0; place-items: center;
-  border: 1px solid #ffffff50; border-radius: 50%; color: #fff;
-  background: #081321b3; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+.directory-mall__loading,
+.directory-mall__play,
+.directory-mall__error { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.directory-mall__loading {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 52px; padding: 0 22px 0 18px; border-radius: 999px;
+  font-size: 14px; font-weight: 500; letter-spacing: .01em;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 220ms ease, visibility 0s 220ms;
 }
-.directory-mall__sound-icon { right: calc(max(var(--mall-gutter), env(safe-area-inset-right)) + 60px); }
-.directory-mall__sound:disabled .directory-mall__sound-icon { opacity: .4; }
-.directory-mall__fullscreen { right: max(var(--mall-gutter), env(safe-area-inset-right)); cursor: pointer; }
-.directory-mall__sound-icon svg,
-.directory-mall__fullscreen svg { width: 22px; height: 22px; }
-.directory-mall__sound:focus-visible { outline: 2px solid #e5f25a; outline-offset: -4px; }
-.directory-mall__fullscreen:focus-visible { outline: 2px solid #e5f25a; outline-offset: 3px; }
-.directory-mall__fullscreen:hover,
-.directory-mall__sound:hover .directory-mall__sound-icon { background: #081321e6; }
+.directory-mall__loading[data-visible='true'] { opacity: 1; visibility: visible; transition-delay: 0s; }
+.directory-mall__spinner {
+  display: block; width: 20px; height: 20px; flex: 0 0 auto;
+  border: 1.5px solid #e8dfba38; border-top-color: #ede3b9; border-right-color: #ede3b9;
+  border-radius: 50%;
+}
+.directory-mall__loading[data-visible='true'] .directory-mall__spinner { animation: mall-loading-turn 1s linear infinite; }
+@keyframes mall-loading-turn { to { transform: rotate(360deg); } }
 
-.directory-mall__sound,
-.directory-mall__fullscreen { transition: opacity 180ms ease, visibility 0s; }
+.directory-mall__play {
+  display: grid; place-items: center; width: 68px; height: 68px;
+  padding: 0; margin: 0; border-radius: 50%; cursor: pointer;
+}
+.directory-mall__play svg { width: 28px; height: 28px; }
+.directory-mall__error { width: max-content; max-width: calc(100% - 32px); padding: 20px 24px; border-radius: 20px; text-align: center; }
+.directory-mall__error p { margin: 0 0 14px; font-size: 15px; font-weight: 500; }
+.directory-mall__error button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 44px; padding: 0 16px; border: 1px solid #f1e7c540; border-radius: 999px;
+  font: inherit; font-size: 14px; color: var(--mall-ink); background: #f7f3e70d; cursor: pointer;
+}
+.directory-mall__error svg { width: 18px; height: 18px; }
+
+.directory-mall__controls {
+  right: max(var(--mall-gutter), env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  transition: opacity 200ms ease, transform 200ms ease, visibility 0s;
+}
+.directory-mall[data-state='ready']:not([data-revealed='true']):not([data-fullscreen='true']) .directory-mall__controls {
+  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(4px);
+}
+.directory-mall__controls button {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  padding: 0; margin: 0; border: 0; border-radius: 50%;
+  color: var(--mall-ink); background: transparent; cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.directory-mall__controls button:disabled { opacity: .4; cursor: default; }
+.directory-mall__controls svg { width: 20px; height: 20px; }
+.directory-mall__control-divider { width: 1px; height: 18px; margin: 0 4px; background: #f1e7c526; }
+.directory-mall button { -webkit-tap-highlight-color: transparent; }
+.directory-mall button:focus-visible { outline: 2px solid #e5f25a; outline-offset: 3px; }
+@media (hover: hover) {
+  .directory-mall__controls button:not(:disabled):hover,
+  .directory-mall__error button:hover { background: #f7f3e71a; }
+  .directory-mall__play:hover { background: #1d4032f5; }
+}
 @media (hover: hover) and (pointer: fine) {
-  .directory-mall:not([data-fullscreen='true']):not(:hover):not(:focus-visible):not(:has(:focus-visible)) > :is(.directory-mall__sound, .directory-mall__fullscreen) {
-    opacity: 0;
-    visibility: hidden;
-    transition-delay: 0s, 180ms;
+  .directory-mall:not([data-fullscreen='true']):not(:hover):not(:focus-visible):not(:has(:focus-visible)) .directory-mall__controls {
+    opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(4px);
+    transition-delay: 0s, 0s, 200ms;
   }
 }
 .directory-mall[data-fullscreen='true'][data-controls-hidden='true'],
 .directory-mall[data-fullscreen='true'][data-controls-hidden='true'] * { cursor: none !important; }
-.directory-mall[data-fullscreen='true'][data-controls-hidden='true'] > :is(.directory-mall__sound, .directory-mall__fullscreen) {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition-delay: 0s, 180ms;
-}
-@media (prefers-reduced-motion: reduce) {
-  .directory-mall__sound,
-  .directory-mall__fullscreen { transition: none; }
+.directory-mall[data-fullscreen='true'][data-controls-hidden='true'] .directory-mall__controls {
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition-delay: 0s, 0s, 200ms;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .directory-mall__poster, .directory-mall__loading, .directory-mall__controls,
+  .directory-mall__controls button { transition: none; }
+  .directory-mall__loading[data-visible='true'] .directory-mall__spinner { animation: none; }
+}
 @media (max-width: 40rem) {
   .directory-mall { --mall-gutter: .85rem; height: clamp(25rem, 64svh, 32rem); }
   .directory-mall:is(:fullscreen, [data-fullscreen='true']) { height: 100dvh; }
+  .directory-mall__controls { bottom: max(14px, env(safe-area-inset-bottom)); }
 }

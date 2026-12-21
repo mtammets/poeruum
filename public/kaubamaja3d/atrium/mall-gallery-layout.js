@@ -24,7 +24,7 @@ export function galleryWalls(shop){
 }
 
 function columns(wall,width){return Math.max(0,Math.floor((wall.length+gap+1e-8)/(width+2*FRAME_EDGE+gap)));}
-function grid(walls,count){
+function grid(walls,count,singleRowMinimum=1.02){
   let chosen;
   for(let rows=1;rows<=4;rows++){
     let verticalLow=0,verticalHigh=1.62;
@@ -42,7 +42,7 @@ function grid(walls,count){
     chosen={rows,width:low,height:low/ratio};
     // Use the available solid walls before introducing a second row. Dense
     // catalogues still keep every product, with one consistent frame size.
-    if(low>=Math.min(1.02,largest)-.001)break;
+    if(low>=Math.min(rows===1?singleRowMinimum:1.02,largest)-.001)break;
   }
   return chosen;
 }
@@ -50,7 +50,10 @@ function grid(walls,count){
 export function shopGallery(shop){
   const products=shop.products||[];if(!products.length)return[];
   const walls=galleryWalls(shop).filter((_,i)=>shop.corner||products.length>6||i===0);
-  const {rows,width,height}=grid(walls,products.length),pitch=width+2*FRAME_EDGE+gap;
+  // The long L-shaped gallery can keep 20–22 products at eye level with a
+  // modestly smaller frame. The regular-room threshold split it into two
+  // rows even though a single row still had ample, readable wall space.
+  const {rows,width,height}=grid(walls,products.length,shop.corner ? .9 : 1.02),pitch=width+2*FRAME_EDGE+gap;
   const total=walls.reduce((sum,w)=>sum+w.length,0);
   const allocations=walls.map(w=>({wall:w,capacity:columns(w,width)*rows,count:0,ideal:products.length*w.length/total}));
   for(let i=0;i<products.length;i++){

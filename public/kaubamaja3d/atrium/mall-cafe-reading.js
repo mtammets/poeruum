@@ -1,20 +1,32 @@
+/* global document */
 import * as T from '../vendor/three.module.min.js';
 import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
-import {smooth,visualPosition} from './mall-leisure.js';
+import {smooth} from './mall-leisure.js';
 import {coffeePose} from './mall-staff-coffee.js';
+import {createCoffeeCups} from './mall-coffee-cup.js';
+import {coffeeLocal,coffeeGrip} from './mall-coffee-motion.js';
 
 const blend=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
-export function readingSip(a,time){
-  if(a.phase!=='cafe_seated'||!a.cafeVisit?.reading||!a.intent.reading)return 0;
-  const age=time-a.leisureAt,cycle=age%19;
-  return smooth((cycle-8)/1.3)*(1-smooth((cycle-11.5)/1.4));
+export function readingMotion(a,time){
+  if(a.phase!=='cafe_seated'||!a.cafeVisit?.reading||!a.intent.reading)return{cycle:0,away:0,reach:0,held:false,sip:0};
+  const cycle=(time-a.leisureAt)%19;
+  return{cycle,away:smooth((cycle-7)/.6)*(1-smooth((cycle-11.4)/.6)),
+    reach:smooth((cycle-7.6)/.4)*(1-smooth((cycle-10.95)/.4)),held:cycle>=8&&cycle<10.95,
+    sip:smooth((cycle-8.8)/.25)*(1-smooth((cycle-9.7)/.3))};
 }
-function localPoint(a,p){
-  const position=visualPosition(a),c=Math.cos(a.angle),s=Math.sin(a.angle),scale=a.scale,floor=a.floorHeight||0;
-  const drop=Math.max(0,floor-.1075*scale+.72*scale-(a.seat?.height??.52)-.12)*(a.sit||0);
-  const dx=p.x-position.x,dz=p.z-position.z;
-  return{x:(dx*c-dz*s)/scale,y:(p.y-floor+.1075*scale+drop)/scale,z:(dx*s+dz*c)/scale};
+export const readingSip=(a,time)=>readingMotion(a,time).sip;
+export function readingCup(a,motion){
+  const table=coffeeLocal(a,a.cafeVisit.tableCup),high={...table,y:table.y+.16/a.scale};
+  const mouth={x:.025,y:1.35,z:.345},t=motion.cycle;
+  let position=table;
+  if(t>=8&&t<8.35)position=blend(table,high,smooth((t-8)/.35));
+  else if(t>=8.35&&t<9.05){const u=smooth((t-8.35)/.7);position=blend(high,mouth,u);position.y+=Math.sin(Math.PI*u)*.035;}
+  else if(t>=9.05&&t<9.7)position=mouth;
+  else if(t>=9.7&&t<10.4){const u=smooth((t-9.7)/.7);position=blend(mouth,high,u);position.y+=Math.sin(Math.PI*u)*.035;}
+  else if(t>=10.4&&t<10.75)position=blend(high,table,smooth((t-10.4)/.35));
+  return{...position,physical:true,worldAngle:a.angle,tilt:-.23*motion.sip,fill:1};
 }
+const paperGrip=(paper,side)=>({x:paper.x+side*.37,y:paper.y-.1*Math.cos(paper.tilt)-.025*Math.sin(paper.tilt),z:paper.z-.1*Math.sin(paper.tilt)+.025*Math.cos(paper.tilt)});
 function elbow(hand,side){
   const shoulder={x:side*.195,y:1.245,z:0},axis=new T.Vector3(hand.x-shoulder.x,hand.y-shoulder.y,hand.z),length=axis.length();axis.normalize();
   const bend=new T.Vector3(side*.13,-.3,-.05);bend.addScaledVector(axis,-bend.dot(axis)).normalize().multiplyScalar(Math.sqrt(Math.max(0,.35**2-(length/2)**2)));
@@ -25,23 +37,30 @@ export function cafeReadingPose(a,time){
   const visit=a.cafeVisit;if(!visit?.reading)return null;
   if(a.coffeeAction){
     const pose=coffeePose(a);if(!pose)return null;
-    if(pose.cup&&a.coffeeAction.kind==='place')pose.cup={...pose.cup,...blend({x:.22,y:1.1,z:.19},localPoint(a,a.coffeeAction.target),smooth(a.coffeeAction.age/a.coffeeAction.duration))};
-    if(pose.cup)pose.right={x:pose.cup.x+.137,y:pose.cup.y+.005,z:pose.cup.z};
+    if(pose.cup&&a.coffeeAction.kind==='place'){
+      pose.cup={...pose.cup,...blend({x:.22,y:1.1,z:.19},coffeeLocal(a,a.coffeeAction.target),smooth(a.coffeeAction.age/a.coffeeAction.duration))};
+      pose.right=pose.cup.physical?coffeeGrip(a,pose.cup):{x:pose.cup.x+.137,y:pose.cup.y+.005,z:pose.cup.z};
+    }
     return arms(pose);
   }
   if(a.leisure!=='newspaper')return null;
-  const age=time-a.leisureAt,sip=readingSip(a,time),closing=a.phase==='cafe_rising'?1-smooth((time-a.transitionAt)/.65):1;
+  const age=time-a.leisureAt,motion=readingMotion(a,time),closing=a.phase==='cafe_rising'?1-smooth((time-a.transitionAt)/.65):1;
   const amount=smooth(age/1.1)*closing;
-  const pageTime=age%14,turn=sip===0&&pageTime>4&&pageTime<5.4?(pageTime-4)/1.4:0;
-  const paper={x:-sip*.055,y:1.055-sip*.06,z:.45,tilt:.48,amount,turn};
-  const left=blend({x:-.30,y:.78,z:0},{x:paper.x-.37,y:paper.y-.065,z:paper.z-.03},amount);
-  let right=blend({x:.30,y:.78,z:0},{x:paper.x+.37-Math.sin(turn*Math.PI)*.21,y:paper.y-.065+Math.sin(turn*Math.PI)*.035,z:paper.z-.03},amount);
+  const pageTime=age%19,turn=motion.away===0&&pageTime>4&&pageTime<5.4?(pageTime-4)/1.4:0;
+  // Lower the paper first, then rest it on the lap. Lifting the cup only
+  // starts after its path is clear and the right hand has reached the handle.
+  const lower=smooth(motion.away*2),lay=smooth((motion.away-.4)/.6);
+  const paper={x:-.04*motion.away,y:1.04-.26*lower+.1*smooth((lay-.8)/.2),z:.25+.28*lay,tilt:.4+1.15*lay,amount,turn};
+  const left=blend({x:-.30,y:.78,z:0},paperGrip(paper,-1),amount),rightGrip=paperGrip(paper,1);
+  rightGrip.x-=Math.sin(turn*Math.PI)*.21;rightGrip.y+=Math.sin(turn*Math.PI)*.035;
+  let right=blend({x:.30,y:.78,z:0},rightGrip,amount);
   let cup=null;
-  if(sip>0&&visit.tableCup){
-    cup={...blend(localPoint(a,visit.tableCup),{x:.11,y:1.46,z:.36},sip),tilt:-.25*sip,fill:1};
-    right={x:cup.x+.137,y:cup.y+.005,z:cup.z};
+  if(visit.tableCup&&motion.reach>0){
+    const held=readingCup(a,motion);
+    right=blend(right,coffeeGrip(a,held),motion.reach);
+    if(motion.held)cup=held;
   }
-  return arms({amount,pitch:.2*amount,paper,left,right,cup});
+  return arms({amount,pitch:.2*amount*(1-motion.sip),paper,left,right,cup});
 }
 
 export function newspaperGeometry(side){
@@ -51,10 +70,20 @@ export function newspaperGeometry(side){
     const x=p.getX(i);p.setZ(i,Math.sin(Math.abs(x)/.4*Math.PI)*.018+Math.abs(x)*.025);
     uv.setX(i,x/.8+.5);
   }
-  geometry.computeVertexNormals();return geometry;
+  geometry.computeVertexNormals();
+  // Two printed faces, each with its own reading direction. DoubleSide on a
+  // single printed plane makes the outside of an open newspaper a mirror.
+  const back=geometry.clone(),backUV=back.attributes.uv,index=back.index;
+  for(let i=0;i<uv.count;i++){
+    backUV.setXY(i,1-uv.getX(i),uv.getY(i)*.5);
+    uv.setY(i,uv.getY(i)*.5+.5);
+  }
+  for(let i=0;i<index.count;i+=3){const b=index.getX(i+1);index.setX(i+1,index.getX(i+2));index.setX(i+2,b);}
+  back.computeVertexNormals();
+  const printed=mergeGeometries([geometry,back]);geometry.dispose();back.dispose();return printed;
 }
 export function newspaperMaterial(){
-  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=512;
+  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=1024;
   const ctx=canvas.getContext('2d');ctx.fillStyle='#eee6cf';ctx.fillRect(0,0,768,512);
   ctx.fillStyle='#37443b';ctx.textAlign='center';ctx.font='700 54px Georgia';ctx.fillText('POERUUM',384,65);
   ctx.fillRect(30,83,708,3);ctx.font='16px Georgia';ctx.fillText('LOOD  ·  KOHV  ·  HOROSKOOP',384,108);
@@ -66,34 +95,29 @@ export function newspaperMaterial(){
       ctx.globalAlpha=.7;ctx.fillRect(x+col*171,top+row*10,width,2);ctx.globalAlpha=1;
     }
   }
+  ctx.translate(0,512);ctx.fillStyle='#eee6cf';ctx.fillRect(0,0,768,512);
+  ctx.fillStyle='#37443b';ctx.textAlign='center';ctx.font='700 54px Georgia';ctx.fillText('POERUUM',384,65);
+  ctx.fillRect(30,83,708,3);ctx.font='16px Georgia';ctx.fillText('INIMESED  ·  DISAIN  ·  KAUBAMAJA',384,108);
+  for(const [x,title]of[[32,'Kohtumispaik'],[407,'Disain ja käsitöö']]){
+    ctx.textAlign='left';ctx.font='700 27px Georgia';ctx.fillText(title,x,155);
+    if(x===407){ctx.fillStyle='#839484';ctx.fillRect(x,174,327,104);ctx.fillStyle='#37443b';}
+    for(let col=0;col<2;col++)for(let row=0;row<(x===407?18:32);row++){
+      ctx.globalAlpha=.7;ctx.fillRect(x+col*171,(x===407?294:178)+row*10,145-((row*11+col*7)%29),2);ctx.globalAlpha=1;
+    }
+  }
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  return new T.MeshLambertMaterial({map,side:T.DoubleSide});
+  return new T.MeshLambertMaterial({map,side:T.FrontSide});
 }
 
 export function createCafeCups(stage){
-  const parts=[];
-  function part(geometry,color,x=0,y=0,z=0,rx=0){
-    const g=geometry.toNonIndexed();geometry.dispose();g.rotateX(rx);g.translate(x,y,z);
-    const c=new T.Color(color),colors=new Float32Array(g.attributes.position.count*3);
-    for(let i=0;i<colors.length;i+=3)c.toArray(colors,i);
-    g.setAttribute('color',new T.BufferAttribute(colors,3));parts.push(g);
-  }
-  part(new T.CylinderGeometry(.13,.11,.23,20,1,true),'#eee6d4');
-  part(new T.TorusGeometry(.119,.012,8,24),'#f4f2e9',0,.115,0,Math.PI/2);
-  part(new T.CylinderGeometry(.11,.11,.008,20),'#765139',0,.065);
-  part(new T.TorusGeometry(.065,.017,8,16),'#eee6d4',.145);
-  const geometry=mergeGeometries(parts);parts.forEach(p=>p.dispose());
-  const material=new T.MeshLambertMaterial({vertexColors:true}),mesh=new T.InstancedMesh(geometry,material,7),object=new T.Object3D();
-  mesh.name='Cafe reader cups';mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;mesh.count=0;stage.life.add(mesh);
+  const cups=createCoffeeCups(stage,7,'Cafe reader cups');
   return{update(cafe,time){
-    mesh.count=0;
-    const add=(position,angle=0)=>{if(!position)return;object.position.set(position.x,position.y,position.z);object.rotation.y=angle;object.updateMatrix();mesh.setMatrixAt(mesh.count++,object.matrix);};
-    const brewing=cafe.orders?.cup;if(brewing?.owner==='machine')add(brewing.position);
+    const visible=[],brewing=cafe.orders?.cup;if(brewing?.owner==='machine')visible.push(brewing);
     for(const [seatId,cup]of cafe.cups){
       const actor=cafe.sim.actors.get(cup.owner);
-      if(actor?.cafeVisit?.seat?.id===seatId&&readingSip(actor,time)>0)continue;
-      const seat=cafe.sim.layout.cafe.seats.find(s=>s.id===seatId);if(seat)add(cup.position,seat.angle);
+      if(actor?.cafeVisit?.seat?.id===seatId&&readingMotion(actor,time).held)continue;
+      const seat=cafe.sim.layout.cafe.seats.find(s=>s.id===seatId);if(seat)visible.push({...cup,fill:1,angle:seat.angle});
     }
-    mesh.instanceMatrix.needsUpdate=true;
-  },dispose(){stage.life.remove(mesh);geometry.dispose();material.dispose();}};
+    cups.update(visible,time);
+  },dispose(){cups.dispose();}};
 }

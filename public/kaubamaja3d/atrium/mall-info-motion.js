@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
+import {createCoffeeCups} from './mall-coffee-cup.js';
 
-// Small, merged dynamic objects: one draw for the gate and one for the cup.
+// Small, merged dynamic objects, with a separate fill level for the cup.
 // The counter and its visitor exclusion area retain their original outline.
 function joined(parts){
  const position=[],normal=[],color=[];
@@ -21,13 +22,8 @@ export function createInfoMotion(stage,info){
   [new T.BoxGeometry(.19,.075,length+.02),'#483321',0,1.51,length/2],
   [new T.BoxGeometry(.06,.05,.22),'#b5965d',.105,1.16,length-.205],
  ]),material);gate.name='Information desk staff gate';gate.position.set(r.x1-r.thickness/2,0,r.back+.075);
- const cup=new T.Mesh(joined([
-  [new T.CylinderGeometry(.13,.11,.23,16,1,true),'#eee6d4',0,0,0],
-  [new T.TorusGeometry(.119,.012,6,16),'#f4f2e9',0,.115,0,Math.PI/2],
-  [new T.CylinderGeometry(.11,.11,.008,16),'#625443',0,.065,0],
-  [new T.TorusGeometry(.065,.017,6,12),'#eee6d4',.145,0,0,0],
- ]),material);cup.name='Reception coffee cup';stage.life.add(gate,cup);
- return{update(){gate.rotation.y=-(info.staffGate?.open||0)*Math.PI/2;const coffee=info.coffee;
-   cup.visible=!!coffee?.position&&['desk','front','cafe'].includes(coffee.owner);if(cup.visible)cup.position.set(coffee.position.x,coffee.position.y,coffee.position.z);
-  },dispose(){stage.life.remove(gate,cup);gate.geometry.dispose();cup.geometry.dispose();material.dispose();}};
+ const cups=createCoffeeCups(stage,1,'Reception coffee cup');stage.life.add(gate);
+ return{update(time=0){gate.rotation.y=-(info.staffGate?.open||0)*Math.PI/2;const coffee=info.coffee;
+   cups.update(coffee?.position&&['desk','front','cafe'].includes(coffee.owner)?[coffee]:[],time);
+  },dispose(){stage.life.remove(gate);gate.geometry.dispose();cups.dispose();material.dispose();}};
 }

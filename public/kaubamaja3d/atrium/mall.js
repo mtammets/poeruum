@@ -37,7 +37,7 @@ const params=new URLSearchParams(location.search),testMode=false,preview=false;
 // The reviewed Pi building remains available even when the live API is offline.
 let buildingPlan=await fetch('./building-plan.json').then(r=>{if(!r.ok)throw Error('Building unavailable');return r.json();});
 if(!validBuilding(buildingPlan))throw Error('Invalid building plan');
-let hostActive=true,renderCount=0;
+let hostActive=true,renderCount=0,posterAspect=null;
 const livePopulation=new LivePopulation();let liveActivity=null,lastLiveTick=-1;
 const notify=(type,detail={})=>{if(window.parent!==window)window.parent.postMessage({type,...detail},location.origin);};
 document.title='Poeruumi 3D-kaubamaja';
@@ -90,10 +90,17 @@ async function apply(data){
         doors.prepareProducts();
         // Show one complete opening view; the editor prepares subsequent views
         // in the background while this frame remains on screen.
-        stage.setShot(hero());await stage.prime(hero());
+        const openingView=hero();
+        // Match object-fit: cover on the responsive poster, including tablet
+        // and short phone viewports. Keep the same lens throughout the reveal.
+        if(posterAspect){
+          const source=overviewShot(layout,posterAspect);
+          openingView.fov=2*Math.atan(Math.tan(source.fov*Math.PI/360)*Math.min(1,posterAspect/stage.aspect))*180/Math.PI;
+        }
+        stage.setShot(openingView);await stage.prime(openingView);
         people.draw([{x:0,z:4,angle:0,scale:1.45,seed:1,walked:0,moving:false,phase:'in_store'}],0);doors.update(simulation,0);await stage.prepare();people.draw([],0);
         const designView=preview&&params.get('view'),opening=designView==='exterior'?master():designView==='entry'?entry():designView==='shop'?shopPreview():designView?sceneryShots(layout,stage.aspect).find(s=>s.id==='scenery:'+designView):null;
-        stage.setShot(opening||hero());if(opening)manual=true;
+        stage.setShot(opening||openingView);if(opening)manual=true;
         ready=true;last=performance.now();nextFrame=last;
       }else{doors.startProducts();director.reset();editor.reset({forgetCoverage:true});scenery.reset(stage,{forgetSequence:true});interludes.reset(stage,time);}
     }finally{rebuilding=false;}
@@ -119,6 +126,7 @@ window.addEventListener('message',event=>{
   }
   if(data?.type==='mall:catalog'&&Array.isArray(data.stores)){
     if(validBuilding(data.building))buildingPlan=data.building;
+    if(Number.isFinite(data.posterAspect)&&data.posterAspect>.1&&data.posterAspect<10)posterAspect=data.posterAspect;
     pendingCatalog=data.stores.filter(s=>s&&typeof s.id==='string'&&typeof s.name==='string'&&s.status==='open'&&Array.isArray(s.products)).slice(0,100);
     void drainCatalog();
   }
@@ -331,7 +339,7 @@ function frame(now){
   if(paused&&presented&&!stage.needsFrame&&!ledRest.needsFrame&&!doors?.needsFrame){last=now;nextFrame=now;return;}
   const deadline=nextFrameDeadline(now,nextFrame);if(deadline===null)return;nextFrame=deadline;
   const elapsed=now-last,dt=Math.min(.16,elapsed/1000);last=now;if(!ready||rebuilding)return;
-  if(!presented){stage.prepareNext();if(!stage.render())return;if(++warmFrames>=3){presented=true;doors.startProducts();frameTimes.length=0;last=performance.now();nextFrame=last;fpsStart=last;frames=0;document.getElementById('curtain').classList.add('ready');notify('mall:ready');sendAcoustics();}return;}
+  if(!presented){stage.prepareNext();if(!stage.render(null,0))return;if(++warmFrames>=3){presented=true;doors.startProducts();frameTimes.length=0;last=performance.now();nextFrame=last;fpsStart=last;frames=0;document.getElementById('curtain').classList.add('ready');notify('mall:ready');sendAcoustics();}return;}
   const frameStarted=performance.now();
   frameTimes.push(elapsed);if(frameTimes.length>300)frameTimes.shift();
   if(!paused){time+=dt;liveTick();advanceWorld(dt);}

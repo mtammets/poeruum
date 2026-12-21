@@ -5,9 +5,16 @@ import { publicMallCatalog } from './lib/directoryPresentation'
 import { DirectoryMallRadio } from './lib/directoryMallRadio'
 import useSceneFullscreen from './themes/christmas/useChristmasFullscreen'
 import DirectoryMallPoster from './DirectoryMallPoster'
+import DirectoryMallLoading from './DirectoryMallLoading'
 import './directoryMall.css'
 
 const unavailable: MallActivity = { version: 1, state: 'unavailable', observedAt: null, hall: 0, stores: [] }
+const prefersManualStart = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
+
+function PlayIcon() {
+  return <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.7c0-.8.9-1.3 1.6-.9l10 6.3a1 1 0 0 1 0 1.8l-10 6.3c-.7.4-1.6-.1-1.6-.9V5.7Z" /></svg>
+}
 
 export default function DirectoryMall({ stores, catalogReady = true }: { stores: StoreDirectoryEntry[]; catalogReady?: boolean }) {
   const root = useRef<HTMLElement>(null)
@@ -20,17 +27,35 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   const [near, setNear] = useState(false)
   const [visible, setVisible] = useState(false)
   const [pageVisible, setPageVisible] = useState(!document.hidden)
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [paused, setPaused] = useState(false)
+  const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>(() => prefersManualStart() ? 'idle' : 'loading')
+  const [revealed, setRevealed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [activity, setActivity] = useState<MallActivity | null>(null)
   const [building, setBuilding] = useState<MallBuilding | null>(null)
   const catalog = useMemo(() => publicMallCatalog(stores), [stores])
-  const mounted = near
+  const mounted = near && state !== 'idle'
+
+  const togglePlayback = () => {
+    if (state === 'idle') { setPaused(false); setState('loading') }
+    else if (state === 'ready') setPaused(value => !value)
+  }
+  const retry = () => {
+    setRevealed(false); setState('loading'); setAttempt(value => value + 1)
+    root.current?.focus({ preventScroll: true })
+  }
+
+  useEffect(() => {
+    if (state !== 'ready') { setRevealed(false); return }
+    // The poster's transition normally releases playback. Also cover reduced
+    // motion, background tabs and browsers that omit transitionend.
+    const timer = window.setTimeout(() => setRevealed(true), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900)
+    return () => window.clearTimeout(timer)
+  }, [state, attempt])
 
   useEffect(() => {
     const element = root.current
-    if (!element || !fullscreen.expanded) return
+    if (!element || !fullscreen.expanded || state !== 'ready' || paused || !revealed) return
     let timer = 0, wakeOnly = false
     let keyboard = !!element.querySelector(':focus-visible') || element.matches(':focus-visible')
     const reveal = () => {
@@ -44,7 +69,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
       move()
     }
     const click = (event: MouseEvent) => {
-      // The first tap on an idle scene reveals its controls without muting it.
+      // The first tap on an idle scene only reveals its controls.
       // WebKit can deliver that tap as a click without a preceding pointerdown.
       if (element.dataset.controlsHidden === 'true') { wakeOnly = true; move() }
       if (wakeOnly) { wakeOnly = false; event.preventDefault(); event.stopPropagation() }
@@ -68,7 +93,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
       element.removeEventListener('focusin', focus)
       document.removeEventListener('keydown', key, true)
     }
-  }, [fullscreen.expanded])
+  }, [fullscreen.expanded, paused, revealed, state])
 
   useEffect(() => {
     if (!media.current) return
@@ -80,8 +105,8 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   }, [])
 
   useEffect(() => {
-    radio.current?.setVisible(visible && pageVisible && state === 'ready')
-  }, [visible, pageVisible, state])
+    radio.current?.setVisible(visible && pageVisible && state === 'ready' && revealed && !paused)
+  }, [visible, pageVisible, state, revealed, paused])
 
   useEffect(() => {
     const element = root.current
@@ -91,7 +116,8 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
     const visibility = () => setPageVisible(!document.hidden)
     document.addEventListener('visibilitychange', visibility)
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const motion = () => setPaused(preference.matches)
+    // A preference change may pause playback, but must not undo a user's pause.
+    const motion = () => { if (preference.matches) setPaused(true) }
     preference.addEventListener('change', motion)
     return () => {
       preload.disconnect(); viewport.disconnect()
@@ -138,8 +164,10 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
       const target = frame.current?.contentWindow
       // An unresolved catalogue is not an empty mall. Send the plan and shops
       // together so a plan update cannot start an empty building first.
-      if (catalogReady) target?.postMessage({ type: 'mall:catalog', stores: catalog, building }, window.location.origin)
-      target?.postMessage({ type: 'mall:playback', active: visible && pageVisible, paused }, window.location.origin)
+      const poster = root.current?.querySelector('picture img') as HTMLImageElement | null
+      const posterAspect = poster?.naturalHeight ? poster.naturalWidth / poster.naturalHeight : null
+      if (catalogReady) target?.postMessage({ type: 'mall:catalog', stores: catalog, building, posterAspect }, window.location.origin)
+      target?.postMessage({ type: 'mall:playback', active: visible && pageVisible, paused: paused || !revealed || state !== 'ready' }, window.location.origin)
       target?.postMessage({ type: 'mall:activity', activity: activity ?? unavailable }, window.location.origin)
     }
     const receive = (event: MessageEvent) => {
@@ -151,7 +179,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
     }
     window.addEventListener('message', receive); send()
     return () => window.removeEventListener('message', receive)
-  }, [activity, building, catalog, catalogReady, mounted, pageVisible, paused, visible, attempt])
+  }, [activity, building, catalog, catalogReady, mounted, pageVisible, paused, revealed, state, visible, attempt])
 
   useEffect(() => {
     if (!mounted || !visible || !pageVisible || state !== 'loading') return
@@ -159,41 +187,56 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
     return () => window.clearTimeout(timeout)
   }, [mounted, state, attempt, pageVisible, visible])
 
-  useEffect(() => {
-    if (state !== 'error' || !visible || !pageVisible || attempt >= 3) return
-    const retry = window.setTimeout(() => { setState('loading'); setAttempt(value => value + 1) }, 10000 * 2 ** attempt)
-    return () => window.clearTimeout(retry)
-  }, [state, pageVisible, attempt, visible])
-
-  return <section ref={root} className="directory-mall" aria-label="Poeruumi kaubamaja otsevaade"
+  return <section ref={root} className="directory-mall" aria-label="Poeruumi 3D-kaubamaja"
     aria-busy={state === 'loading'} aria-keyshortcuts="Space F" tabIndex={0}
     data-state={state} data-live-state={activity?.state ?? 'connecting'} data-sound={soundEnabled ? 'on' : 'off'}
+    data-paused={paused ? 'true' : undefined} data-revealed={revealed ? 'true' : undefined}
     data-fullscreen={fullscreen.expanded ? 'true' : undefined}
     role={fullscreen.fallback ? 'dialog' : undefined} aria-modal={fullscreen.fallback ? true : undefined}
     onKeyDown={event => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
-      if (event.code === 'Space' && event.target === event.currentTarget) { event.preventDefault(); setPaused(value => !value) }
+      if (event.code === 'Space' && event.target === event.currentTarget) { event.preventDefault(); togglePlayback() }
       if (event.key.toLowerCase() === 'f') { event.preventDefault(); void fullscreen.toggle() }
+    }}
+    onClick={event => { if (event.target === event.currentTarget) togglePlayback() }}
+    onTransitionEnd={event => {
+      if (state === 'ready' && event.propertyName === 'opacity' && event.target instanceof HTMLElement && event.target.classList.contains('directory-mall__poster')) setRevealed(true)
     }}>
     <DirectoryMallPoster />
-    {mounted && <iframe key={attempt} ref={frame} src="/kaubamaja3d/atrium/index.html" title="Poeruumi kaubamaja otsevaade"
+    {mounted && <iframe key={attempt} ref={frame} src="/kaubamaja3d/atrium/index.html" title="Poeruumi 3D-kaubamaja" aria-hidden={state !== 'ready'}
       tabIndex={-1} sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" />}
     <audio ref={media} preload="none" hidden />
-    <button className="directory-mall__sound" type="button" disabled={state !== 'ready' || (!radioAvailable && !soundEnabled)}
-      aria-label={soundEnabled ? 'Lülita kaubamaja heli välja' : 'Lülita kaubamaja heli sisse'} aria-pressed={soundEnabled}
-      onClick={() => radio.current?.toggle()}>
-      <span className="directory-mall__sound-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <DirectoryMallLoading active={state === 'loading'} />
+    {(state === 'idle' || state === 'ready' && paused) && <button className="directory-mall__play" type="button"
+      aria-label={state === 'idle' ? 'Käivita kaubamaja vaade' : 'Jätka kaubamaja vaadet'}
+      onClick={() => { togglePlayback(); root.current?.focus({ preventScroll: true }) }}><PlayIcon /></button>}
+    {state === 'error' && <div className="directory-mall__error">
+      <p role="status">Vaade ei avanenud</p>
+      <button type="button" onClick={retry}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 6.1A8 8 0 0 1 20 12M4 12a8 8 0 0 0 13.9 5.9" /></svg>
+        Proovi uuesti
+      </button>
+    </div>}
+    {(state === 'ready' || fullscreen.expanded) && <div className="directory-mall__controls" role="group" aria-label="Kaubamaja vaate juhtimine">
+      <button className="directory-mall__pause" type="button" disabled={state !== 'ready'}
+        aria-label={paused ? 'Jätka kaubamaja vaadet' : 'Peata kaubamaja vaade'} onClick={togglePlayback}>
+        {paused ? <PlayIcon /> : <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>}
+      </button>
+      <button className="directory-mall__sound" type="button" disabled={state !== 'ready' || paused || (!radioAvailable && !soundEnabled)}
+        aria-label={!radioAvailable && !soundEnabled ? 'Kaubamaja heli pole saadaval' : soundEnabled ? 'Lülita kaubamaja heli välja' : 'Lülita kaubamaja heli sisse'} aria-pressed={soundEnabled}
+        onClick={() => radio.current?.toggle()}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m11 5-6 4H2v6h3l6 4V5Z" />
           {soundEnabled ? <path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /> : <path d="m16 9 6 6m0-6-6 6" />}
         </svg>
-      </span>
-    </button>
-    <button ref={fullscreen.button} className="directory-mall__fullscreen" type="button" onClick={() => void fullscreen.toggle()}
-      aria-label={fullscreen.expanded ? 'Välju kaubamaja täisekraanivaatest' : 'Ava kaubamaja täisekraanivaade'} aria-pressed={fullscreen.expanded}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {fullscreen.expanded ? <path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5" /> : <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" />}
-      </svg>
-    </button>
+      </button>
+      <span className="directory-mall__control-divider" aria-hidden="true" />
+      <button ref={fullscreen.button} className="directory-mall__fullscreen" type="button" onClick={() => void fullscreen.toggle()}
+        aria-label={fullscreen.expanded ? 'Välju kaubamaja täisekraanivaatest' : 'Ava kaubamaja täisekraanivaade'} aria-pressed={fullscreen.expanded}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {fullscreen.expanded ? <path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5" /> : <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" />}
+        </svg>
+      </button>
+    </div>}
   </section>
 }

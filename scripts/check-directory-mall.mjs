@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { parse } from 'dotenv'
 import { chromium } from '@playwright/test'
+import { blockPreviewTelemetry } from './lib/block-preview-telemetry.mjs'
 
 // Exercise the real production server locally. Settings are overridden only
 // inside the test browser; all synthetic activity stays inside that browser.
@@ -16,6 +17,7 @@ try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw Error('Preview server exited') })])
   browser = await chromium.launch({ channel: 'chrome', headless: true })
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: { 'x-forwarded-host': 'kaubamaja.poeruum.ee' } })
+  await blockPreviewTelemetry(context)
   let view = '3d', campaign = 'off'
   await context.route('**/rest/v1/rpc/get_directory_presentation', route => route.fulfill({ json: { view, revision: 1 } }))
   await context.route('**/rest/v1/rpc/get_directory_campaign_v2', route => route.fulfill({ json: { theme: 'christmas', mode: campaign, startsAt: null, endsAt: null, revision: 1, serverNow: new Date().toISOString() } }))
@@ -29,10 +31,11 @@ try {
     await page.locator('.directory-mall[data-state=ready]').waitFor({ timeout: 60000 })
     return page.frames().find(frame => frame.url().includes('/kaubamaja3d/atrium/'))
   }
-  const pure = async () => {
+  const pure = async (state = 'ready') => {
     const mall = page.locator('.directory-mall')
-    assert.equal(await mall.innerText(), '')
-    assert.equal(await mall.locator('button').count(), 2)
+    if (state === 'error') assert.ok(await mall.getByRole('button', { name: 'Proovi uuesti' }).isVisible())
+    else assert.equal(await mall.innerText(), '')
+    assert.equal(await mall.locator('button').count(), state === 'error' ? 1 : 3)
     assert.equal(await mall.locator('nav, footer, input, a').count(), 0)
     assert.equal(await page.locator('main').count(), 1)
     assert.ok(await page.locator('.store-directory__nav').isVisible())
@@ -146,16 +149,20 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()
+  await page.locator('.directory-mall[data-state=idle]').waitFor()
+  assert.equal(await page.locator('.directory-mall iframe').count(), 0)
+  await page.getByRole('button', { name: 'Käivita kaubamaja vaade' }).click()
   const mobile = await ready(); await pure()
-  assert.ok(await mobile.evaluate(() => window.__atrium.state.paused))
+  await mobile.waitForFunction(() => !window.__atrium.state.paused)
   await page.screenshot({ path: 'output/mall-web/live-theme-mobile.png' })
   report.mobileLayout = true; report.reducedMotion = true
-  await page.route('**/kaubamaja3d/atrium/mall.js', route => route.abort())
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.route('**/kaubamaja3d/atrium/mall*.js', route => route.abort())
   await page.reload()
   await page.locator('.directory-mall[data-state=error]').waitFor({ timeout: 60000 })
-  await pure()
-  report.rendererFailureDoesNotShowText = true
-  await page.unroute('**/kaubamaja3d/atrium/mall.js')
+  await pure('error')
+  report.rendererFailureOffersRetry = true
+  await page.unroute('**/kaubamaja3d/atrium/mall*.js')
   view = 'standard'; requests.length = 0
   await page.goto(`${origin}/?mall=3d&theme=default`)
   await page.locator('.store-directory__stores').waitFor()

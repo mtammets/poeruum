@@ -54,12 +54,23 @@ test('one to eighty products fit fixed rooms and the L-shaped boutique without o
 });
 
 test('the current six shops share one eye-level row and the ceramic gallery uses both solid walls',()=>{
-  const counts=[1,1,1,19,2,1],roles=['urgits','argentum-estonicum','kruk-kruk','moreamoreceramics'];
+  const counts=[1,1,1,21,2,1],roles=['urgits','argentum-estonicum','kruk-kruk','moreamoreceramics'];
   const layout=makeLayout(counts.map((n,i)=>({id:'s'+i,slug:roles[i],status:'open',products:products(n)})));
-  assert.equal(layout.shops.flatMap(s=>s.gallery).length,25);
+  assert.equal(layout.shops.flatMap(s=>s.gallery).length,27);
   for(const s of layout.shops)for(const f of audit(s))assert.equal(f.y,GALLERY_CENTER);
-  assert.deepEqual(layout.shops[3].gallery.reduce((a,f)=>(a[f.wall]=(a[f.wall]||0)+1,a),{}),{rear:10,west:9});
+  assert.deepEqual(layout.shops[3].gallery.reduce((a,f)=>(a[f.wall]=(a[f.wall]||0)+1,a),{}),{rear:11,west:10});
   assert.ok(layout.shops[3].gallery.at(-1).spot.z>-10,'gallery continues to the end of the second arm');
+});
+
+test('adding products to the nineteen-product corner gallery keeps one row while readable frames still fit',()=>{
+  for(const count of[19,20,21,22]){
+    const shop=makeLayout([{id:'s',slug:'moreamoreceramics',status:'open',products:products(count)}]).shops[0];
+    const frames=audit(shop);
+    assert.equal(new Set(frames.map(f=>f.y)).size,1);
+    assert.equal(frames[0].y,GALLERY_CENTER);
+    assert.ok(frames.every(f=>f.width>=.9));
+    assert.equal(new Set(frames.map(f=>f.product.id)).size,count);
+  }
 });
 
 test('exterior cladding cannot penetrate the neighboring shop interiors, including the 22 cm separations',()=>{

@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {RoundedBoxGeometry} from '../vendor/RoundedBoxGeometry.js';
-import {gaitPhase,gaitMotion,actorFootPose} from './mall-gait.js';
+import {gaitPhase,gaitMotion,gaitProfile,gaitSwing,actorFootPose} from './mall-gait.js';
 import {visualPosition,visibleDevice} from './mall-leisure.js';
 import {workPose} from './mall-work.js';
 import {caretakerPose,CARETAKER_BROOM} from './mall-caretaker.js';
@@ -11,11 +11,16 @@ import {cafeReadingPose,newspaperGeometry,newspaperMaterial} from './mall-cafe-r
 import {staffUniformGeometry,staffPrintMaterial,STAFF_UNIFORM as U} from './mall-staff-uniform.js';
 import {workwearGeometry,WORKWEAR} from './mall-workwear.js';
 import {coatGeometry,shoeGeometry,hairGeometry,smileGeometry,formalwearGeometry,createClothing,clothingSection} from './mall-person-shapes.js';
+import {visitorAppearance} from './mall-visitor-appearance.js';
+import {visitorWardrobeGeometry,VISITOR_MESH_COUNTS,drawVisitorWardrobe} from './mall-visitor-wardrobe.js';
+import {createCoffeeCups} from './mall-coffee-cup.js';
+import {shoppingPose} from './mall-shopping-motion.js';
 export function createPeople(scene,max=256){
   const material=new T.MeshLambertMaterial({color:'#ffffff'});
   const ball=new T.SphereGeometry(1,20,14);
-  const geometry={...formalwearGeometry(),...baristaGeometry(),...staffUniformGeometry(),...workwearGeometry(),ball,handle:new T.CylinderGeometry(1,1,1,12),grip:new T.TorusGeometry(.04,.023,12,24).rotateX(Math.PI/2),coat:coatGeometry(),shoe:shoeGeometry(),hair:hairGeometry(),box:new RoundedBoxGeometry(1,1,1,2,.15),smile:smileGeometry(ball),cupHandle:new T.TorusGeometry(1,.23,8,16)};
+  const geometry={...formalwearGeometry(),...baristaGeometry(),...staffUniformGeometry(),...workwearGeometry(),...visitorWardrobeGeometry(),ball,handle:new T.CylinderGeometry(1,1,1,12),grip:new T.TorusGeometry(.04,.023,12,24).rotateX(Math.PI/2),coat:coatGeometry(),shoe:shoeGeometry(),hair:hairGeometry(),box:new RoundedBoxGeometry(1,1,1,2,.15),smile:smileGeometry(ball),cupHandle:new T.TorusGeometry(1,.23,8,16)};
   const counts={workVest:1,vestReflective:1,jacketYoke:1,jacketPockets:1,jacketDetails:1,jacketReflective:1,workBelt:1,workCap:1,workCapRib:1,hardHat:1,hardHatRidges:1,hardHatLiner:1,workCollar:1,workCuff:2,sleeveReflective:2,bootCuff:2,bootUpper:2,toolPouch:2,pouchRim:2,hammerHandle:1,hammerMetal:1,driverGrip:1,driverShaft:1,tapeHousing:1,broomBristles:1,broomSocket:1,uniformShirt:1,uniformPrint:1,uniformBackPrint:1,uniformNeck:1,uniformHem:1,uniformCuff:2,apron:1,apronPocket:1,apronStraps:1,apronStitch:1,baristaHair:1,rolledCuff:2,saucer:1,coffee:1,latte:1,shirt:1,lapel:1,collar:1,bow:1,ball:24,handle:1,grip:2,coat:1,shoe:4,hair:1,box:30,smile:1,cup:2,cupHandle:1},meshes={};
+  Object.assign(counts,VISITOR_MESH_COUNTS);
   Object.assign(geometry,{newspaperLeft:newspaperGeometry(-1),newspaperRight:newspaperGeometry(1),newspaperTurn:newspaperGeometry(1)});
   Object.assign(counts,{newspaperLeft:1,newspaperRight:1,newspaperTurn:1});
   for(const key of Object.keys(geometry)){const m=new T.InstancedMesh(geometry[key],material,max*counts[key]);m.name='People '+key;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;scene.add(m);meshes[key]=m;}
@@ -28,48 +33,51 @@ export function createPeople(scene,max=256){
   const gripBasis=new T.Matrix4(),gripRotation=new T.Quaternion(),gripX=new T.Vector3(),gripY=new T.Vector3(),gripZ=new T.Vector3();
   let pieceRoot=root.matrix;
   const colorFor=value=>{if(!colors.has(value))colors.set(value,new T.Color(value));return colors.get(value);};
-  const coats=['#d16f4a','#617f95','#b69a48','#9880ac','#588b7a','#b97888','#465e79','#a78962'];
   const skins=['#e8b88c','#bd8358','#875435','#d4a074','#efc5a6'];
   const clothing=createClothing(scene,max);
+  const physicalCups=createCoffeeCups({life:scene},max,'People held coffee'),cupPosition=new T.Vector3();
   function draw(actors,time){
+    const heldCups=[];
     Object.values(meshes).forEach(m=>m.count=0);shadow.count=actors.length;clothing.begin();
     function piece(key,x,y,z,sx,sy,sz,c,rx=0,rz=0,ry=0,quaternion=null){part.position.set(x,y,z);part.scale.set(sx,sy,sz);if(quaternion)part.quaternion.copy(quaternion);else part.rotation.set(rx,ry,rz,'YXZ');part.updateMatrix();matrix.multiplyMatrices(pieceRoot,part.matrix);const m=meshes[key],i=m.count++;m.setMatrixAt(i,matrix);m.setColorAt(i,colorFor(c));}
     const bodyPiece=(...args)=>{pieceRoot=torsoRoot;piece(...args);pieceRoot=root.matrix;};
     actors.forEach((a,index)=>{
-      const gait=gaitPhase(a),walk=gaitMotion(a),swing=Math.cos(gait)*.45*walk,working=a.phase==='working',bob=Math.sin(gait)**2*.022*walk;
+      const profile=gaitProfile(a),gait=gaitPhase(a),walk=gaitMotion(a),swing=gaitSwing(a),working=a.phase==='working',bob=Math.sin(gait)**2*profile.bob*walk;
       const floor=a.floorHeight??(a.inside?.148:a.z>10.6?.01:.065),sit=a.sit||0,device=visibleDevice(a,time),held=device?.amount||0,work=workPose(a,time),cleaning=caretakerPose(a,time);
-      const position=visualPosition(a),drop=Math.max(0,floor-.1075*a.scale+.72*a.scale-(a.seat?.height??.52)-.12)*sit,staff=staffPose(a,time)||cafeReadingPose(a,time);
+      const position=visualPosition(a),drop=Math.max(0,floor-.1075*a.scale+.72*a.scale-(a.seat?.height??.52)-.12)*sit,staff=staffPose(a,time)||cafeReadingPose(a,time),shopping=shoppingPose(a,time);
       root.position.set(position.x,floor-.1075*a.scale+bob-drop,position.z);root.rotation.set(0,a.angle,0);root.scale.setScalar(a.scale);root.updateMatrix();pieceRoot=root.matrix;
       if(cleaning){
         const body=cleaning.body;
         torso.position.set(0,.78+body.y,body.z);torso.rotation.set(body.pitch,0,0);torso.updateMatrix();
         torsoRoot.multiplyMatrices(root.matrix,torso.matrix).multiply(hipPivot);
       }else torsoRoot.copy(root.matrix);
-      const suited=a.outfit==='suit',barista=a.staff==='barista',uniform=a.staff==='floor'||a.staff==='gallery',trade=a.caretaker||a.builder,W=a.caretaker?WORKWEAR.caretaker:WORKWEAR.builder;
+      const look=visitorAppearance(a),suited=a.outfit==='suit',barista=a.staff==='barista',uniform=a.staff==='floor'||a.staff==='gallery',trade=a.caretaker||a.builder,W=a.caretaker?WORKWEAR.caretaker:WORKWEAR.builder;
       if(uniform&&!printMaterial){printMaterial=staffPrintMaterial();meshes.uniformPrint.material=meshes.uniformBackPrint.material=printMaterial;}
-      const coat=suited?'#29374c':trade?W.shirt:barista?B.shirt:uniform?U.shirt:a.staff?'#647c77':coats[a.seed%coats.length],skin=skins[a.seed%skins.length],hair=a.seed%4===0?'#ab783f':a.seed%4===1?'#554232':'#2f3030';
+      const coat=look?.outer??(suited?'#29374c':trade?W.shirt:barista?B.shirt:uniform?U.shirt:'#647c77'),skin=skins[a.seed%skins.length],hair=look?.hair??(a.seed%4===0?'#ab783f':a.seed%4===1?'#554232':'#2f3030');
       const breath=Math.sin(time*1.6+a.seed)*.008,gaze=browsingGaze(a,time);
       const mix=(x,y,n)=>x+(y-x)*n;
       const link=(x,y,z,xx,yy,zz,width,c)=>{const length=Math.hypot(xx-x,yy-y,zz-z);piece('handle',(x+xx)/2,(y+yy)/2,(z+zz)/2,width,length,width,c,Math.atan2(zz-z,yy-y),-Math.asin((xx-x)/length));};
-      const head=(key,x,y,z,sx,sy,sz,c,rx=0,rz=0)=>{const pitch=held*.34+(work?.pitch||0)+(cleaning?.headPitch||0)+(gaze?.pitch||0)+(staff?.pitch||0),yaw=gaze?.yaw??(!a.moving&&!device&&!working&&!cleaning?Math.sin(time*.6+a.seed)*.16:0),dy=y-1.42;const yy=dy*Math.cos(pitch)-z*Math.sin(pitch),zz=dy*Math.sin(pitch)+z*Math.cos(pitch);bodyPiece(key,x*Math.cos(yaw)+zz*Math.sin(yaw),1.42+yy,zz*Math.cos(yaw)-x*Math.sin(yaw),sx,sy,sz,c,rx+pitch,rz,yaw);};
-      const leg=suited?'#29374c':barista?B.trousers:uniform?U.trousers:trade?W.trousers:a.seed%2?'#475965':'#78614a';
+      const head=(key,x,y,z,sx,sy,sz,c,rx=0,rz=0)=>{const pitch=held*.34+(work?.pitch||0)+(cleaning?.headPitch||0)+(gaze?.pitch||0)+(staff?.pitch||0)+(shopping?.pitch||0),idleYaw=gaze?.yaw??(!a.moving&&!device&&!working&&!cleaning?Math.sin(time*.6+a.seed)*.16:0),yaw=staff?.cup||staff?.paper||a.coffeeAction?.handoff?0:shopping?idleYaw*(1-shopping.amount)+shopping.yaw:idleYaw,dy=y-1.42;const yy=dy*Math.cos(pitch)-z*Math.sin(pitch),zz=dy*Math.sin(pitch)+z*Math.cos(pitch);bodyPiece(key,x*Math.cos(yaw)+zz*Math.sin(yaw),1.42+yy,zz*Math.cos(yaw)-x*Math.sin(yaw),sx,sy,sz,c,rx+pitch,rz,yaw);};
+      const leg=look?.trousers??(suited?'#29374c':barista?B.trousers:uniform?U.trousers:trade?W.trousers:a.seed%2?'#475965':'#78614a');
       bodyPiece('ball',0,.78,0,.21,uniform||trade?.09:.115,uniform||trade?.105:.14,leg);
       bodyPiece('ball',0,1.345+breath,0,.105,.12,.1,skin);
-      bodyPiece(uniform||a.builder?'uniformShirt':'coat',0,breath,0,1,1,1,coat);
+      const coatFold=look?.kind==='coat'?1-.18*sit:1;
+      bodyPiece(look?.kind==='coat'?'visitorCoat':uniform||a.builder?'uniformShirt':'coat',0,breath+1.34*(1-coatFold),0,1,coatFold,1,coat);
       head('ball',0,1.58+breath,.015,.29,.31,.27,skin);
-      head(barista?'baristaHair':'hair',0,1.58+breath,.015,1,1,1,hair);
-      if(!trade&&a.seed%3===0)head('ball',.18,1.78,-.18,.12,.13,.12,hair);
+      head(barista?'baristaHair':look?.hairStyle==='bob'?'visitorHairBob':'hair',0,1.58+breath,.015,1,1,1,hair);
+      if(look?.hairStyle==='bun')head('ball',.13,1.77,-.21,.105,.115,.105,hair);
+      else if(!look&&!trade&&a.seed%3===0)head('ball',.18,1.78,-.18,.12,.13,.12,hair);
       for(const side of [-1,1]){
         const foot=actorFootPose(a,side),lift=foot.lift-bob/a.scale;
         const armSwing=-swing*side;
         const handZ=Math.sin(armSwing)*-.34;
         const stance=cleaning&&cleaning.amount>0?cleaning.feet[side]:null;
-        const fz=stance?.z??mix(foot.z,.47,sit),fy=stance?.y??(.2+lift+drop/a.scale),fx=stance?.x??side*.13;
-        const kneeY=mix(.48+lift*.5,.68,sit),kneeZ=mix(foot.z*.45,.45,sit);
+        const fz=stance?.z??mix(foot.z,.47,sit),fy=stance?.y??(.2+lift+drop/a.scale),fx=stance?.x??side*mix(profile.stance,.13,Math.max(sit,a.transport?1:0));
+        const kneeY=mix(.48+lift*.55,.68,sit),kneeZ=mix(foot.z*.45+foot.lift*.85,.45,sit);
         const hip=stance?[stance.hip.x,stance.hip.y,stance.hip.z]:[side*.125,.79,0],knee=stance?[stance.knee.x,stance.knee.y,stance.knee.z]:[side*.13,kneeY,kneeZ],ankle=[fx,fy+.045,fz];
         clothing.add(root.matrix,hip,knee,ankle,[.106,.094,.076],colorFor(leg),false,null,.5,trade?colorFor(W.trim):null);
-        piece('shoe',fx,fy-.003,fz+.06,.23,.14,.37,suited?'#25272c':barista?B.shoe:uniform?U.shoe:trade?W.boot:'#eee8d7',foot.roll*(1-sit));
-        piece('shoe',fx,fy-.071,fz+.06,.234,.043,.375,suited?'#15181d':barista?B.sole:uniform?U.sole:trade?W.sole:'#d0c8b7',foot.roll*(1-sit));
+        piece('shoe',fx,fy-(look?.014:.003),fz+.06,look?.22:.23,look?.12:.14,look?.36:.37,look?.shoe??(suited?'#25272c':barista?B.shoe:uniform?U.shoe:trade?W.boot:'#eee8d7'),foot.roll*(1-sit));
+        piece('shoe',fx,fy-(look?.079:.071),fz+.06,look?.226:.234,look?.028:.043,look?.366:.375,look?.sole??(suited?'#15181d':barista?B.sole:uniform?U.sole:trade?W.sole:'#d0c8b7'),foot.roll*(1-sit));
         if(trade){
           gripY.set(knee[0]-ankle[0],knee[1]-ankle[1],knee[2]-ankle[2]).normalize();
           gripRotation.setFromUnitVectors(gripX.set(0,1,0),gripY);
@@ -85,6 +93,8 @@ export function createPeople(scene,max=256){
           hand=side===1?staff.right:staff.left;elbow=(side===1?staff.rightElbow:staff.leftElbow)||{x:side*.33,y:1.02,z:.16};
         }else if(work){
           hand=side===1?work.right:work.left;elbow=(side===1?work.rightElbow:work.leftElbow)||{x:side*.35,y:1.04,z:hand.z*.4};
+        }else if(shopping){
+          hand=side===1?shopping.right:shopping.left;elbow=side===1?shopping.rightElbow:shopping.leftElbow;
         }else if((a.transport==='up'||a.transport==='down')&&side===1){
           // A steady stance and one hand on the moving handrail during the ride.
           const hx=.79/a.scale,hy=(1.34+.1075*a.scale)/a.scale;
@@ -97,7 +107,7 @@ export function createPeople(scene,max=256){
           const amount=gaze.think,hx=mix(.31,.13,amount),hy=mix(.78,1.43,amount),hz=mix(handZ,.34,amount),ex=mix(.3,.38,amount),ey=mix(1,1.02,amount),ez=.16*amount;
           hand={x:hx,y:hy,z:hz};elbow={x:ex,y:ey,z:ez};
         }else{
-          hand={x:side*.31,y:.78,z:handZ};elbow={x:side*.31,y:1.035,z:handZ*.48+.02};
+          hand={x:side*.31,y:.78,z:handZ};elbow={x:side*.31,y:1.035,z:handZ*.48+profile.elbow};
         }
         const wrist={x:hand.x+(elbow.x-hand.x)*.12,y:hand.y+(elbow.y-hand.y)*.12,z:hand.z+(elbow.z-hand.z)*.12};
         const shoulder=cleaning?(side===1?cleaning.rightShoulder:cleaning.leftShoulder):{x:side*.195,y:1.245+breath,z:0};
@@ -124,7 +134,12 @@ export function createPeople(scene,max=256){
           piece('rolledCuff',elbow.x,elbow.y,elbow.z,1,1.25,1,'#dfd5bf',0,0,0,gripRotation);
         }
         const handColor=glove?W.glove:skin,gripping=cleaning&&(side===1||cleaning.grasp>.99);
-        if(barista&&staff?.cup){
+        if(shopping?.pointingSide===side){
+          const direction=shopping.pointDirection,length=.035+.11*shopping.amount;
+          piece('ball',hand.x,hand.y-.013,hand.z,.059,.072,.05,handColor);
+          link(hand.x,hand.y,hand.z,hand.x+direction.x*length,hand.y+direction.y*length,hand.z+direction.z*length,.019,handColor);
+          piece('ball',hand.x-side*.039,hand.y+.015,hand.z+.024,.028,.039,.028,handColor);
+        }else if(barista&&staff?.cup){
           const supporting=side===-1&&staff.supportingSaucer;
           piece('ball',hand.x,hand.y,hand.z,.057,supporting?.034:.052,supporting?.074:.047,skin);
           if(supporting)piece('ball',hand.x-.05,hand.y+.018,hand.z+.025,.018,.02,.034,skin);
@@ -172,7 +187,11 @@ export function createPeople(scene,max=256){
           const forearm=new T.Vector3(hand.x-elbow.x,hand.y-elbow.y,hand.z-elbow.z).normalize();
           gripRotation.setFromUnitVectors(gripY.set(0,1,0),forearm);
           piece('ball',wrist.x,wrist.y,wrist.z,.063,.022,.063,'#f4f2ec',0,0,0,gripRotation);
-        }else if(!barista&&!uniform&&!trade)bodyPiece('box',side*.115,.96,.157,.1,.1,.012,coat);
+        }else if(look){
+          gripY.set(wrist.x-elbow.x,wrist.y-elbow.y,wrist.z-elbow.z).normalize();
+          gripRotation.setFromUnitVectors(gripX.set(0,1,0),gripY);
+          piece('ball',wrist.x,wrist.y,wrist.z,.063,.018,.063,look.kind==='blazer'?look.inner:look.trim,0,0,0,gripRotation);
+        }
       }
       head('ball',0,1.535,.29,.056,.055,.054,skin);
       head('smile',0,1.58+breath,.015,1,1,1,'#945d49');
@@ -184,7 +203,8 @@ export function createPeople(scene,max=256){
         bodyPiece('bow',0,1.28+breath,.182,1,1,1,'#202229');
         bodyPiece('box',0,1.28+breath,.19,.046,.06,.04,'#292c33');
         for(const y of[.985,.88])bodyPiece('ball',0,y+breath,.174,.014,.014,.006,'#171e29');
-      }else if(!barista&&!uniform&&!trade)bodyPiece('box',0,1.1,.174,.012,.38,.009,'#e5dbc9');
+      }
+      if(look)drawVisitorWardrobe({look,breath,sit,bodyPiece});
       if(trade)bodyPiece('workCollar',0,breath,0,1,1,1,W.trim);
       if(uniform){
         bodyPiece('uniformNeck',0,breath,0,1,1,1,U.rib);
@@ -224,7 +244,10 @@ export function createPeople(scene,max=256){
         if(staff.clipboard){
           piece('box',-.03,1.035,.365,.36,.33,.045,'#9b7952',-.16);piece('box',-.03,1.045,.395,.29,.26,.008,'#e5dbc6',-.16);
         }
-        if(staff.cup){
+        if(staff.cup?.physical){
+          const c=staff.cup;cupPosition.set(c.x,c.y,c.z).applyMatrix4(root.matrix);
+          heldCups.push({position:{x:cupPosition.x,y:cupPosition.y,z:cupPosition.z},angle:c.worldAngle??a.angle,tilt:c.tilt||0,fill:c.fill});
+        }else if(staff.cup){
           const c=staff.cup,tilt=c.tilt||0;
           const cupPart=(key,x,y,z,sx,sy,sz,color)=>piece(key,c.x+x,c.y+y*Math.cos(tilt)-z*Math.sin(tilt),c.z+y*Math.sin(tilt)+z*Math.cos(tilt),sx,sy,sz,color,tilt);
           cupPart('cup',0,0,0,.09,.16,.09,'#f4f2e9');
@@ -292,9 +315,9 @@ export function createPeople(scene,max=256){
             piece('driverShaft',h.x,h.y,h.z,amount,amount,amount,WORKWEAR.metal,0,0,work.rotation);
           }
         }
-      }else if(a.seed%4===0){head('ball',0,1.89,-.015,.32,.13,.285,'#708b81');head('box',0,1.81,.22,.42,.045,.26,'#708b81');}
-      else if(a.seed%4===1){head('ball',0,1.88,-.03,.3,.12,.27,'#c7a355');head('ball',0,2.01,-.03,.055,.06,.055,'#c7a355');}
-      if(!a.builder&&!a.caretaker&&!a.staff&&a.seed%3===1){piece('box',0,1.08,-.24,.32,.43,.16,'#a8694c');for(const side of[-1,1])piece('box',side*.15,1.16,.155,.04,.35,.04,'#8e5c46');}
+      }else if(!look&&a.seed%4===0){head('ball',0,1.89,-.015,.32,.13,.285,'#708b81');head('box',0,1.81,.22,.42,.045,.26,'#708b81');}
+      else if(!look&&a.seed%4===1){head('ball',0,1.88,-.03,.3,.12,.27,'#c7a355');head('ball',0,2.01,-.03,.055,.06,.055,'#c7a355');}
+      if(!look&&!a.builder&&!a.caretaker&&!a.staff&&a.seed%3===1){piece('box',0,1.08,-.24,.32,.43,.16,'#a8694c');for(const side of[-1,1])piece('box',side*.15,1.16,.155,.04,.35,.04,'#8e5c46');}
       if(device){
         const amount=device.amount,screen='#708f91',shell='#273637';
         if(device.kind==='laptop'){
@@ -316,6 +339,7 @@ export function createPeople(scene,max=256){
       part.position.set(position.x+Math.sin(a.angle)*.44*a.scale*sit,floor+.008,position.z+Math.cos(a.angle)*.44*a.scale*sit);part.rotation.set(-Math.PI/2,0,0);part.scale.setScalar(1);part.updateMatrix();shadow.setMatrixAt(index,part.matrix);
     });
     clothing.finish();
+    physicalCups.update(heldCups,time);
     // Upload only the people in this camera, not the reserved capacity for
     // 256 visitors. Close-ups usually need only a few of those instances.
     for(const m of[shadow,...Object.values(meshes)]){
@@ -324,5 +348,5 @@ export function createPeople(scene,max=256){
       if(m.instanceColor){m.instanceColor.clearUpdateRanges();m.instanceColor.addUpdateRange(0,m.count*3);m.instanceColor.needsUpdate=true;}
     }
   }
-  return{draw,dispose(){clothing.dispose();for(const m of Object.values(meshes)){scene.remove(m);m.geometry.dispose();}scene.remove(shadow);shadow.geometry.dispose();shadow.material.map.dispose();shadow.material.dispose();printMaterial?.dispose();paperMaterial?.map.dispose();paperMaterial?.dispose();material.dispose();}};
+  return{draw,dispose(){clothing.dispose();physicalCups.dispose();for(const m of Object.values(meshes)){scene.remove(m);m.geometry.dispose();}scene.remove(shadow);shadow.geometry.dispose();shadow.material.map.dispose();shadow.material.dispose();printMaterial?.dispose();paperMaterial?.map.dispose();paperMaterial?.dispose();material.dispose();}};
 }

@@ -1,3 +1,5 @@
+import {updateGaitFeet} from './mall-gait.js';
+
 export function walkingSpeed(a){
   const pace=a.walkSpeed??a.speed??(1.45+((a.seed??0)%4)*.06);
   // Keep the person's own pace upstairs too; cafe aisles invite a gentler walk.
@@ -26,6 +28,7 @@ export function settleWalking(a,dt){
   if(a.walkVelocity!==undefined)a.walkVelocity=Math.max(0,a.walkVelocity-deceleration*dt);
 }
 export function updateGait(a,distance,dt){
+  updateGaitFeet(a,distance,dt);
   const target=a.transport&&!a.moving?0:Math.min(1,distance/Math.max(dt,.001)/Math.max(.1,walkingSpeed(a)*.55));
   a.gaitWeight=(a.gaitWeight??0)+(target-(a.gaitWeight??0))*(1-Math.exp(-dt*12));
   if(a.gaitWeight<.001)a.gaitWeight=0;

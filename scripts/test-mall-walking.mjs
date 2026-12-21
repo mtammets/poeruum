@@ -6,7 +6,7 @@ import {makeLayout} from '../public/kaubamaja3d/atrium/mall-layout.js';
 import {MallSimulation} from '../public/kaubamaja3d/atrium/mall-simulation.js';
 import {MallStaff} from '../public/kaubamaja3d/atrium/mall-staff.js';
 import {forecast} from '../public/kaubamaja3d/atrium/mall-editing.js';
-import {gaitPhase, footPose, actorFootPose, gaitMotion, FootfallTracker} from '../public/kaubamaja3d/atrium/mall-gait.js';
+import {gaitProfile, gaitSwing, footPose, actorFootPose, gaitMotion, FootfallTracker} from '../public/kaubamaja3d/atrium/mall-gait.js';
 import {CAFE_FLOOR} from '../public/kaubamaja3d/atrium/mall-cafe-layout.js';
 
 const stores=Array.from({length:14},(_,i)=>({id:'s'+i,status:'open',products:[]}));
@@ -89,17 +89,25 @@ test('a walker yields progressively to a person ahead and resumes when the way c
   assert.equal(pedestrianSpeed(a,[{...b,floorHeight:5.85}],0),Infinity,'another floor cannot stop this walker');
 });
 
-test('a final step settles gently without sliding either foot into a neutral pose',()=>{
+test('a stopped walker lifts and places each foot alongside the other without sliding',()=>{
   assert.equal(gaitMotion({}),0,'a static figure needs no movement state');
-  const a={seed:0,scale:1.42,walked:.46,moving:true,walkSpeed:1.6,gaitWeight:1};
-  const feet=[-1,1].map(side=>actorFootPose(a,side));a.moving=false;
-  updateGait(a,0,1/30);
-  assert.ok(gaitMotion(a)>0&&gaitMotion(a)<1,'arms and body settle instead of snapping');
-  for(let i=0;i<30;i++)updateGait(a,0,1/30);
-  for(const [i,side]of[-1,1].entries()){
-    const foot=actorFootPose(a,side);assert.equal(foot.z,feet[i].z);assert.ok(foot.lift<.001);
+  for(let seed=0;seed<12;seed++){
+    const a={seed,scale:1.42,walked:.1+seed*.13,moving:true,walkSpeed:1.6,gaitWeight:1,gaitStanding:false};
+    a.moving=false;let lifted=false;
+    for(let i=0;i<40;i++){
+      const before=[-1,1].map(side=>actorFootPose(a,side));updateGait(a,0,1/30);
+      const feet=[-1,1].map(side=>actorFootPose(a,side));
+      assert(feet.some(foot=>foot.planted),'one foot supports the finishing step');
+      for(const [index,foot]of feet.entries()){
+        if(before[index].planted&&foot.planted)assert(Math.abs(foot.z-before[index].z)<1e-8,'supporting sole does not slide');
+        if(Math.abs(foot.z-before[index].z)>.0001){assert(foot.lift>0||before[index].lift>0,'only a raised foot changes its position');lifted=true;}
+      }
+    }
+    assert(lifted);assert.equal(gaitMotion(a),0);
+    for(const side of[-1,1])assert.deepEqual(actorFootPose(a,side),{z:0,lift:0,roll:0,planted:true});
+    a.moving=true;a.walked+=.002;updateGait(a,.002,1/30);
+    assert([-1,1].map(side=>actorFootPose(a,side)).every(foot=>Math.abs(foot.z)<.004),'starting again begins with aligned feet');
   }
-  assert.equal(gaitMotion(a),0);
 });
 
 test('a small group of live arrivals visibly mixes leisurely and brisk walkers',()=>{
@@ -136,16 +144,64 @@ test('slow and brisk walkers keep planted feet still and produce footsteps in ti
     const a={id:'gait-test',seed:0,scale:1.42,walked:0,moving:true},tracker=new FootfallTracker();let contacts=0;
     tracker.update([a]);
     for(let i=0;i<30*5;i++){
-      const previous=a.walked,phase=gaitPhase(a);a.walked+=pace/30;
+      const previous=a.walked,feet=[-1,1].map(side=>actorFootPose(a,side));a.walked+=pace/30;
       for(const side of [-1,1]){
-        const before=footPose(phase,side,a.scale),after=footPose(gaitPhase(a),side,a.scale);
+        const before=feet[side===-1?0:1],after=actorFootPose(a,side);
         if(before.planted&&after.planted)assert.ok(Math.abs(previous+before.z*a.scale-a.walked-after.z*a.scale)<1e-8,'a planted foot does not slide');
       }
       for(const contact of tracker.update([a])){
-        assert.ok(footPose(contact.contactPhase,contact.side,a.scale).planted);contacts++;
+        assert.ok(footPose(contact.contactPhase,contact.side,a.scale,true,gaitProfile(a)).planted);contacts++;
       }
     }
     a.moving=false;assert.deepEqual(tracker.update([a]),[]);counts.push(contacts);
   }
   assert.ok(counts[0]<counts[1]&&counts[1]<counts[2],'faster walkers visibly and audibly take more steps');
+});
+
+test('equal-speed walkers have distinct, reproducible cadences and gestures without sliding planted feet',()=>{
+  const actors=Array.from({length:32},(_,seed)=>({id:'individual-walk:'+seed,seed,scale:1.455,walked:0,moving:true}));
+  const tracker=new FootfallTracker(),counts=new Map(actors.map(a=>[a.id,0])),amplitudes=new Map(actors.map(a=>[a.id,{lift:0,arm:0}]));
+  const profiles=actors.map(a=>gaitProfile(a));tracker.update(actors);
+  for(let frame=1;frame<=30*10;frame++){
+    for(const a of actors){
+      const previous=a.walked,feet=[-1,1].map(side=>actorFootPose(a,side));a.walked=frame/30*1.6;
+      for(const [index,side]of[-1,1].entries()){
+        const foot=actorFootPose(a,side),before=feet[index];
+        if(before.planted&&foot.planted)assert.ok(Math.abs(previous+before.z*a.scale-a.walked-foot.z*a.scale)<1e-8,'individual cadence keeps ground contact');
+        amplitudes.get(a.id).lift=Math.max(amplitudes.get(a.id).lift,foot.lift*a.scale);
+      }
+      amplitudes.get(a.id).arm=Math.max(amplitudes.get(a.id).arm,Math.abs(gaitSwing(a)));
+    }
+    for(const contact of tracker.update(actors))counts.set(contact.actor.id,counts.get(contact.actor.id)+1);
+  }
+  assert.ok(Math.max(...counts.values())-Math.min(...counts.values())>=6,'cadences differ even at exactly the same forward speed');
+  const arcs=[...amplitudes.values()].map(a=>a.lift),arms=[...amplitudes.values()].map(a=>a.arm);
+  assert.ok(Math.max(...arcs)-Math.min(...arcs)>.025,'foot clearance varies');
+  assert.ok(Math.min(...arcs)>.10&&Math.max(...arcs)<.16,'the recovery foot visibly clears the floor');
+  assert.ok(Math.max(...arms)/Math.min(...arms)>1.8,'arm gestures have visibly different amplitudes');
+  assert.ok(new Set(profiles.map(p=>Math.floor(p.phase/Math.PI*2))).size===4,'arrivals start across all four cycle quarters');
+  for(const [index,a]of actors.entries()){
+    const copy=Object.freeze({...a,walked:123,phase:'looking',floorHeight:CAFE_FLOOR});
+    assert.deepEqual(gaitProfile(copy),profiles[index],'activity, distance and reconstruction preserve the personal gait');
+    assert.deepEqual(gaitProfile(a),profiles[index],'other people and elapsed frames do not change the gait');
+    assert.equal(a.browseRandomState,undefined,'appearance must not perturb browsing or story timing');
+  }
+});
+
+test('each foot lifts and lands smoothly, and escalator riders remain planted',()=>{
+  for(let seed=0;seed<12;seed++){
+    const a={id:'contact:'+seed,seed,scale:1.42+(seed%3)*.035,moving:true,walked:0},profile=gaitProfile(a);
+    for(const side of[-1,1])for(const boundary of[Math.PI,Math.PI*2,Math.PI*3]){
+      const epsilon=.00001;
+      const world=phase=>{
+        const foot=footPose(phase,side,a.scale,true,profile);
+        return{x:phase/profile.rate+foot.z*a.scale,y:foot.lift*a.scale};
+      };
+      const before=world(boundary-epsilon),at=world(boundary),after=world(boundary+epsilon);
+      for(const axis of['x','y'])assert.ok(Math.abs((at[axis]-before[axis])/epsilon-(after[axis]-at[axis])/epsilon)<.0001,'no velocity snap at foot contact');
+    }
+    Object.assign(a,{transport:'up',moving:false,gaitWeight:1,walked:2.5});
+    for(const side of[-1,1])assert.deepEqual(actorFootPose(a,side),{z:0,lift:0,roll:0,planted:true});
+    assert.ok(gaitSwing(a)===0);
+  }
 });

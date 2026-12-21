@@ -1,4 +1,5 @@
 import {prepareGrid,searchGrid} from './mall-navigation.js';
+import {updateGait} from './mall-walking.js';
 const contains=(r,x,z,pad=0)=>x>=r.x0-pad&&x<=r.x1+pad&&z>=r.z0-pad&&z<=r.z1+pad;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
@@ -143,6 +144,10 @@ export class MallCaretaker{
     a.phase='off_duty';a.moving=false;this.nextRound=this.time+150+(this.round%3)*35;
   }
   advance(dt,visitors=[]){
+    const walked=this.worker.walked;this.step(dt,visitors);
+    if(dt>0)updateGait(this.worker,this.worker.walked-walked,dt);
+  }
+  step(dt,visitors=[]){
     this.time+=dt;if(!this.paths)return;const a=this.worker;a.moving=false;
     const turn=angle=>{const delta=Math.atan2(Math.sin(angle-a.angle),Math.cos(angle-a.angle));a.angle+=delta*Math.min(1,dt*7);};
     if(a.phase==='off_duty'){if(this.time>=this.nextRound)this.startRound();return;}

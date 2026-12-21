@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {TailoringSurface} from './mall-tailoring-surface.js';
 import {coatGeometry,hairGeometry} from './mall-person-shapes.js';
 
 export const BARISTA_COLORS=Object.freeze({shirt:'#eee6d4',apron:'#355b51',pocket:'#40665a',strap:'#a47a50',stitch:'#91a38a',trousers:'#343c3b',shoe:'#3b332e',sole:'#252723'});
@@ -60,7 +61,7 @@ export function baristaGeometry(){
 }
 
 function makeBaristaGeometry(){
-  const coat=coatGeometry(),material=new T.MeshBasicMaterial(),shirt=new T.Mesh(coat,material),ray=new T.Raycaster();
+  const coat=coatGeometry(),material=new T.MeshBasicMaterial(),shirt=new TailoringSurface(coat,material),ray=new T.Raycaster();
   shirt.updateMatrixWorld(true);ray.ray.direction.set(0,0,-1);
   const surface=(x,y)=>{ray.ray.origin.set(x,y,1);return ray.intersectObject(shirt,false)[0]?.point.z??.055;};
   const profile=[[.60,.205],[.625,.228],[.75,.235],[.84,.218],[.98,.219],[1.08,.182],[1.20,.13],[1.25,.126]];
@@ -89,7 +90,7 @@ function makeBaristaGeometry(){
     const points=Array.from({length:20},(_,i)=>{const y=.788+i/19*.19,x=side*.116;return new T.Vector3(x,y,apronSurface(x,y)+.014);});
     seams.push(new T.TubeGeometry(new T.CatmullRomCurve3(points),32,.0016,5,false));
   }
-  coat.dispose();material.dispose();
+  shirt.dispose();coat.dispose();material.dispose();
   const hair=hairGeometry(),hp=hair.attributes.position;
   for(let i=0;i<hp.count;i++){
     const x=hp.getX(i),y=hp.getY(i),z=hp.getZ(i),front=Math.max(0,z/.282);

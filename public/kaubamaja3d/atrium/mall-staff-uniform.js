@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {TailoringSurface} from './mall-tailoring-surface.js';
 import {coatGeometry} from './mall-person-shapes.js';
 import {POERUUM_BRAND,POERUUM_LOGO_PATHS,ensurePoeruumFont,drawPoeruumWordmark} from './poeruum-brand.js';
 
@@ -15,7 +16,7 @@ function makeGeometry(){
   // A straight sewn hem clears the hips and moving thighs.
   for(let i=0;i<positions.count;i++)positions.setY(i,Math.max(.835,positions.getY(i)));
   shirt.computeVertexNormals();
-  const material=new T.MeshBasicMaterial(),surface=new T.Mesh(shirt,material),ray=new T.Raycaster();
+  const material=new T.MeshBasicMaterial(),surface=new TailoringSurface(shirt,material),ray=new T.Raycaster();
   surface.updateMatrixWorld(true);ray.ray.direction.set(0,0,-1);
   const print=(width,y)=>{
     const geometry=new T.PlaneGeometry(width,width/4,32,8),p=geometry.attributes.position;
@@ -27,7 +28,7 @@ function makeGeometry(){
     geometry.computeVertexNormals();return geometry;
   };
   const front=print(.36,1.165),back=print(.39,1.185).rotateY(Math.PI);
-  material.dispose();
+  surface.dispose();material.dispose();
   return{uniformShirt:shirt,uniformPrint:front,uniformBackPrint:back,
     uniformNeck:new T.TorusGeometry(1,.105,10,40).rotateX(Math.PI/2).scale(.108,.13,.09).translate(0,1.35,0),
     uniformHem:new T.TorusGeometry(1,.02,8,48).rotateX(Math.PI/2).scale(.23,.27,.159).translate(0,.841,0),

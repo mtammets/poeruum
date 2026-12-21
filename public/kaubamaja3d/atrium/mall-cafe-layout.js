@@ -36,7 +36,9 @@ export function makeCafeLayout() {
 // The machine, cup and barista share one work position. +Z is the operator side.
 export function coffeeStation(cafe) {
   const machine={x:(cafe.counter.x0+cafe.counter.x1)/2-.52,y:cafe.floor+1.415,z:cafe.counter.z0+.66};
+  const outlets=group=>[-1,1].map(side=>({x:machine.x+group+side*.045,y:machine.y+.402,z:machine.z+.46}));
   return {machine,groups:[-.42,.42],
+    outlets:outlets(.42),guestOutlets:outlets(-.42),
     cup:{x:machine.x+.42,y:machine.y+.265,z:machine.z+.46},
     service:{x:machine.x+.42,z:cafe.counter.z1+.58},
     control:{x:machine.x+.42,y:machine.y+.635,z:machine.z+.70},

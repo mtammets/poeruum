@@ -2,6 +2,7 @@ import {makeInfoDesk} from '/kaubamaja3d/atrium/mall-info-layout.js';
 import {MallStaff} from '/kaubamaja3d/atrium/mall-staff.js';
 import {MallCaretaker} from '/kaubamaja3d/atrium/mall-caretaker.js';
 import {MallCleaningRobot} from '/kaubamaja3d/atrium/mall-cleaning-robot.js';
+import {VISITOR_LOOKS} from '/kaubamaja3d/atrium/mall-visitor-appearance.js';
 
 const staff = new MallStaff().workers;
 const record = (id, name, code, actor, kind = 'staff') => ({id, name, code, actor, kind});
@@ -14,10 +15,10 @@ export const characters = [
   record('caretaker', 'Kojamees', 'T05', new MallCaretaker().worker),
   record('builder', 'Ehitaja', 'T06', {builder: true, seed: 22, scale: 1.455}),
   record('robot', 'Koristusrobot', 'R01', new MallCleaningRobot().robot, 'robot'),
-  // All appearance choices in createPeople repeat after lcm(8, 5, 4, 3) = 120.
+  // Twelve coordinated wardrobes across ten appearance groups.
   ...Array.from({length: 120}, (_, seed) => {
     const number = String(seed + 1).padStart(3, '0');
-    return record(`visitor-${number}`, `Külastaja ${number}`, `K${number}`,
+    return record(`visitor-${number}`, VISITOR_LOOKS[seed % VISITOR_LOOKS.length].name, `K${number}`,
       {seed, scale: 1.42 + (seed % 3) * .035}, 'visitor');
   }),
 ];

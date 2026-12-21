@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {TailoringSurface} from './mall-tailoring-surface.js';
 import {coatGeometry} from './mall-person-shapes.js';
 import {CARETAKER_BROOM as B} from './mall-caretaker.js';
 
@@ -32,7 +33,7 @@ export function workwearGeometry(){
 }
 
 function makeGeometry(){
-  const coat=coatGeometry(),material=new T.MeshBasicMaterial(),body=new T.Mesh(coat,material),ray=new T.Raycaster();body.updateMatrixWorld(true);
+  const coat=coatGeometry(),material=new T.MeshBasicMaterial(),body=new TailoringSurface(coat,material),ray=new T.Raycaster();body.updateMatrixWorld(true);
   const radial=(angle,y,offset)=>{
     const x=Math.sin(angle),z=Math.cos(angle);ray.ray.origin.set(x,y,z);ray.ray.direction.set(-x,0,-z);
     return ray.intersectObject(body,false)[0].point.addScaledVector(new T.Vector3(x,0,z),offset);
@@ -70,7 +71,7 @@ function makeGeometry(){
     jacketDetails:merge([...flaps,patch(-.005,.005,.83,1.31,.016)]),
     jacketReflective:merge([wrap(1.10,1.127),wrap(.854,.88)]),
     workBelt:wrap(.80,.86,()=>0,()=>Math.PI*2,.016)};
-  coat.dispose();material.dispose();
+  body.dispose();coat.dispose();material.dispose();
 
   const cap=lathe([[.279,.13],[.291,.17],[.287,.24],[.24,.33],[.14,.38],[0,.395]]).scale(1,1,.94);
   const capRib=[lathe([[.289,.12],[.301,.132],[.302,.18],[.291,.195]]).scale(1,1,.94)];

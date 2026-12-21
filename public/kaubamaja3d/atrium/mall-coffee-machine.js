@@ -68,7 +68,11 @@ export function buildCoffeeStation(cafe, api) {
     ball(x+.035,.465,.88,.044,'walnut');
     // Two outlets end above the cup rim, not through the cup or tray.
     rod([x,.436,.46],[x,.416,.46],.017,steel);
-    for(const direction of[-1,1])curve([[x,.418,.46],[x+direction*.035,.418,.46],[x+direction*.045,.402,.46]],.012,steel);
+    const outlets=x<0?station.guestOutlets:station.outlets;
+    for(const [index,direction] of [-1,1].entries()){
+      const end=outlets[index];
+      curve([[x,.418,.46],[x+direction*.035,.418,.46],[end.x-origin.x,end.y-origin.y,end.z-origin.z]],.012,steel);
+    }
     round(x,.714,.618,.31,.069,.018,rubber,.012);
     for(const dx of[-.046,.046]){
       // Small unlit segment displays remain readable without glowing labels.

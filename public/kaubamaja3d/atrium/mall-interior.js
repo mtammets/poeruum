@@ -341,7 +341,7 @@ export async function buildInterior(stage,layout,ledRest){
     updateProducts(now){if(productsActive&&now-lastProducts>=.75&&media.flush()){lastProducts=now;stage.invalidate({retain:true,preserveMotion:true});}},
     refreshProducts(){if(productLabels.refresh())stage.invalidate({retain:true});},
     update(sim,dt,time=0){
-      doors.update(sim,dt);infoMotion.update();readerCups.update(sim.cafe,sim.time);glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update(dt);ceiling.update(dt);roofLed.update(dt);liftLed.update(dt);
+      doors.update(sim,dt);infoMotion.update(sim.time);readerCups.update(sim.cafe,sim.time);glow.update(time);totems.update(time);cafe.update(sim.time);lift.update(sim.lift.state);weather.update(dt);facade.update();panorama.update(dt);ceiling.update(dt);roofLed.update(dt);liftLed.update(dt);
     },
     setPlayback(active){facade.setPlayback(active);panorama.setPlayback(active);ceiling.setPlayback(active);roofLed.setPlayback(active);liftLed.setPlayback(active);},
     get facade(){return facade.state;},get panorama(){return panorama.state;},get liftLed(){return liftLed.state;},setLiftLed(settings){return liftLed.setSettings(settings);},get roofLed(){return roofLed.state;},setRoofLed(enabled){roofLed.setEnabled(enabled);},get ceiling(){return ceiling.state;},setCeiling(mode){ceiling.setMode(mode);},seekCeiling(seconds){ceiling.seek(seconds);},
