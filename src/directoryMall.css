@@ -95,15 +95,9 @@
   .directory-mall__error button:hover { background: #f7f3e71a; }
   .directory-mall__play:hover { background: #1d4032f5; }
 }
-@media (hover: hover) and (pointer: fine) {
-  .directory-mall:not([data-fullscreen='true']):not(:hover):not(:focus-visible):not(:has(:focus-visible)) .directory-mall__controls {
-    opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(4px);
-    transition-delay: 0s, 0s, 200ms;
-  }
-}
 .directory-mall[data-fullscreen='true'][data-controls-hidden='true'],
 .directory-mall[data-fullscreen='true'][data-controls-hidden='true'] * { cursor: none !important; }
-.directory-mall[data-fullscreen='true'][data-controls-hidden='true'] .directory-mall__controls {
+.directory-mall[data-controls-hidden='true'] .directory-mall__controls {
   opacity: 0; visibility: hidden; pointer-events: none;
   transition-delay: 0s, 0s, 200ms;
 }

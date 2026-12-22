@@ -82,34 +82,43 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
 
   useEffect(() => {
     const element = root.current
-    if (!element || !fullscreen.expanded || state !== 'ready' || paused || !revealed) return
+    if (!element || !visible || !pageVisible || paused || musicStatus === 'error'
+      || (state !== 'loading' && state !== 'ready')) return
     let timer = 0, wakeOnly = false
-    let keyboard = !!element.querySelector(':focus-visible') || element.matches(':focus-visible')
+    const keyboardFocused = () => !!element.querySelector(':focus-visible') || element.matches(':focus-visible')
+    let keyboard = keyboardFocused()
     const reveal = () => {
       window.clearTimeout(timer)
       delete element.dataset.controlsHidden
-      if (!keyboard) timer = window.setTimeout(() => { element.dataset.controlsHidden = 'true' }, 2000)
+      if (!keyboard) timer = window.setTimeout(() => {
+        if (!keyboardFocused()) element.dataset.controlsHidden = 'true'
+      }, 2000)
     }
-    const move = () => { keyboard = false; reveal() }
+    const wake = () => { keyboard = false; reveal() }
+    const move = (event: PointerEvent) => { if (event.pointerType === 'mouse') wake() }
     const press = () => {
       wakeOnly = element.dataset.controlsHidden === 'true'
-      move()
+      wake()
     }
     const click = (event: MouseEvent) => {
       // The first tap on an idle scene only reveals its controls.
       // WebKit can deliver that tap as a click without a preceding pointerdown.
-      if (element.dataset.controlsHidden === 'true') { wakeOnly = true; move() }
+      if (element.dataset.controlsHidden === 'true') { wakeOnly = true; wake() }
       if (wakeOnly) { wakeOnly = false; event.preventDefault(); event.stopPropagation() }
     }
     const key = () => { keyboard = true; wakeOnly = false; reveal() }
     const focus = (event: FocusEvent) => {
       if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) key()
     }
+    const blur = (event: FocusEvent) => {
+      if (!(event.relatedTarget instanceof Node) || !element.contains(event.relatedTarget)) wake()
+    }
     element.addEventListener('pointermove', move, { passive: true })
     element.addEventListener('pointerdown', press, { passive: true })
     element.addEventListener('click', click, true)
     element.addEventListener('focusin', focus)
-    document.addEventListener('keydown', key, true)
+    element.addEventListener('focusout', blur)
+    element.addEventListener('keydown', key, true)
     reveal()
     return () => {
       window.clearTimeout(timer)
@@ -118,9 +127,10 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
       element.removeEventListener('pointerdown', press)
       element.removeEventListener('click', click, true)
       element.removeEventListener('focusin', focus)
-      document.removeEventListener('keydown', key, true)
+      element.removeEventListener('focusout', blur)
+      element.removeEventListener('keydown', key, true)
     }
-  }, [fullscreen.expanded, paused, revealed, state])
+  }, [fullscreen.expanded, musicStatus, pageVisible, paused, state, visible])
 
   useEffect(() => {
     if (!media.current) return

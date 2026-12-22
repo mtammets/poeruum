@@ -60,7 +60,7 @@ export class DirectoryMallMusic {
         this.context = new AudioContext({ latencyHint: 'playback' })
         this.graph = createMallRoomGraph(this.context)
         this.graph.setEnvironment(this.environment)
-        this.graph.setVolume(1)
+        this.graph.setVolume(.7)
         this.input = this.context.createMediaElementSource(this.audio)
         this.input.connect(this.graph.input)
       }

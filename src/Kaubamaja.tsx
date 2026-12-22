@@ -254,8 +254,7 @@ function StoreDirectory() {
         {stores.map((store, index) => {
           const open = () => trackDirectoryEvent({ event_name: 'store_click', store_id: store.id, placement: 'directory', position: index + 1 })
           return <li key={store.id}>
-            <a className={store.name.length > 16 ? 'store-directory__brand--long' : undefined}
-              href={getStoreDirectoryVisitUrl(store)} onClick={open} onAuxClick={(event) => { if (event.button === 1) open() }}>{store.name}</a>
+            <a href={getStoreDirectoryVisitUrl(store)} onClick={open} onAuxClick={(event) => { if (event.button === 1) open() }}>{store.name}</a>
           </li>
         })}
       </ul>
