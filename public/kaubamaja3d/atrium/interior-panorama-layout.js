@@ -11,7 +11,7 @@ export function interiorPanoramaLayout(upper){
   });
   if(!edges.length)return{panes:[],edges:[],length:0};
   const starts=new Map(edges.map(edge=>[key(edge.a),edge]));
-  let next=edges.toSorted((a,b)=>a.a.z-b.a.z||a.a.x-b.a.x)[0],length=0;
+  let next=[...edges].sort((a,b)=>a.a.z-b.a.z||a.a.x-b.a.x)[0],length=0;
   const ordered=[],seen=new Set();
   while(next&&!seen.has(next)){
     seen.add(next);next.offset=length;length+=next.length;ordered.push(next);next=starts.get(key(next.b));

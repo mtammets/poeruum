@@ -80,7 +80,7 @@ const cleaningRobot=new MallCleaningRobot(),robotView=createCleaningRobot(stage.
 simulation.ambientObstacles=[cleaningRobot.actor];
 async function apply(data){
   latest=data;
-  const next=JSON.stringify(buildingPlan)+sceneSignature(data.stores.toSorted((a,b)=>a.id.localeCompare(b.id)));
+  const next=JSON.stringify(buildingPlan)+sceneSignature([...data.stores].sort((a,b)=>a.id.localeCompare(b.id)));
   if(next!==signature&&!rebuilding){
     rebuilding=true;
     try{

@@ -18,7 +18,7 @@ export function validBuilding(plan){
 export function makeBuildingLayout(plan,catalog){
   if(!validBuilding(plan))throw Error('Invalid building plan');
   const tenants=new Map(catalog.filter(s=>s?.status==='open').map(s=>[s.id,s]));
-  const rooms=plan.rooms.toSorted((a,b)=>a.slot-b.slot).map(room=>{
+  const rooms=[...plan.rooms].sort((a,b)=>a.slot-b.slot).map(room=>{
     const tenant=tenants.get(room.storeId);
     return{id:room.storeId||room.id,roomId:room.id,slug:room.role||tenant?.slug||'',
       name:tenant?.name||'',status:tenant?'open':'construction',logo:tenant?.logo||null,

@@ -51,7 +51,7 @@ function room(shop,index){
 // the architecture, but are never presented as a shop to visit.
 export function shopCinemaChapters(layout){
   if(coverage.has(layout))return coverage.get(layout);
-  const shops=layout.shops.filter(s=>s.status==='open').toSorted((a,b)=>
+  const shops=layout.shops.filter(s=>s.status==='open').sort((a,b)=>
     Math.hypot(a.x,a.z-layout.entrance.z)-Math.hypot(b.x,b.z-layout.entrance.z)||a.slot-b.slot);
   const chapters=shops.map((shop,index)=>{
     const outside=frontage(layout,shop,index),inside=room(shop,index);

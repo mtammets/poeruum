@@ -11,12 +11,13 @@ await mkdir(out,{recursive:true});
 const building=JSON.parse(await readFile('public/kaubamaja3d/atrium/building-plan.json','utf8'));
 const browser=await chromium.launch({channel:'chrome',headless:true}),reports=[];
 try{
- for(const scenario of(process.env.MALL_AUDIT_SCENARIOS||'runtime-error,context-loss,unclean-reload,boot-timeout').split(',')){
+ for(const scenario of(process.env.MALL_AUDIT_SCENARIOS||'legacy-arrays,runtime-error,context-loss,unclean-reload,boot-timeout').split(',')){
   const context=await browser.newContext({...devices['Pixel 7'],reducedMotion:'no-preference',serviceWorkers:'block'});
   const report={scenario,errors:[],requests:0};reports.push(report);
   try{
    await blockPreviewTelemetry(context);
    await context.addInitScript(()=>Object.defineProperty(navigator,'deviceMemory',{get:()=>0}));
+   if(scenario==='legacy-arrays')await context.addInitScript(()=>Object.defineProperty(Array.prototype,'toSorted',{configurable:true,value:undefined}));
    if(scenario==='unclean-reload')await context.addInitScript(()=>{
     const suppress=event=>{if(window.__suppressMallExit)event.stopImmediatePropagation();};
     window.addEventListener('pagehide',suppress,true);
@@ -47,7 +48,13 @@ try{
     let frame=await ready();
     report.initial=await frame.evaluate(()=>__atrium.state.quality);
     assert.equal(report.initial.antialias,false);assert.equal(report.initial.cache.budget,32*1024*1024);
-    if(scenario==='unclean-reload'){
+    if(scenario==='legacy-arrays'){
+     await frame.waitForFunction(()=>__atrium.panorama.ready);
+     const before=await frame.evaluate(()=>__atrium.state.renderedFrames);
+     await page.waitForTimeout(20000);
+     report.finished=await frame.evaluate(()=>__atrium.state);
+     assert.ok(report.finished.renderedFrames>before+300,'Startup, camera preparation and quality sampling work without toSorted');
+    }else if(scenario==='unclean-reload'){
      // Simulate the missing cleanup after a process kill. This deliberately
      // does not claim to emulate OS memory pressure or a physical phone.
      await page.evaluate(()=>{window.__suppressMallExit=true;});

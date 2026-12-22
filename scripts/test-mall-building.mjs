@@ -15,6 +15,19 @@ import { createMallBuildingProjector, createMallLiveService, serveMallBuilding }
 
 const baseline = JSON.parse(await readFile(new URL('./fixtures/mall-pi-layout.json', import.meta.url)))
 const counts = [1, 1, 1, 25, 2, 1, 0, 1, 0, 0, 0, 1, 1, 0]
+test('older browsers can construct the building without Array.prototype.toSorted', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(Array.prototype, 'toSorted'), before = JSON.stringify(plan)
+  let layout
+  try {
+    Object.defineProperty(Array.prototype, 'toSorted', { configurable: true, value: undefined })
+    layout = makeBuildingLayout(plan, [])
+  } finally {
+    if (descriptor) Object.defineProperty(Array.prototype, 'toSorted', descriptor)
+    else delete Array.prototype.toSorted
+  }
+  assert.equal(layout.shops.length, plan.rooms.length)
+  assert.equal(JSON.stringify(plan), before, 'Sorting must not mutate the source plan')
+})
 const publicCatalog = () => plan.rooms.filter(r => r.storeId).map(r => ({
   id: r.storeId, slug: r.role || `tenant-${r.slot}`, name: `Pood ${r.slot}`, status: 'open', logo: null,
   product_count: counts[r.slot], products: Array.from({ length: counts[r.slot] }, (_, i) => ({ id: `p-${r.slot}-${i}`, name: 'Toode', image: null })),
