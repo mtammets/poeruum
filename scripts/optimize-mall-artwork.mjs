@@ -11,19 +11,19 @@ const run=promisify(execFile);
 export async function optimizeMallArtwork(){
   const base=new URL(`../public/kaubamaja3d/atrium/media/${INTERIOR_SHOW_VERSION}/`,import.meta.url);
   const masks=new Set(['detail','labels','logo']);
-  let original=0,desktop=0,mobile=0;
+  let original=0,desktop=0,mobile=0,compact=0;
   for(const name of['rooms','detail','city','invitation','labels','logo']){
     const source=fileURLToPath(new URL(`${name}.png`,base)),png=await readFile(source);
     original+=png.length;
-    for(const small of[false,true]){
-      const target=fileURLToPath(new URL(`${name}${small?'-small':''}.webp`,base));
-      const resize=small?['-resize',String(Math.round(png.readUInt32BE(16)/2)),String(Math.round(png.readUInt32BE(20)/2))]:[];
+    for(const scale of[1,.5,.25]){
+      const target=fileURLToPath(new URL(`${name}${scale===.25?'-compact':scale===.5?'-small':''}.webp`,base));
+      const resize=scale<1?['-resize',String(Math.round(png.readUInt32BE(16)*scale)),String(Math.round(png.readUInt32BE(20)*scale))]:[];
       const encoding=masks.has(name)?['-lossless','-exact','-z','6']:['-q','92','-m','6','-sharp_yuv'];
       await run('cwebp',['-quiet',...encoding,...resize,source,'-o',target]);
-      const {size}=await stat(target);if(small)mobile+=size;else desktop+=size;
+      const {size}=await stat(target);if(scale===.25)compact+=size;else if(scale===.5)mobile+=size;else desktop+=size;
     }
   }
-  console.log(JSON.stringify({artwork:INTERIOR_SHOW_VERSION,bytes:{original,desktop,mobile}}));
+  console.log(JSON.stringify({artwork:INTERIOR_SHOW_VERSION,bytes:{original,desktop,mobile,compact}}));
 }
 
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await optimizeMallArtwork();

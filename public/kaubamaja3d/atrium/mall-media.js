@@ -57,6 +57,9 @@ export async function loadArtworkTexture(url,scale=1,{bitmap:preferBitmap=false}
     const context=canvas.getContext('2d');context.imageSmoothingQuality='high';context.drawImage(image,0,0,width,height);
     texture=new T.CanvasTexture(canvas);texture.addEventListener('dispose',()=>{canvas.width=canvas.height=0;});
   }
+  // Once copied, release the decoded source rather than retaining both the
+  // original image and its bitmap/canvas throughout startup.
+  if(texture)image.src='';
   texture||=new T.Texture(image);texture.needsUpdate=true;texture.colorSpace=T.NoColorSpace;
   texture.anisotropy=4;texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;
   return texture;

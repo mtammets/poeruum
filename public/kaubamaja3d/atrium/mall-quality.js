@@ -2,8 +2,8 @@
 const MiB=1024*1024,storageKey='poeruum:mall-quality:v1';
 const profiles={
   desktop:{pixels:[800000,1150000,1600000,2200000,3000000],cacheBytes:192*MiB,posterWidth:1024,artworkScale:1},
-  tablet:{pixels:[800000,1150000,1600000,2200000,2700000],cacheBytes:128*MiB,posterWidth:768,artworkScale:.75},
-  phone:{pixels:[650000,900000,1150000,1450000,1800000],cacheBytes:96*MiB,posterWidth:768,artworkScale:.5},
+  tablet:{pixels:[450000,600000,800000,1050000,1300000],cacheBytes:48*MiB,posterWidth:512,artworkScale:.25},
+  phone:{pixels:[300000,400000,525000,650000,800000],cacheBytes:32*MiB,posterWidth:512,artworkScale:.25},
 };
 
 export function drawingSize(width,height,dpr,pixels,maxSize=8192){
@@ -14,8 +14,9 @@ export function drawingSize(width,height,dpr,pixels,maxSize=8192){
 
 export function backgroundSize(size,shot,pixels,cacheBytes,maxSize=8192){
   const zoom=Math.max(1,shot.motion?.zoom||1,shot.motion?.startZoom||1);
-  // Keep space for the displayed frame, its replacement and another view.
-  const limit=Math.min(pixels*1.35,cacheBytes/24);
+  // Two anchors each for the current and next camera, plus a retained frame
+  // and lookahead. A small budget must still fit a complete camera transition.
+  const limit=Math.min(pixels*1.35,cacheBytes/48);
   const ratio=Math.min(zoom,Math.sqrt(limit/(size.width*size.height)),maxSize/size.width,maxSize/size.height);
   return{width:Math.max(1,Math.floor(size.width*ratio)),height:Math.max(1,Math.floor(size.height*ratio))};
 }
@@ -26,9 +27,15 @@ export function createQualityPolicy({touch=false,shortEdge=800,memory=0,recovery
   let ceiling=lowMemory?2:4;
   if(recovery&&Number.isInteger(recovery.ceiling))ceiling=Math.min(ceiling,Math.max(0,recovery.ceiling));
   let level=ceiling,revision=0,lastChange=now(),warmUntil=now()+5000,bad=0,good=0,samples=[],sum=0;
-  const antialias=!lowMemory&&!recovery?.withoutAntialias;
+  // Safari does not expose deviceMemory. Unknown touch devices must have the
+  // same bounded startup as other phones, before FPS feedback can run.
+  const compact=touch||lowMemory||!!recovery;
+  const antialias=!compact;
   const snapshot=()=>({kind,level,ceiling,revision,pixels:profile.pixels[level],
-    cacheBytes:lowMemory?64*MiB:profile.cacheBytes,antialias,posterWidth:lowMemory?512:profile.posterWidth,artworkScale:lowMemory?.375:profile.artworkScale});
+    cacheBytes:lowMemory||recovery?24*MiB:profile.cacheBytes,antialias,
+    posterWidth:compact?512:profile.posterWidth,artworkScale:compact?.25:profile.artworkScale,
+    shadowSize:compact?1024:2048,floorSize:compact?512:1024,proxyLimit:compact?2:4,
+    photoWidth:compact?384:640,photoBuffer:compact?8:32});
   function reset(){samples=[];sum=0;bad=good=0;warmUntil=now()+4000;}
   return{
     get current(){return snapshot();},reset,
@@ -62,6 +69,7 @@ export function createWebQuality(){
   // report a different screen for a subframe, especially in device previews.
   try{display=window.top.screen;}catch{/* A standalone/cross-origin embed uses its own screen. */}
   try{const saved=JSON.parse(sessionStorage.getItem(storageKey));if(saved?.expires>Date.now())recovery=saved;}catch{/* Storage is optional. */}
+  if(new URLSearchParams(location.search).get('recovery')==='1')recovery={ceiling:0,withoutAntialias:true};
   return createQualityPolicy({touch:matchMedia('(pointer:coarse)').matches,
     shortEdge:Math.min(display.width||innerWidth,display.height||innerHeight),memory:navigator.deviceMemory||0,recovery,
     save:value=>{try{sessionStorage.setItem(storageKey,JSON.stringify({...value,expires:Date.now()+30*60*1000}));}catch{/* Storage is optional. */}},

@@ -1,6 +1,15 @@
 import * as T from '../vendor/three.module.min.js';
 import {roofCutaway} from './mall-upper-architecture.js';
 
+// Store generated vertices in compact typed chunks. Ordinary JS arrays plus
+// flat/spread copies held several copies of a large camera mesh at once.
+class NumericChunks{
+  constructor(Type){this.Type=Type;this.chunks=[];this.length=0;}
+  push(...values){for(const value of values){const offset=this.length%4096;if(!offset)this.chunks.push(new this.Type(4096));this.chunks.at(-1)[offset]=value;this.length++;}}
+  copyTo(target,offset=0){for(let i=0;i<this.chunks.length;i++)target.set(this.chunks[i].subarray(0,Math.min(4096,this.length-i*4096)),offset+i*4096);this.chunks.length=0;}
+  finish(){const result=new this.Type(this.length);this.copyTo(result);return result;}
+}
+
 // A conservative screen-space depth bound drops small triangles wholly hidden
 // in both source views. Large / clipped triangles are retained. The padded max
 // depth prevents rails, leaves and newly revealed edges from being culled.
@@ -24,7 +33,7 @@ function potentiallyVisible(points,source){
 // Build only triangles covered by the source cameras. Work is yielded in small
 // batches so preparing the next move does not block the current film or radio.
 export function* geometryFor(root,sources){
-  const positions=[],colors=[],anchors=[[],[]],buckets=Array.from({length:200},()=>[]),alpha=[],objects=[];
+  const positions=new NumericChunks(Float32Array),colors=new NumericChunks(Float32Array),anchors=[new NumericChunks(Float32Array),new NumericChunks(Float32Array)],buckets=Array.from({length:200},()=>new NumericChunks(Uint32Array)),alpha=new NumericChunks(Uint32Array),objects=[];
   root.traverse(o=>{if(o.isMesh&&o.material?.depthWrite!==false&&!Array.isArray(o.material)&&!(o.userData.kind==='roof'&&roofCutaway(sources[0].shot))){
     if(!o.isInstancedMesh){o.geometry.computeBoundingBox();const bounds=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);if(!sources.some(s=>s.frustum.intersectsBox(bounds)))return;}
     objects.push(o);
@@ -61,7 +70,14 @@ export function* geometryFor(root,sources){
       }
     }
   }
-  const opaque=buckets.flat(),geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));geometry.setAttribute('anchor0',new T.Float32BufferAttribute(anchors[0],4));geometry.setAttribute('anchor1',sources.length>1?new T.Float32BufferAttribute(anchors[1],4):geometry.attributes.anchor0);geometry.setIndex([...opaque,...alpha]);geometry.addGroup(0,opaque.length,0);if(alpha.length)geometry.addGroup(opaque.length,alpha.length,1);
+  const opaqueCount=buckets.reduce((sum,bucket)=>sum+bucket.length,0),geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.BufferAttribute(positions.finish(),3));yield;
+  geometry.setAttribute('color',new T.BufferAttribute(colors.finish(),3));yield;
+  geometry.setAttribute('anchor0',new T.BufferAttribute(anchors[0].finish(),4));yield;
+  geometry.setAttribute('anchor1',sources.length>1?new T.BufferAttribute(anchors[1].finish(),4):geometry.attributes.anchor0);yield;
+  const indices=new (positions.length/3>65535?Uint32Array:Uint16Array)(opaqueCount+alpha.length);let offset=0;
+  for(const bucket of buckets){bucket.copyTo(indices,offset);offset+=bucket.length;}
+  alpha.copyTo(indices,offset);geometry.setIndex(new T.BufferAttribute(indices,1));geometry.addGroup(0,opaqueCount,0);if(alpha.length)geometry.addGroup(opaqueCount,alpha.length,1);
   return geometry;
 }
 

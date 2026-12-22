@@ -51,8 +51,8 @@ test('a missing responsive variant falls back to the original and waits for imag
 test('device texture budgets reduce decoded atlas area without reducing desktop artwork',()=>{
  const desktop=createQualityPolicy().current,tablet=createQualityPolicy({touch:true,shortEdge:834}).current,
   phone=createQualityPolicy({touch:true,shortEdge:390}).current,low=createQualityPolicy({touch:true,shortEdge:390,memory:2}).current;
- assert.equal(desktop.artworkScale,1);assert.equal(phone.artworkScale**2,.25);
- assert.ok(tablet.artworkScale<desktop.artworkScale);assert.ok(low.artworkScale<phone.artworkScale);
+ assert.equal(desktop.artworkScale,1);assert.equal(phone.artworkScale**2,.0625);
+ assert.ok(tablet.artworkScale<desktop.artworkScale);assert.equal(low.artworkScale,phone.artworkScale);
 });
 
 test('cinema depth readback is asynchronous and stale completion cannot attach to a replacement',async()=>{

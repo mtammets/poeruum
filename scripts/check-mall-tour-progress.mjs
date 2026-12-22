@@ -56,7 +56,7 @@ try{
  await page.locator('.directory-mall[data-state=ready][data-revealed=true]').waitFor({timeout:120000});
  frame=page.frames().find(f=>f.url().includes('/kaubamaja3d/atrium/'));
  await page.locator('.directory-mall').press('f');await page.locator('.directory-mall[data-fullscreen=true]').waitFor();
- const shots=await frame.evaluate(()=>__tourReview.start()),target=profile==='phone'?12:shots.length+2;
+ const shots=await frame.evaluate(()=>__tourReview.start()),target=Number(process.env.TOUR_SHOTS)||(profile==='phone'?12:shots.length+2);
  report.expected=shots;let data,previousCursor=-1,lastAdvance=Date.now();const started=Date.now();
  do{
   await page.waitForTimeout(20000);data=await frame.evaluate(()=>__tourReview.read());

@@ -15,6 +15,16 @@ test('gallery construction does not wait for photos and limits simultaneous down
   assert.equal(media.state.pending,8);media.dispose();
 });
 
+test('phone startup bounds decoded photos until their canvases can accept them',async()=>{
+ const frames=gallery(30);let loaded=0,painted=0;
+ const media=createProductMedia(frames,{bufferLimit:8,load:async()=>{loaded++;return{width:100};}});
+ await tick();assert.equal(loaded,8,'Download completion must not decode the entire catalogue during startup');
+ assert.equal(media.flush(),false);await tick();assert.equal(loaded,8);
+ frames.forEach(frame=>media.bind(frame,()=>painted++));
+ while(painted<frames.length){assert.equal(media.flush(),true);await tick();assert.ok(loaded-painted<=8);}
+ assert.equal(loaded,30);assert.equal(media.state.applied,30);assert.equal(media.state.pending,0);media.dispose();
+});
+
 test('decoded pictures paint only on a flush, including pictures ready before their frame is bound',async()=>{
   const frames=gallery(3),painted=[],image={width:100};
   const media=createProductMedia(frames,{load:async()=>image});

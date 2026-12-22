@@ -3,6 +3,7 @@ import type { StoreDirectoryEntry } from '../shared/store-directory.mjs'
 import type { MallActivity, MallBuilding } from '../shared/mall-live-server.mjs'
 import { publicMallCatalog } from './lib/directoryPresentation'
 import { DirectoryMallMusic, type MallMusicStatus } from './lib/directoryMallMusic'
+import { mallRecovery } from './lib/directoryMallRecovery'
 import useSceneFullscreen from './themes/christmas/useChristmasFullscreen'
 import DirectoryMallPoster from './DirectoryMallPoster'
 import DirectoryMallLoading from './DirectoryMallLoading'
@@ -11,6 +12,7 @@ import './directoryMall.css'
 const unavailable: MallActivity = { version: 1, state: 'unavailable', observedAt: null, hall: 0, stores: [] }
 const prefersManualStart = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
+  || mallRecovery.needsManualStart()
 
 function PlayIcon() {
   return <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.7c0-.8.9-1.3 1.6-.9l10 6.3a1 1 0 0 1 0 1.8l-10 6.3c-.7.4-1.6-.1-1.6-.9V5.7Z" /></svg>
@@ -31,20 +33,41 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>(() => prefersManualStart() ? 'idle' : 'loading')
   const [revealed, setRevealed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [safeStart, setSafeStart] = useState(() => mallRecovery.needsManualStart())
+  const recoveryTimeout = useRef<number | null>(null)
   const [activity, setActivity] = useState<MallActivity | null>(null)
   const [building, setBuilding] = useState<MallBuilding | null>(null)
   const catalog = useMemo(() => publicMallCatalog(stores), [stores])
   const sentCatalog = useRef<{ target: Window; catalog: typeof catalog; building: MallBuilding | null; posterAspect: number | null } | null>(null)
-  const mounted = near && state !== 'idle'
+  const mounted = near && state !== 'idle' && state !== 'error'
 
   const togglePlayback = () => {
     if (state === 'idle') { setPaused(false); setState('loading') }
     else if (state === 'ready') setPaused(value => !value)
   }
   const retry = () => {
-    setRevealed(false); setState('loading'); setAttempt(value => value + 1)
+    setRevealed(false); setSafeStart(true); setState('loading'); setAttempt(value => value + 1)
     root.current?.focus({ preventScroll: true })
   }
+
+  useEffect(() => {
+    if (!mounted || !pageVisible) { mallRecovery.clear(); return }
+    mallRecovery.mark()
+    const timer = window.setInterval(() => mallRecovery.mark(), 15_000)
+    const leave = () => mallRecovery.clear()
+    const resume = () => mallRecovery.mark()
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('pageshow', resume)
+    return () => {
+      window.clearInterval(timer); mallRecovery.clear()
+      window.removeEventListener('pagehide', leave)
+      window.removeEventListener('pageshow', resume)
+    }
+  }, [mounted, pageVisible])
+
+  useEffect(() => () => {
+    if (recoveryTimeout.current !== null) window.clearTimeout(recoveryTimeout.current)
+  }, [])
 
   useEffect(() => {
     if (state !== 'ready') { setRevealed(false); return }
@@ -128,7 +151,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   }, [])
 
   useEffect(() => {
-    if (!mounted || !visible || !pageVisible || paused || state === 'error') return
+    if (!mounted || !visible || !pageVisible || paused) return
     let stopped = false, timer = 0
     let buildingRefreshAt = 0
     let controller: AbortController | null = null
@@ -169,7 +192,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   }, [mounted, visible, pageVisible, paused, state])
 
   useEffect(() => {
-    if (!mounted) return
+    if (!mounted) { sentCatalog.current = null; return }
     const send = (requested = false) => {
       const target = frame.current?.contentWindow
       // An unresolved catalogue is not an empty mall. Send the plan and shops
@@ -189,8 +212,16 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return
       if (event.data?.type === 'mall:request-catalog') send(true)
       if (event.data?.type === 'mall:acoustics') music.current?.setEnvironment(event.data.acoustics)
-      if (event.data?.type === 'mall:ready') setState('ready')
-      if (event.data?.type === 'mall:error') setState('error')
+      if (event.data?.type === 'mall:context-lost') {
+        setState('loading')
+        if (recoveryTimeout.current !== null) window.clearTimeout(recoveryTimeout.current)
+        recoveryTimeout.current = window.setTimeout(() => { recoveryTimeout.current = null; setState('error') }, 15_000)
+      }
+      if (event.data?.type === 'mall:ready' || event.data?.type === 'mall:error') {
+        if (recoveryTimeout.current !== null) window.clearTimeout(recoveryTimeout.current)
+        recoveryTimeout.current = null
+        setState(event.data.type === 'mall:ready' ? 'ready' : 'error')
+      }
     }
     window.addEventListener('message', receive); send()
     return () => window.removeEventListener('message', receive)
@@ -218,7 +249,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
       if (state === 'ready' && event.propertyName === 'opacity' && event.target instanceof HTMLElement && event.target.classList.contains('directory-mall__poster')) setRevealed(true)
     }}>
     <DirectoryMallPoster />
-    {mounted && <iframe key={attempt} ref={frame} src="/kaubamaja3d/atrium/index.html" title="Poeruumi 3D-kaubamaja" aria-hidden={state !== 'ready'}
+    {mounted && <iframe key={attempt} ref={frame} src={`/kaubamaja3d/atrium/index.html${safeStart ? '?recovery=1' : ''}`} title="Poeruumi 3D-kaubamaja" aria-hidden={state !== 'ready'}
       tabIndex={-1} sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" />}
     <audio ref={media} preload="none" hidden />
     <DirectoryMallLoading active={state === 'loading'} />

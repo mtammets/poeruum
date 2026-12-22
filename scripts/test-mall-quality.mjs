@@ -10,12 +10,23 @@ test('web profiles fit Retina displays while keeping touch and low-memory budget
   const tablet = createQualityPolicy({ touch: true, shortEdge: 834 }).current
   const small = createQualityPolicy({ touch: true, shortEdge: 390, memory: 2 }).current
   assert.equal(desktop.pixels, 3000000)
-  assert.equal(phone.pixels, 1800000)
-  assert.equal(tablet.pixels, 2700000)
-  assert.deepEqual([desktop.cacheBytes, tablet.cacheBytes, phone.cacheBytes], [192, 128, 96].map(n => n * MiB))
+  assert.equal(phone.pixels, 800000)
+  assert.equal(tablet.pixels, 1300000)
+  assert.deepEqual([desktop.cacheBytes, tablet.cacheBytes, phone.cacheBytes], [192, 48, 32].map(n => n * MiB))
   assert.ok(small.pixels < phone.pixels)
-  assert.equal(small.cacheBytes, 64 * MiB)
+  assert.equal(small.cacheBytes, 24 * MiB)
   assert.equal(small.antialias, false)
+  for (const memory of [0, 2, 4, 8]) {
+    const mobile = createQualityPolicy({ touch: true, shortEdge: 390, memory }).current
+    assert.equal(mobile.antialias, false, 'Unknown memory must not enable multisampling on Safari')
+    assert.equal(mobile.artworkScale, .25)
+    assert.equal(mobile.proxyLimit, 2)
+    assert.equal(mobile.floorSize, 512)
+    assert.equal(mobile.shadowSize, 1024)
+    const size = drawingSize(844, 390, 3, mobile.pixels)
+    const background = backgroundSize(size, { motion: { zoom: 1.48 } }, mobile.pixels, mobile.cacheBytes)
+    assert.ok(background.width * background.height * 8 * 6 <= mobile.cacheBytes, 'Both camera pairs and a retained view must fit together')
+  }
 })
 
 test('canvas and cropped backgrounds respect pixel, hardware dimension and cache limits', () => {

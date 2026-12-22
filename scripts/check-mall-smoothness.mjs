@@ -90,7 +90,10 @@ try{
   await sample('rotate',10);
   assert.ok(report.phases.every(p=>p.quality.cache.bytes<=p.quality.cache.budget));
   assert.equal(report.phases.at(-1).syncReads,0,'Preparing a shot must not block on synchronous GPU readback');
-  if(phone)assert.ok(report.phases.at(-1).textureBytes<40*1024*1024,'Phone LED atlases stay below 40 MiB');
+  if(phone){
+   assert.ok(report.phases.at(-1).textureBytes<8*1024*1024,'Phone LED atlases stay below 8 MiB');
+   assert.ok(report.phases.every(p=>!p.quality.antialias&&p.quality.cache.budget<=32*1024*1024),'Mobile startup must keep its memory budget without multisampling');
+  }
   if(!apple){
    await page.evaluate(()=>document.exitFullscreen());await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
    await frame.waitForFunction(()=>!__atrium.state.active);const before=await frame.evaluate(()=>__atrium.state.renderedFrames);

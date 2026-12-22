@@ -19,7 +19,7 @@ export function createMallRenderer(container,{quality}){
   const visibility=new ShotVisibility();
   const architecture=new T.Scene(),life=new T.Scene(),staticRoot=new T.Group();architecture.add(staticRoot);architecture.background=new T.Color('#0d1b30');
   const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),environment=pmrem.fromScene(room,.06);room.dispose();pmrem.dispose();architecture.environment=environment.texture;
-  const sun=new T.DirectionalLight('#ffe3b4',2.05);sun.position.set(-12,23,17);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;
+  const sun=new T.DirectionalLight('#ffe3b4',2.05);sun.position.set(-12,23,17);sun.castShadow=true;sun.shadow.mapSize.set(quality.current.shadowSize,quality.current.shadowSize);sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;
   architecture.add(sun,new T.HemisphereLight('#f5e8cf','#435c4b',1.25));
   const movingLight=new T.DirectionalLight('#ffe3b4',2.05);movingLight.position.copy(sun.position);const movingAmbient=new T.HemisphereLight('#f5e8cf','#435c4b',1.3);life.add(movingLight,movingAmbient);
   const baseKey=movingLight.color.clone(),baseAmbient=movingAmbient.color.clone(),atmosphereColor=new T.Color('#ffffff');let atmosphereAmount=0;
@@ -44,7 +44,7 @@ export function createMallRenderer(container,{quality}){
     create(w,h){const target=new T.WebGLRenderTarget(w,h,{depthBuffer:true});target.depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType);return target;},
     destroy:target=>target.dispose(),
   });
-  const cinema=new CinemaRenderer({renderer,architecture,staticRoot,life,cache,aspect:()=>width/height});let requestedCinema=null;
+  const cinema=new CinemaRenderer({renderer,architecture,staticRoot,life,cache,aspect:()=>width/height,proxyLimit:quality.current.proxyLimit,protectedShots:()=>[current,priorityShot]});let requestedCinema=null;
   function selectShot(shot){
     // A cut supersedes any older request, even if its background is still
     // baking. That image may finish caching, but cannot select a camera again.

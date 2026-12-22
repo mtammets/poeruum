@@ -49,8 +49,8 @@ function material(count,masked=false){
 }
 
 export class CinemaRenderer{
-  constructor({renderer,architecture,staticRoot,life,cache,aspect,pixelBudget=Infinity}){
-    Object.assign(this,{renderer,architecture,staticRoot,life,cache,aspect,pixelBudget});this.proxies=new Map();this.requests=new Map();this.pending=null;this.age=0;this.current=null;
+  constructor({renderer,architecture,staticRoot,life,cache,aspect,pixelBudget=Infinity,proxyLimit=4,protectedShots=null}){
+    Object.assign(this,{renderer,architecture,staticRoot,life,cache,aspect,pixelBudget,proxyLimit,protectedShots});this.proxies=new Map();this.requests=new Map();this.pending=null;this.age=0;this.current=null;
     this.materials=[[material(1),material(1,true)],[material(2),material(2,true)]];this.scene=new T.Scene();this.mesh=new T.Mesh(new T.BufferGeometry(),this.materials[0]);this.mesh.frustumCulled=false;this.scene.add(this.mesh);
     this.target=null;this.sky=new T.Scene();this.resolveScene=new T.Scene();this.resolveCamera=new T.Camera();
     this.resolveMaterial=new T.ShaderMaterial({uniforms:{colorImage:{value:null},depthImage:{value:null}},toneMapped:false,depthWrite:true,depthTest:true,depthFunc:T.AlwaysDepth,
@@ -79,9 +79,16 @@ export class CinemaRenderer{
       objects.push({attributes,index:o.geometry.index?.array,material:{side:m.side,transparent:m.transparent,alphaTest:m.alphaTest,depthWrite:m.depthWrite},color:color.toArray(),kind:o.userData.kind,matrix:o.matrixWorld.toArray(),instances:o.isInstancedMesh?o.instanceMatrix.array:null,count:o.count});
     });this.worker?.postMessage({type:'scene',objects});
   }
+  protectedIds(){return new Set(this.protectedShots?this.protectedShots().filter(s=>s?.cinema).map(key):[this.current]);}
+  canPrepare(id){const pinned=this.protectedIds();return this.proxies.has(id)||this.proxies.size<this.proxyLimit||[...this.proxies.keys()].some(id=>!pinned.has(id));}
   finish(job,geometry){
-    this.proxies.get(job.id)?.geometry.dispose();this.proxies.set(job.id,{geometry,sources:job.sources});this.requests.delete(job.id);this.pending=null;
-    while(this.proxies.size>4){const old=[...this.proxies.keys()].find(id=>id!==this.current&&id!==job.id);if(!old)break;this.proxies.get(old).geometry.dispose();this.proxies.delete(old);}
+    this.requests.delete(job.id);this.pending=null;
+    // Optional lookahead must never replace the displayed or promised camera.
+    // This also covers a worker result that became optional while it ran.
+    if(!this.canPrepare(job.id)){geometry.dispose();return;}
+    const pinned=this.protectedIds();
+    if(!this.proxies.has(job.id))while(this.proxies.size>=this.proxyLimit){const old=[...this.proxies.keys()].find(id=>!pinned.has(id));this.proxies.get(old).geometry.dispose();this.proxies.delete(old);}
+    this.proxies.get(job.id)?.geometry.dispose();this.proxies.set(job.id,{geometry,sources:job.sources});
   }
   prepareDepthPass(){
     if(!this.depthScene){
@@ -116,10 +123,12 @@ export class CinemaRenderer{
   }
   request(shot){if(shot.cinema&&!this.proxies.has(key(shot))&&this.pending?.id!==key(shot))this.requests.set(key(shot),shot);}
   ready(shot){return!!shot.cinema&&this.proxies.has(key(shot))&&cinemaSources(shot).every(s=>this.cache.has(backgroundKey(s)));}
-  prepareNext(budget=1.5){
+  prepareNext(budget=4){
     if(!this.pending){
-      for(const [id,shot]of this.requests){
+      const pinned=this.protectedIds();
+      for(const [id,shot]of [...this.requests].sort((a,b)=>Number(pinned.has(b[0]))-Number(pinned.has(a[0])))){
         if(this.proxies.has(id)){this.requests.delete(id);continue;}
+        if(!this.canPrepare(id))continue;
         if(!cinemaSources(shot).every(s=>{const entry=this.cache.get(backgroundKey(s));return entry&&!entry.depthPending;}))continue;
         const sources=cinemaSources(shot).map(shot=>{const c=cameraFor(shot,this.aspect()),vp=new T.Matrix4().multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);return{shot,vp,depth:this.cache.get(backgroundKey(shot))?.cinemaDepth,eye:c.position.clone(),frustum:new T.Frustum().setFromProjectionMatrix(vp)};});
         this.pending={id,sources,token:++this.serial,iterator:this.worker?null:geometryFor(this.staticRoot,sources)};this.requests.delete(id);

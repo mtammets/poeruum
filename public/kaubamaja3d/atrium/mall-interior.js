@@ -50,7 +50,7 @@ export async function buildInterior(stage,layout,ledRest){
   // gallery. The architecture never waits for a product image or its timeout.
   const galleries=layout.shops.filter(s=>s.status==='open').map(s=>s.gallery||[]),frames=[];
   for(let i=0;galleries.some(g=>i<g.length);i++)for(const g of galleries)if(g[i])frames.push(g[i]);
-  const media=createProductMedia(frames);let productsActive=false,lastProducts=-Infinity;
+  const media=createProductMedia(frames,{bufferLimit:stage.quality?.photoBuffer});let productsActive=false,lastProducts=-Infinity;
   const brand=await image('/kaubamaja3d/branding/poeruum.svg');prepareUpperNavigation(layout.upper);stage.clearArchitecture();
   const root=stage.staticRoot,batches=new Map(),geometries=new Map(),glazing=[],obj=new T.Object3D(),scope=new T.Matrix4();
   const shopFinishes=layout.shops.some(s=>s.status==='open')?shopMaterials(texture):null;
@@ -101,7 +101,7 @@ export async function buildInterior(stage,layout,ledRest){
   for(const f of layout.floors){
     round(f.x,-.24,f.z,f.w+.42,.48,f.d+.42,'dark',.15);
   }
-  const floorMaterial=buildCommonFloor(root,layout).material;
+  const floorMaterial=buildCommonFloor(root,layout,stage.quality?.floorSize).material;
   await yieldToBrowser();
   // Glazed infill closes the gaps between boutiques and joins the corridors.
   // Shop backs and side walls already occupy their portions of this outline.
@@ -265,7 +265,8 @@ export async function buildInterior(stage,layout,ledRest){
     for(let i=0;open&&i<shop.gallery.length;i++){
       const f=shop.gallery[i];
       normal=[Math.sin(f.localRotation),Math.cos(f.localRotation)];tag='wall';
-      const tex=texture((ctx,w,h)=>{ctx.fillStyle='#f5f1e7';ctx.fillRect(0,0,w,h);},640,Math.round(640*f.height/f.width));
+      const photoWidth=stage.quality?.photoWidth??640;
+      const tex=texture((ctx,w,h)=>{ctx.fillStyle='#f5f1e7';ctx.fillRect(0,0,w,h);},photoWidth,Math.round(photoWidth*f.height/f.width));
       media.bind(f,img=>{
         const canvas=tex.image,ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
         ctx.fillStyle='#f5f1e7';ctx.fillRect(0,0,w,h);

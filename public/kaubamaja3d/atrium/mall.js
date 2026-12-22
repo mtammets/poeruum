@@ -144,7 +144,7 @@ window.addEventListener('message',event=>{
     }
   }
 });
-stage.renderer.domElement.addEventListener('webglcontextlost',()=>notify('mall:error'));
+stage.renderer.domElement.addEventListener('webglcontextlost',()=>notify('mall:context-lost'));
 stage.renderer.domElement.addEventListener('mall:renderer-ready',()=>notify('mall:ready'));
 
 // A bounded representation of the shared live counts, never synthetic traffic.

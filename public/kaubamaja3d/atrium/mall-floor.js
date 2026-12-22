@@ -20,16 +20,16 @@ function joinedFloors(floors){
   return result;
 }
 
-function porcelain(){
-  const size=1024,tile=256,color=document.createElement('canvas'),relief=document.createElement('canvas');
+function porcelain(size=1024){
+  const tile=size/4,color=document.createElement('canvas'),relief=document.createElement('canvas');
   color.width=color.height=relief.width=relief.height=size;
   const ctx=color.getContext('2d'),height=relief.getContext('2d');
   const pixels=ctx.createImageData(size,size),bumps=height.createImageData(size,size);
   const tones=[0,2,-2,3,-2,0,2,-3,2,-2,0,2,-3,2,3,0];
-  const cloud=Array.from({length:size},(_,i)=>Math.sin(i*.027)*.6+Math.sin(i*.011)*1.1);
+  const cloud=Array.from({length:size},(_,i)=>Math.sin(i*1024/size*.027)*.6+Math.sin(i*1024/size*.011)*1.1);
   let seed=391;
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const at=(y*size+x)*4,joint=x%tile<2||y%tile<2;
+    const at=(y*size+x)*4,joint=x%tile<size/512||y%tile<size/512;
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
     const grain=(seed>>>24)/255*4-2;
     const shade=tones[Math.floor(y/tile)*4+Math.floor(x/tile)]+grain+cloud[x]+cloud[y];
@@ -43,12 +43,12 @@ function porcelain(){
   return{map,bumpMap};
 }
 
-export function buildCommonFloor(root,layout){
-  return buildStoneFloor(root,joinedFloors(layout.floors),.055,'floor');
+export function buildCommonFloor(root,layout,textureSize=1024){
+  return buildStoneFloor(root,joinedFloors(layout.floors),.055,'floor',null,textureSize);
 }
 
 // Both storeys use the same stone, slab size and world-aligned joints.
-export function buildStoneFloor(root,rectangles,y,kind,sharedMaterial=null){
+export function buildStoneFloor(root,rectangles,y,kind,sharedMaterial=null,textureSize=1024){
   const positions=[],normals=[],uvs=[],repeat=4.8; // Four 120 cm slabs per repeat.
   for(const r of rectangles){
     for(const [x,z] of[[r.x0,r.z0],[r.x0,r.z1],[r.x1,r.z1],[r.x0,r.z0],[r.x1,r.z1],[r.x1,r.z0]]){
@@ -57,7 +57,7 @@ export function buildStoneFloor(root,rectangles,y,kind,sharedMaterial=null){
   }
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
-  const material=sharedMaterial||new T.MeshStandardMaterial({...porcelain(),roughness:.34,metalness:.015,envMapIntensity:.5,bumpScale:.008});
+  const material=sharedMaterial||new T.MeshStandardMaterial({...porcelain(textureSize),roughness:.34,metalness:.015,envMapIntensity:.5,bumpScale:.008});
   const floor=new T.Mesh(geometry,material);floor.receiveShadow=true;
   Object.assign(floor.userData,{kind,ownedMaterial:true});root.add(floor);return floor;
 }

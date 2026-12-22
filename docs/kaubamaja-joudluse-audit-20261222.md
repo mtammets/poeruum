@@ -143,3 +143,29 @@ MALL_ORIGIN=http://kaubamaja.localhost:5187 PERF_VARIANT=current PERF_TOUR_SECON
 ```
 
 Sujuvuse profiilid on `desktop`, `phone`, `tablet` ja `low-phone`. Tootmisversiooni kontroll vajab eelnevat `npm run build:app` ja kohalikku `server.mjs` protsessi; `MALL_ORIGIN=http://127.0.0.1:5188 npm run check:mall-production` kasutab ainult loopback-proksit ning seadistab brauseritestile kampaaniata 3D-vaate. Avalikke seadistusi see ei muuda.
+
+**Mobiili kokkujooksmise järel tehtud parandus, 22. detsembri õhtu.** Kasutaja teatas avaldatud versiooni kokkujooksmisest telefonis. Eelmise auditi emulatsioon ei tõendanud füüsilise telefoni GPU- ja mälupiirides töötamist. Konkreetse seadme protsessi lõpetamise põhjust ei kinnitatud; parandati koodist leitud käivituse mäluriske ning 3D tõrke eraldamist ülejäänud lehest. Telefoni mudel ei ole nende paranduste eeltingimus.
+
+| Piir / ressurss | Telefon enne | Telefon pärast |
+| --- | --- | --- |
+| Taustavaadete mälueelarve | 96 MiB | 32 MiB; teadaolevalt kuni 2 GiB mäluga seadmes ja taastumiskatsel 24 MiB |
+| Maksimaalne joonistuspind | 1 800 000 pikslit | 800 000 pikslit; nõrgem profiil alustab veel madalamalt |
+| LED tekstuuride pindala võrreldes lauaarvutiga | 25% | 6,25% |
+| Valmis kaamerageomeetriate arv | 4 | 2, säilitades praeguse ja järgmise kavandatud vaate |
+| Varjukaardi külg | 2048 px | 1024 px |
+| Jagatud põrandatekstuuride külg | 1024 px | 512 px |
+| Tootefoto lõuendi laius | 640 px | 384 px |
+| Lahtipakitud, veel joonistamata tootefotod koos pooleliolevate laadimistega | Kogu galerii võis valmis laadida | Kuni 8 |
+| Mitmikvalimiga silumine | Tundmatu mäluga telefonis lubatud | Puuteseadmes välja lülitatud |
+
+Väiksemate `-compact.webp` LED failide kogumaht on 237 618 baiti. Neid dekodeeritakse ükshaaval ja pärast bitmap'i või lõuendile kopeerimist vabastatakse lähtepilt. Kaamerageomeetria ajutised arvud kogutakse tüpiseeritud plokkidesse, vältides suuri tavalisi massiive ja `flat`/spread-koopiaid. Web Workerita varulahendus kasutab kuni 4 ms tööviilu; generaator annab juhtimise üle iga 256 kolmnurga järel. Ühe viilu tegelik kestus võib viimase partii võrra piiri ületada.
+
+Vähendatud vahemäluga tuur leidis esmalt regressiooni: kaugem ettevalmistus tõrjus järgmise kavandatud kaamera välja. Parandatud säilitamisloogikaga läbis Safari/WebKiti telefoniprofiil kõik 44 vaadet ning alustas teist ringi 220,4 sekundiga. Ettevalmistatud vaate kadumisi ja asenduskaadreid oli 0; mõõdetud taustavahemälu maksimum oli 31,96 MiB, piir 32 MiB. See on üks mälukomponent, mitte kogu GPU või brauseriprotsessi mälu.
+
+Käivituse vea, käitusvea ja 45 s laadimisaja ületamise korral eemaldab host 3D iframe'i. Ajutisel WebGL kontekstikaotusel antakse taastumiseks 15 s; kui see ei õnnestu, vabastatakse samuti iframe. Uus katse kasutab väikseimat kvaliteeditaset. Nähtav aktiivne seanss jätab lühiajalise märgi `sessionStorage`-isse. Kui järgmine laadimine leiab sulgemata seansi, avaneb esmalt kataloog koos varupildi ja käivitusnupuga, et vältida automaatset kokkujooksmise ringi. Tavapärane lehelt lahkumine või peitmine eemaldab märgi.
+
+Taastumiskontrollis läbisid korduv käitusviga, taastumatu kontekstikaotus, käivituse ajalõpp ning koristuseta uuestilaadimise simulatsioon. Viimane kontroll tõendab seansimärgi käitumist, mitte OS-i mälupuuduse või päristelefoni protsessitaastuse emuleerimist. DevToolsi tegeliku protsessikatkestuse järel ei õnnestunud sama Playwrighti lehte usaldusväärselt taaskasutada; seda katset ei loeta läbinud kontrolliks. Lisaks läbisid paus/peitmine, aeglased fotod, konteksti automaatne taastumine, Web Workerita ja WebGL-ita käivitus, vähendatud liikumine ning andmesääst.
+
+Kordamiseks: `MALL_ORIGIN=http://kaubamaja.localhost:5187 node scripts/check-mall-mobile-recovery.mjs` ja `TOUR_PROFILE=phone TOUR_SHOTS=46 MALL_ORIGIN=http://kaubamaja.localhost:5187 node scripts/check-mall-tour-progress.mjs`. Selle paranduse kohalikud tõendid asuvad `output/mall-mobile-repair-20261222/`. Füüsilise telefoni, soojenemise ja OS-i mälupuuduse kontroll jääb endiselt eraldi vajalikuks; universaalset sujuvust emulatsiooni põhjal ei kinnitata.
+
+Aeglustatud Chrome/Androidi profiil (2 GiB teatatud mälu, 2 loogilist tuuma, CPU ×4, sama M1 GPU) läbis kõik kuus sujuvusfaasi, sh 60 s tuuri, 24 külastajat ja ekraani pööramise. Kohaliku arendusversiooni avanemine võttis 10,10 s; faaside keskmine oli 29,83–30,00 FPS ja P95 33,4 ms. Suurim kaadrivahe oli avavaates 100 ms, tuuril 66,6 ms ning külastajate ja pööramise faasis 33,5 ms. Seega ei kinnita ka see katse täiesti jõnksuvaba esmakäivitust. Taustavahemälu tipp oli 23,97 MiB / 24 MiB ja LED tekstuuride hinnang 6,27 MiB. Läbisid 187 kohalikku Node-testi, kuus seotud Vitesti testi, ESLint ja tootmisbuild.

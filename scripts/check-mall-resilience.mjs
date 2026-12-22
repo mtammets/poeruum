@@ -69,6 +69,7 @@ try{
     await page.locator('.directory-mall[data-state=error]').waitFor();
     await page.waitForFunction(()=>document.querySelector('.directory-mall__poster img')?.naturalWidth>0);
     assert.equal(await mall.getAttribute('aria-busy'),'false');
+    assert.equal(await mall.locator('iframe').count(),0,'A failed renderer must release its browsing context');
     const before={...report.requests};await page.waitForTimeout(3300);assert.deepEqual(report.requests,before,'An unavailable renderer must stop live polling');
     report.posterFallback=true;
     await page.evaluate(()=>{window.__allowWebGL=true;});
@@ -88,8 +89,8 @@ try{
     }else if(scenario==='no-worker'){
      const shots=new Set();
      for(let i=0;i<30&&shots.size<4;i++){await page.waitForTimeout(1000);shots.add(await frame.evaluate(()=>__atrium.state.shot));}
-     report.shots=[...shots];assert.ok(shots.size>=4,'The sliced main-thread fallback must keep the tour moving');
      report.finished=await frame.evaluate(()=>__resilience.snapshot());
+     report.shots=[...shots];assert.ok(shots.size>=4,'The sliced main-thread fallback must keep the tour moving');
      assert.equal(report.finished.state.cinema.worker,false);
     }else if(scenario==='lifecycle'){
      await frame.waitForFunction(()=>{const s=__resilience.snapshot();return !s.images.pending&&s.images.applied===s.images.total&&!s.needsFrame;});
@@ -113,7 +114,7 @@ try{
      await mall.scrollIntoViewIfNeeded();await frame.waitForFunction(()=>__atrium.state.active);
      const beforeRestore=await frame.evaluate(()=>__atrium.state);
      await frame.evaluate(()=>__resilience.restore());
-     await page.locator('.directory-mall[data-state=error]').waitFor();
+     await page.locator('.directory-mall[data-state=loading]').waitFor();
      await page.locator('.directory-mall[data-state=ready]').waitFor();
      await frame.waitForFunction(before=>{const s=__atrium.state;return !__resilience.stage.needsFrame&&!s.paused&&s.quality.level<before.quality.level&&s.renderedFrames>before.renderedFrames;},beforeRestore);
      report.contextRecovered=true;report.finished=await frame.evaluate(()=>__resilience.snapshot());

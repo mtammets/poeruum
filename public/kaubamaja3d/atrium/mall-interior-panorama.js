@@ -25,13 +25,12 @@ async function buildInteriorPanorama(stage,layout,ledRest){
  let metadata,failed=false;
  try{
   const response=await fetch(new URL('layout.json',base));if(!response.ok)throw Error('Interior artwork layout unavailable');metadata=await response.json();
-  const scale=stage.quality?.artworkScale??1,small=scale<=.5;
-  const results=await Promise.allSettled(['rooms','detail','city','invitation','labels','logo'].map(async name=>{
-   // Download the device-sized artwork, instead of resizing a full-size PNG
-   // after it has already crossed the network.
-   maps[name]=await loadArtworkTexture(new URL(`${name}${small?'-small':''}.webp`,base).href,small?scale*2:scale,{bitmap:small});
-  }));
-  if(results.some(result=>result.status==='rejected'))throw Error('Interior artwork unavailable');
+  const scale=stage.quality?.artworkScale??1,small=scale<=.5,compact=scale<=.25;
+  // Decode one device-sized atlas at a time. Six parallel decodes can exhaust
+  // a phone before its first frame, even when the final GPU textures fit.
+  for(const name of['rooms','detail','city','invitation','labels','logo']){
+   maps[name]=await loadArtworkTexture(new URL(`${name}${compact?'-compact':small?'-small':''}.webp`,base).href,scale/(compact?.25:small?.5:1),{bitmap:small});
+  }
  }catch{
   failed=true;for(const texture of Object.values(maps))texture.dispose();
   return{update(){},setPlayback(){},get state(){return{source:INTERIOR_SHOW_VERSION,failed,ready:false,visible:false,playing:false,videoDecoders:0};},dispose(){}};
