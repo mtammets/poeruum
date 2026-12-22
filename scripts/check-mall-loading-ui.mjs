@@ -93,8 +93,39 @@ for(const profile of (process.env.MALL_UI_PROFILES||'desktop,phone,reduced-motio
     await page.waitForFunction(()=>!document.querySelector('.directory-mall__sound').disabled);
     const bounds=await sound.boundingBox();assert(bounds.width<=48&&bounds.height<=48,'Only the speaker button controls sound');
     assert(!report.requests.some(path=>path.startsWith('/audio/kaubamaja/')),'Silent until a deliberate sound gesture');
+    if(profile==='desktop'||mobile)await mall.evaluate(element=>{
+      const trace={texts:[],statuses:[],reveals:[],watchHidden:false};
+      window.__mallMusicUi=trace;
+      const observer=new MutationObserver(records=>{
+        const text=element.querySelector('.directory-mall__controls').textContent.trim();
+        if(text&&!trace.texts.includes(text))trace.texts.push(text);
+        const status=element.querySelector('.directory-mall__sound').dataset.status;
+        if(trace.statuses.at(-1)!==status)trace.statuses.push(status);
+        if(trace.watchHidden&&records.some(record=>record.target===element&&record.attributeName==='data-controls-hidden')&&element.dataset.controlsHidden!=='true')trace.reveals.push(status);
+      });
+      observer.observe(element,{subtree:true,childList:true,attributes:true,attributeFilter:['data-controls-hidden','data-status']});
+      window.__mallMusicUiObserver=observer;
+    });
     await sound.click();
     await page.waitForFunction(()=>!document.querySelector('.directory-mall > audio').paused);
+    if(profile==='desktop'||mobile){
+      await page.waitForFunction(()=>document.querySelector('.directory-mall__sound').dataset.status==='playing');
+      await controls.waitFor({state:'hidden'});
+      await page.evaluate(()=>{window.__mallMusicUi.watchHidden=true;});
+      for(let change=0;change<2;change++){
+        const source=await mall.locator('audio').evaluate(audio=>{const before=audio.currentSrc;audio.currentTime=audio.duration-.2;return before;});
+        await page.waitForFunction(previous=>{
+          const audio=document.querySelector('.directory-mall > audio');
+          return audio.currentSrc!==previous&&audio.currentTime>.2&&document.querySelector('.directory-mall__sound').dataset.status==='playing';
+        },source);
+        assert.equal(await controls.isVisible(),false,'Changing songs must leave idle controls hidden');
+      }
+      report.music=await page.evaluate(()=>{window.__mallMusicUiObserver.disconnect();return window.__mallMusicUi;});
+      assert.deepEqual(report.music.texts,[],'Starting or changing music must not show text');
+      assert.deepEqual(report.music.reveals,[],'Audio state changes must not briefly reveal controls');
+      assert(report.music.statuses.includes('loading')&&report.music.statuses.includes('playing'),'Exercise actual audio loading and playback');
+      await wakeControls();
+    }
     await pause.click();await frame.waitForFunction(()=>window.__atrium.state.paused);
     await page.waitForFunction(()=>document.querySelector('.directory-mall > audio').paused);
     await mall.locator('.directory-mall__play').waitFor();

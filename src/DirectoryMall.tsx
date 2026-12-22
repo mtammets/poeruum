@@ -82,7 +82,8 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
 
   useEffect(() => {
     const element = root.current
-    if (!element || !visible || !pageVisible || paused || musicStatus === 'error'
+    // Audio buffering and song changes must not reveal idle controls.
+    if (!element || !visible || !pageVisible || paused
       || (state !== 'loading' && state !== 'ready')) return
     let timer = 0, wakeOnly = false
     const keyboardFocused = () => !!element.querySelector(':focus-visible') || element.matches(':focus-visible')
@@ -130,7 +131,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
       element.removeEventListener('focusout', blur)
       element.removeEventListener('keydown', key, true)
     }
-  }, [fullscreen.expanded, musicStatus, pageVisible, paused, state, visible])
+  }, [fullscreen.expanded, pageVisible, paused, state, visible])
 
   useEffect(() => {
     if (!media.current) return
@@ -290,11 +291,10 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
         onClick={() => music.current?.toggle()}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m11 5-6 4H2v6h3l6 4V5Z" />
-          {musicStatus === 'playing' ? <path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /> : <path d="m16 9 6 6m0-6-6 6" />}
+          {soundEnabled && musicStatus !== 'error' ? <path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /> : <path d="m16 9 6 6m0-6-6 6" />}
         </svg>
       </button>
       <span className="directory-mall__control-divider" aria-hidden="true" />
-      {(musicStatus === 'loading' || musicStatus === 'error') && <span className="directory-mall__sound-status" role="status">{musicStatus === 'loading' ? 'Muusika laadimine…' : 'Muusika ei käivitu. Proovi uuesti.'}</span>}
       <button ref={fullscreen.button} className="directory-mall__fullscreen" type="button" onClick={() => void fullscreen.toggle()}
         aria-label={fullscreen.expanded ? 'Välju kaubamaja täisekraanivaatest' : 'Ava kaubamaja täisekraanivaade'} aria-pressed={fullscreen.expanded}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
