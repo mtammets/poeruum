@@ -59,15 +59,17 @@ for(const profile of ['desktop','phone','reduced-motion','save-data','retry']){
     await page.locator('.directory-mall[data-state=ready]').waitFor({timeout:60000});
     const frame=page.frames().find(frame=>frame.url().includes('/atrium/index.html'));
     if(profile==='desktop'){
-      // The completed frame must hold the poster's camera until the fade ends.
-      assert.equal(await frame.evaluate(()=>window.__atrium.state.paused),true);
-      assert.equal(await mall.locator('.directory-mall__controls').isVisible(),false);
+      // Playback continues through the matched-camera fade; controls work early.
+      await frame.waitForFunction(()=>!window.__atrium.state.paused);
+      await mall.hover();
+      assert.equal(await mall.locator('.directory-mall__controls').isVisible(),true);
       await mall.screenshot({path:`${output}/desktop-reveal.png`});
     }
     await page.locator('.directory-mall[data-revealed=true]').waitFor();
     await frame.waitForFunction(()=>!window.__atrium.state.paused);
     assert.equal(await mall.getAttribute('aria-busy'),'false');
-    assert.equal(await mall.locator('.directory-mall__loading').isVisible(),false);
+    assert.equal(await mall.locator('.directory-mall__loading').getAttribute('aria-hidden'),'true');
+    assert.equal(await mall.locator('.directory-mall__opening video').getAttribute('src'),null,'Release the decoder after the transition');
     if(!mobile)await mall.hover();
     assert.equal(await mall.locator('.directory-mall__pause').isVisible(),true);
     await mall.screenshot({path:`${output}/${profile}-ready.png`});

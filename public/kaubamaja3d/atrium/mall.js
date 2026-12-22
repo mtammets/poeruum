@@ -10,8 +10,8 @@ import {createWebQuality} from './mall-quality.js';
 import {nextFrameDeadline} from './mall-frame-clock.js';
 import {yieldToBrowser} from './mall-media.js';
 import {buildInterior} from './mall-interior.js';
-import {createPeople} from './mall-people.js';
-import {makeLayout,toWorld,toLocal,prepareNavigation,walkable} from './mall-layout.js';
+import {createPeopleAsync} from './mall-people.js';
+import {makeLayout,toWorld,toLocal,prepareNavigationAsync,walkable} from './mall-layout.js';
 import {MallSimulation} from './mall-simulation.js';
 import {createCounterReadings} from './mall-counters.js';
 import {ActivityDirector} from './mall-director.js';
@@ -30,7 +30,9 @@ import {actorIntersectsFrame} from './mall-entrance-framing.js';
 import {MallStaff} from './mall-staff.js';
 import {MallInterludes} from './mall-interludes.js';
 
-const stage=createMallRenderer(document.getElementById('screen'),{quality:createWebQuality()}),people=createPeople(stage.life),ledRest=createLedRest();
+const stage=createMallRenderer(document.getElementById('screen'),{quality:createWebQuality()});
+await yieldToBrowser();
+const people=await createPeopleAsync(stage.life),ledRest=createLedRest();
 // Public website views do not connect to a provisioned Siirus/Pi device.
 const audio={activate:async()=>{},toggle(){},moment(){},update(){},state:{enabled:false}};
 const params=new URLSearchParams(location.search),testMode=false,preview=false;
@@ -85,8 +87,8 @@ async function apply(data){
     rebuilding=true;
     try{
       const nextLayout=makeBuildingLayout(buildingPlan,data.stores),nextDoors=await buildInterior(stage,nextLayout,ledRest);
-      for(const radius of[.56,.64]){prepareNavigation(nextLayout,walkable,[radius]);await yieldToBrowser();}
-      prepareNavigation(nextLayout,browsingWalkable,[.56]);await yieldToBrowser();
+      await prepareNavigationAsync(nextLayout,walkable);
+      await prepareNavigationAsync(nextLayout,browsingWalkable,[.56]);
       doors?.dispose();doors=nextDoors;layout=nextLayout;counters=createCounterReadings(layout);counters.refresh(counts);cleaningRobot.setLayout(layout);houseStaff.setLayout(layout);simulation.ambientObstacles=[cleaningRobot.actor,...houseStaff.actors,...(layout.info?[layout.info.attendant]:[])];simulation.setLayout(layout);caretaker.setLayout(layout);robotView.draw(cleaningRobot.actor);signature=next;
       if(!ready){
         doors.prepareProducts();
@@ -142,6 +144,11 @@ window.addEventListener('message',event=>{
       stage.resetTiming();hostActive=data.active===true;paused=data.paused===true;
       last=performance.now();nextFrame=last;
     }
+  }
+  if(data?.type==='mall:reveal'&&ready){
+    const latency=Number.isFinite(data.sentAt)?Math.max(0,Math.min(.25,(performance.timeOrigin+performance.now()-data.sentAt)/1000)):0;
+    stage.seekOpening(Number.isFinite(data.age)?data.age+(data.paused?0:latency):0);
+    stage.render(null,0);notify('mall:reveal-ready');
   }
 });
 stage.renderer.domElement.addEventListener('webglcontextlost',()=>notify('mall:context-lost'));

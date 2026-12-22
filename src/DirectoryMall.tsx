@@ -8,6 +8,7 @@ import useSceneFullscreen from './themes/christmas/useChristmasFullscreen'
 import DirectoryMallPoster from './DirectoryMallPoster'
 import DirectoryMallLoading from './DirectoryMallLoading'
 import './directoryMall.css'
+import type { MallOpening } from '../public/kaubamaja3d/atrium/opening.js'
 
 const unavailable: MallActivity = { version: 1, state: 'unavailable', observedAt: null, hall: 0, stores: [] }
 const prefersManualStart = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -23,14 +24,16 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   const frame = useRef<HTMLIFrameElement>(null)
   const media = useRef<HTMLAudioElement>(null)
   const music = useRef<DirectoryMallMusic | null>(null)
+  const opening = useRef<MallOpening | null>(null)
   const [soundEnabled, setSoundEnabled] = useState(false)
   const [musicStatus, setMusicStatus] = useState<MallMusicStatus>('off')
   const fullscreen = useSceneFullscreen(root)
   const [near, setNear] = useState(false)
   const [visible, setVisible] = useState(false)
   const [pageVisible, setPageVisible] = useState(!document.hidden)
-  const [paused, setPaused] = useState(false)
-  const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>(() => prefersManualStart() ? 'idle' : 'loading')
+  const [paused, setPaused] = useState(() => document.querySelector<HTMLElement>('#poeruum-directory-opening .directory-mall__opening-toggle')?.dataset.userPaused === 'true')
+  const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>(() => prefersManualStart()
+    && document.querySelector<HTMLElement>('#poeruum-directory-opening .directory-mall__opening-toggle')?.dataset.userStarted !== 'true' ? 'idle' : 'loading')
   const [revealed, setRevealed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [safeStart, setSafeStart] = useState(() => mallRecovery.needsManualStart())
@@ -42,8 +45,8 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   const mounted = near && state !== 'idle' && state !== 'error'
 
   const togglePlayback = () => {
-    if (state === 'idle') { setPaused(false); setState('loading') }
-    else if (state === 'ready') setPaused(value => !value)
+    if (state === 'idle') { opening.current?.setPlaying(true, true); setPaused(false); setState('loading') }
+    else if (state === 'ready' || state === 'loading') { opening.current?.setPlaying(paused, true); setPaused(value => !value) }
   }
   const retry = () => {
     setRevealed(false); setSafeStart(true); setState('loading'); setAttempt(value => value + 1)
@@ -71,9 +74,9 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
 
   useEffect(() => {
     if (state !== 'ready') { setRevealed(false); return }
-    // The poster's transition normally releases playback. Also cover reduced
+    // The opening's transition normally releases the video decoder. Also cover reduced
     // motion, background tabs and browsers that omit transitionend.
-    const timer = window.setTimeout(() => setRevealed(true), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900)
+    const timer = window.setTimeout(() => setRevealed(true), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450)
     return () => window.clearTimeout(timer)
   }, [state, attempt])
 
@@ -129,7 +132,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
   }, [])
 
   useEffect(() => {
-    music.current?.setVisible(visible && pageVisible && state === 'ready' && revealed && !paused)
+    music.current?.setVisible(visible && pageVisible && (state === 'ready' || state === 'loading') && !paused)
   }, [visible, pageVisible, state, revealed, paused])
 
   useEffect(() => {
@@ -198,14 +201,14 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
       // An unresolved catalogue is not an empty mall. Send the plan and shops
       // together so a plan update cannot start an empty building first.
       const poster = root.current?.querySelector('picture img') as HTMLImageElement | null
-      const posterAspect = poster?.naturalHeight ? poster.naturalWidth / poster.naturalHeight : null
+      const posterAspect = opening.current?.snapshot().posterAspect ?? (poster?.naturalHeight ? poster.naturalWidth / poster.naturalHeight : null)
       const previous = sentCatalog.current
       if (catalogReady && target && (requested || previous?.target !== target || previous.catalog !== catalog
         || previous.building !== building || previous.posterAspect !== posterAspect)) {
         target.postMessage({ type: 'mall:catalog', stores: catalog, building, posterAspect }, window.location.origin)
         sentCatalog.current = { target, catalog, building, posterAspect }
       }
-      target?.postMessage({ type: 'mall:playback', active: visible && pageVisible, paused: paused || !revealed || state !== 'ready' }, window.location.origin)
+      target?.postMessage({ type: 'mall:playback', active: visible && pageVisible, paused: paused || state !== 'ready' }, window.location.origin)
       target?.postMessage({ type: 'mall:activity', activity: activity ?? unavailable }, window.location.origin)
     }
     const receive = (event: MessageEvent) => {
@@ -217,10 +220,14 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
         if (recoveryTimeout.current !== null) window.clearTimeout(recoveryTimeout.current)
         recoveryTimeout.current = window.setTimeout(() => { recoveryTimeout.current = null; setState('error') }, 15_000)
       }
-      if (event.data?.type === 'mall:ready' || event.data?.type === 'mall:error') {
+      if (event.data?.type === 'mall:ready') {
+        // Match the opening's compositor animation before revealing WebGL.
+        frame.current?.contentWindow?.postMessage({ type: 'mall:reveal', ...opening.current?.snapshot(), paused }, window.location.origin)
+      }
+      if (event.data?.type === 'mall:reveal-ready' || event.data?.type === 'mall:error') {
         if (recoveryTimeout.current !== null) window.clearTimeout(recoveryTimeout.current)
         recoveryTimeout.current = null
-        setState(event.data.type === 'mall:ready' ? 'ready' : 'error')
+        setState(event.data.type === 'mall:reveal-ready' ? 'ready' : 'error')
       }
     }
     window.addEventListener('message', receive); send()
@@ -248,7 +255,7 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
     onTransitionEnd={event => {
       if (state === 'ready' && event.propertyName === 'opacity' && event.target instanceof HTMLElement && event.target.classList.contains('directory-mall__poster')) setRevealed(true)
     }}>
-    <DirectoryMallPoster />
+    <DirectoryMallPoster opening={opening} playing={visible && pageVisible && !paused && (state === 'loading' || state === 'ready')} released={state === 'ready' && revealed} />
     {mounted && <iframe key={attempt} ref={frame} src={`/kaubamaja3d/atrium/index.html${safeStart ? '?recovery=1' : ''}`} title="Poeruumi 3D-kaubamaja" aria-hidden={state !== 'ready'}
       tabIndex={-1} sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" />}
     <audio ref={media} preload="none" hidden />
@@ -263,12 +270,12 @@ export default function DirectoryMall({ stores, catalogReady = true }: { stores:
         Proovi uuesti
       </button>
     </div>}
-    {(state === 'ready' || fullscreen.expanded) && <div className="directory-mall__controls" role="group" aria-label="Kaubamaja vaate juhtimine">
-      <button className="directory-mall__pause" type="button" disabled={state !== 'ready'}
+    {(state === 'ready' || state === 'loading' || fullscreen.expanded) && <div className="directory-mall__controls" role="group" aria-label="Kaubamaja vaate juhtimine">
+      <button className="directory-mall__pause" type="button" disabled={state === 'error'}
         aria-label={paused ? 'Jätka kaubamaja vaadet' : 'Peata kaubamaja vaade'} onClick={togglePlayback}>
         {paused ? <PlayIcon /> : <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>}
       </button>
-      <button className="directory-mall__sound" type="button" disabled={state !== 'ready' || paused}
+      <button className="directory-mall__sound" type="button" disabled={state === 'idle' || state === 'error' || paused}
         data-status={musicStatus} aria-label={musicStatus === 'error' ? 'Proovi kaubamaja muusikat uuesti' : soundEnabled ? 'Lülita kaubamaja heli välja' : 'Lülita kaubamaja heli sisse'} aria-pressed={soundEnabled}
         onClick={() => music.current?.toggle()}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

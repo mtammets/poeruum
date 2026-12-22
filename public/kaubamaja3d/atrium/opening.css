@@ -1,0 +1,18 @@
+.directory-mall {
+  --mall-gutter: clamp(1.25rem, 3.5vw, 3.75rem);
+  position: relative; width: calc(100% + var(--mall-gutter) * 2);
+  height: clamp(28rem, 42vw, 42rem); margin: 0 calc(-1 * var(--mall-gutter));
+  overflow: hidden; isolation: isolate; background: #10241d;
+}
+.directory-mall__poster { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 1; transition: opacity 240ms ease; }
+.directory-mall__opening, .directory-mall__opening-motion { position: absolute; inset: 0; }
+.directory-mall__opening { overflow: hidden; }
+.directory-mall__opening-motion { transform: scale(1.006); transform-origin: center; }
+.directory-mall__opening picture, .directory-mall__opening img, .directory-mall__opening video { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.directory-mall__opening video { opacity: 0; transition: opacity 120ms ease; }
+.directory-mall__opening[data-video='ready'] video { opacity: 1; }
+#poeruum-directory-opening ~ #root { display: none; }
+.directory-mall__opening-toggle { position: absolute; right: var(--mall-gutter); bottom: 20px; z-index: 2; width: 52px; height: 52px; border: 1px solid #f1e7c52b; border-radius: 50%; color: #f7f3e7; background: #102b21e8; font: inherit; cursor: pointer; }
+.directory-mall__opening-toggle[hidden] { display: none; }
+@media (max-width: 40rem) { .directory-mall { --mall-gutter: .85rem; height: clamp(25rem, 64svh, 32rem); } }
+@media (prefers-reduced-motion: reduce) { .directory-mall__poster, .directory-mall__opening video { transition: none; } }

@@ -69,7 +69,7 @@ export function createMallRenderer(container,{quality}){
   function invalidate({retain=false,preserveMotion=false}={}){
     if(retain)captureCinema();cinema.reset({preserveMotion});requestedCinema=null;
     generation++;posedKey='';if(!preserveMotion)framingKey='';queued.length=0;pending=null;priorityShot=null;
-    held=retain&&displayed&&pool.owned.has(displayed.target)?{...displayed}:null;
+    held=retain&&displayed&&pool.owned.has(displayed.target)?{...displayed,preserveMotion}:null;
     if(!held)displayed=null;
     cache.clear();pool.clear(held?.target);releaseTile();quality.reset();
   }
@@ -208,6 +208,11 @@ export function createMallRenderer(container,{quality}){
   return{renderer,architecture,life,staticRoot,get camera(){return camera;},invalidate,
     setAtmosphere(color,amount){atmosphereColor.copy(color);atmosphereAmount=amount;copy.uniforms.atmosphere.value.setRGB(1,1,1).lerp(atmosphereColor,amount);cinema.atmosphere(copy.uniforms.atmosphere.value);movingLight.color.copy(baseKey).lerp(atmosphereColor,amount*.65);movingAmbient.color.copy(baseAmbient).lerp(atmosphereColor,amount);},
     get quality(){return quality.current;},resetTiming:()=>quality.reset(),
+    seekOpening(age){
+      if(current.role!=='overview')return;
+      framingKey=current.id;framingAge=Math.max(0,Math.min(30,age));framing=motionFraming(current.motion,framingAge);
+      if(held?.displayShot?.id===current.id)held.framing={...framing};
+    },
     get needsFrame(){return !lost&&(restoring||!!held||(current.cinema?!cinema.ready(current):!cache.has(sourceKey(current))));},
     addVisibilityGeometry:(geometry,material,meta)=>visibility.add(geometry,material,meta),
     async prepareArchitecture(){
@@ -257,11 +262,12 @@ export function createMallRenderer(container,{quality}){
       const retaining=image===held,view=retaining?held.displayShot:image.shot;
       pose(view,image.aspect);camera.zoom=1;camera.updateProjectionMatrix();image.used=performance.now();
       let crop;
-      if(retaining)crop=held.framing;
+      if(retaining&&(!held.preserveMotion||current.cinema||view.id!==current.id))crop=held.framing;
       else{
         const motion={zoom:1,seconds:11,...current.motion};
         if(framingKey!==current.id){framingKey=current.id;framingAge=0;framing=motionFraming(motion,0);}
         framingAge+=Math.max(0,dt);framing=advanceFraming(framing,null,{...motion,age:framingAge,dt});crop=framing;
+        if(retaining)held.framing={...crop};
       }
       cropProjection(camera,crop);copy.uniforms.zoom.value=crop.zoom;copy.uniforms.pan.value.set(crop.x,crop.y);
       copy.uniforms.colorImage.value=image.target.texture;copy.uniforms.depthImage.value=image.target.depthTexture;

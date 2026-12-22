@@ -100,6 +100,9 @@ jobs:
       - name: Mall music assets, caching and ranges
         run: npm run test:mall-music
 
+      - name: Mall opening settings and cooperative startup
+        run: npm run test:mall-opening
+
       - name: Mall adaptive quality and GPU frame budget
         run: npm run test:mall-quality && npm run test:mall-building && npm run test:mall-lift && npm run test:mall-totems && npm run test:mall-facade && npm run test:mall-panorama && npm run test:mall-ceiling && npm run test:mall-lift-led
 

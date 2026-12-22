@@ -4,7 +4,7 @@ import {createRoofLed} from './mall-roof-led.js';
 import {createFacadeScreen} from './mall-facade-screen.js';
 import {createInteriorPanorama} from './mall-interior-panorama.js';
 import {glassMaterial} from './mall-glass.js';
-import {prepareUpperNavigation} from './mall-upper-layout.js';
+import {prepareUpperNavigationAsync} from './mall-upper-layout.js';
 import * as T from '../vendor/three.module.min.js';
 import {RoundedBoxGeometry} from '../vendor/RoundedBoxGeometry.js';
 import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
@@ -51,7 +51,7 @@ export async function buildInterior(stage,layout,ledRest){
   const galleries=layout.shops.filter(s=>s.status==='open').map(s=>s.gallery||[]),frames=[];
   for(let i=0;galleries.some(g=>i<g.length);i++)for(const g of galleries)if(g[i])frames.push(g[i]);
   const media=createProductMedia(frames,{bufferLimit:stage.quality?.photoBuffer});let productsActive=false,lastProducts=-Infinity;
-  const brand=await image('/kaubamaja3d/branding/poeruum.svg');prepareUpperNavigation(layout.upper);stage.clearArchitecture();
+  const brand=await image('/kaubamaja3d/branding/poeruum.svg');await prepareUpperNavigationAsync(layout.upper);stage.clearArchitecture();
   const root=stage.staticRoot,batches=new Map(),geometries=new Map(),glazing=[],obj=new T.Object3D(),scope=new T.Matrix4();
   const shopFinishes=layout.shops.some(s=>s.status==='open')?shopMaterials(texture):null;
   let owner=null,tag=null,normal=null,shopScope=null;

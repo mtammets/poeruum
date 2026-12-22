@@ -22,3 +22,10 @@ try{
   await writeFile(html,(await readFile(new URL('index.html',source),'utf8')).replace('</head>',links+'\n</head>'));
   console.log(`Mall: ${output.filter(file=>file.type==='chunk').length} bundled modules`);
 }finally{await bundle.close();}
+
+// WebKit can delay async scripts behind a pending application module. This
+// tiny classic entry is loaded first, before parsing the app's module graph.
+const opening=await rolldown({input:fileURLToPath(new URL('opening.js',source))});
+try{
+  await opening.write({file:fileURLToPath(new URL('../dist/kaubamaja3d/atrium/opening-boot.js',import.meta.url)),format:'iife',name:'PoeruumOpening',minify:true});
+}finally{await opening.close();}

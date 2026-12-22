@@ -1,7 +1,8 @@
 import {shopEntranceWidth} from './mall-shopfront.js';
 import {shopGallery} from './mall-gallery-layout.js';
 import {rectangleIndex} from './mall-spatial.js';
-import {prepareGrid,searchGrid} from './mall-navigation.js';
+import {prepareGridSteps,searchGrid} from './mall-navigation.js';
+import {finishPreparation,finishPreparationAsync} from './mall-preparation.js';
 import {buildingShell,touchesShell} from './mall-shell.js';
 import {totemPlacements,touchesTotem} from './totem-data.js';
 import {makeCafeLayout,blocksCafeGround,clearCafeGround,connectCafeCirculation} from './mall-cafe-layout.js';
@@ -114,16 +115,18 @@ export function walkable(layout,x,z,r=.56){
 // Navigation samples the real walls/furniture and can route around other people.
 // A cached grid and a binary heap keep replanning inexpensive on the Pi.
 const grids=new WeakMap();
-function gridFor(layout,radius,allowed=walkable){
+function gridFor(layout,radius,allowed=walkable){return finishPreparation(gridSteps(layout,radius,allowed));}
+function* gridSteps(layout,radius,allowed){
   let variants=grids.get(layout);if(!variants){variants=new Map();grids.set(layout,variants);}
   if(!variants.has(allowed))variants.set(allowed,new Map());const radii=variants.get(allowed);
   if(radii.has(radius))return radii.get(radius);
   const step=.3,minX=layout.left,minZ=layout.back,width=Math.ceil((layout.right-minX)/step)+1,height=Math.ceil((Math.max(layout.front,layout.approach.z1)-minZ)/step)+1;
   const free=new Uint8Array(width*height),point=id=>({x:minX+(id%width)*step,z:minZ+Math.floor(id/width)*step});
-  for(let id=0;id<free.length;id++){const p=point(id);free[id]=Number(allowed(layout,p.x,p.z,radius));}
-  const grid=prepareGrid({step,minX,minZ,width,height,free,point});radii.set(radius,grid);return grid;
+  for(let id=0;id<free.length;id++){if(id%128===0)yield;const p=point(id);free[id]=Number(allowed(layout,p.x,p.z,radius));}
+  const grid=yield* prepareGridSteps({step,minX,minZ,width,height,free,point});radii.set(radius,grid);return grid;
 }
 export function prepareNavigation(layout,allowed=walkable,radii=[.56,.64]){for(const radius of radii)gridFor(layout,radius,allowed);}
+export async function prepareNavigationAsync(layout,allowed=walkable,radii=[.56,.64],yieldControl){for(const radius of radii)await finishPreparationAsync(gridSteps(layout,radius,allowed),yieldControl);}
 export function clearPath(layout,start,end,radius=.56,obstacles=[],allowed=walkable){
   if(layout.cafe&&!clearCafeGround(layout.cafe,start,end,radius))return false;
   if(layout.corner&&blocksBoutiqueThreshold(layout,start,end,radius))return false;

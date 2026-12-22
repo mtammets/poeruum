@@ -1,4 +1,5 @@
-import {prepareGrid,searchGrid} from './mall-navigation.js';
+import {prepareGridSteps,searchGrid} from './mall-navigation.js';
+import {finishPreparation,finishPreparationAsync} from './mall-preparation.js';
 import {buildingShell,touchesShell,shopFootprint} from './mall-shell.js';
 import {CAFE_FLOOR} from './mall-cafe-layout.js';
 
@@ -105,19 +106,21 @@ function hitsRectangle(a,b,r){
   return low<high-1e-10;
 }
 const grids=new WeakMap();
-function gridFor(level,radius){
+function gridFor(level,radius){return finishPreparation(gridSteps(level,radius));}
+function* gridSteps(level,radius){
   let variants=grids.get(level);if(!variants){variants=new Map();grids.set(level,variants);}if(variants.has(radius))return variants.get(radius);
   const step=.3,{x0:minX,z0:minZ}=level.bounds,width=Math.ceil((level.bounds.x1-minX)/step)+1,height=Math.ceil((level.bounds.z1-minZ)/step)+1;
   const point=id=>({x:minX+id%width*step,z:minZ+Math.floor(id/width)*step}),free=new Uint8Array(width*height);
-  for(let id=0;id<free.length;id++){const p=point(id);free[id]=Number(upperWalkable(level,p.x,p.z,radius));}
+  for(let id=0;id<free.length;id++){if(id%128===0)yield;const p=point(id);free[id]=Number(upperWalkable(level,p.x,p.z,radius));}
   const rectangles=[...level.voids.map(r=>({...r,x0:r.x0-.07,x1:r.x1+.07,z0:r.z0-.07,z1:r.z1+.07})),...level.rectangles,
     ...level.shell.walls.map(w=>w.axis==='x'?{x0:w.start-.12,x1:w.end+.12,z0:w.line-.12,z1:w.line+.12}:{x0:w.line-.12,x1:w.line+.12,z0:w.start-.12,z1:w.end+.12})]
     .map(r=>({x0:r.x0-radius,x1:r.x1+radius,z0:r.z0-radius,z1:r.z1+radius}));
   const grid={step,minX,minZ,width,height,point,free,rectangles};variants.set(radius,grid);
-  prepareGrid(grid,(a,b)=>upperClear(level,a,b,radius));return grid;
+  yield* prepareGridSteps(grid,(a,b)=>upperClear(level,a,b,radius));return grid;
 }
 // Warm the navigation grid while architecture is loading, before live frames.
 export function prepareUpperNavigation(level){gridFor(level,.56);}
+export function prepareUpperNavigationAsync(level,yieldControl){return finishPreparationAsync(gridSteps(level,.56),yieldControl);}
 
 export function upperClear(level,a,b,radius=.56,obstacles=[]){
   if(!upperWalkable(level,b.x,b.z,radius))return false;

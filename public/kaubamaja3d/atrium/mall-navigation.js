@@ -1,11 +1,14 @@
+import {finishPreparation} from './mall-preparation.js';
 // Static clearance belongs to a layout, not to an animation frame. Keep the
 // checked edges and search storage with that grid; people only mask cells.
 const directions=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 const opposite=[1,0,3,2,7,6,5,4];
-export function prepareGrid(grid,clear=null){
+export function prepareGrid(grid,clear=null){return finishPreparation(prepareGridSteps(grid,clear));}
+export function* prepareGridSteps(grid,clear=null){
   if(grid.edges)return grid;
   const {width,height,free,point}=grid,n=free.length,edges=new Uint8Array(n);
   for(let id=0;id<n;id++){
+    if(id%128===0)yield;
     if(!free[id])continue;
     const x=id%width,z=Math.floor(id/width);
     for(const k of[0,2,4,6]){
@@ -20,7 +23,7 @@ export function prepareGrid(grid,clear=null){
   for(let start=0;start<n;start++){
     if(!free[start]||regions[start])continue;
     region++;let head=0,tail=1;queue[0]=start;regions[start]=region;
-    while(head<tail){const id=queue[head++];for(let k=0;k<8;k++)if(edges[id]&(1<<k)){
+    while(head<tail){if(head%128===0)yield;const id=queue[head++];for(let k=0;k<8;k++)if(edges[id]&(1<<k)){
       const [dx,dz]=directions[k],next=id+dx+dz*width;
       if(!regions[next]){regions[next]=region;queue[tail++]=next;}
     }}

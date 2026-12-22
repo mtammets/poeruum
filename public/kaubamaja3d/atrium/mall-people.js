@@ -15,15 +15,20 @@ import {visitorAppearance} from './mall-visitor-appearance.js';
 import {visitorWardrobeGeometry,VISITOR_MESH_COUNTS,drawVisitorWardrobe} from './mall-visitor-wardrobe.js';
 import {createCoffeeCups} from './mall-coffee-cup.js';
 import {shoppingPose} from './mall-shopping-motion.js';
-export function createPeople(scene,max=256){
+import {finishPreparation,finishPreparationAsync} from './mall-preparation.js';
+export function createPeople(scene,max=256){return finishPreparation(peopleSteps(scene,max));}
+export function createPeopleAsync(scene,max=256){return finishPreparationAsync(peopleSteps(scene,max));}
+function* peopleSteps(scene,max){
   const material=new T.MeshLambertMaterial({color:'#ffffff'});
   const ball=new T.SphereGeometry(1,20,14);
-  const geometry={...formalwearGeometry(),...baristaGeometry(),...staffUniformGeometry(),...workwearGeometry(),...visitorWardrobeGeometry(),ball,handle:new T.CylinderGeometry(1,1,1,12),grip:new T.TorusGeometry(.04,.023,12,24).rotateX(Math.PI/2),coat:coatGeometry(),shoe:shoeGeometry(),hair:hairGeometry(),box:new RoundedBoxGeometry(1,1,1,2,.15),smile:smileGeometry(ball),cupHandle:new T.TorusGeometry(1,.23,8,16)};
+  const geometry={};
+  for(const factory of[formalwearGeometry,baristaGeometry,staffUniformGeometry,workwearGeometry,visitorWardrobeGeometry]){Object.assign(geometry,factory());yield;}
+  Object.assign(geometry,{ball,handle:new T.CylinderGeometry(1,1,1,12),grip:new T.TorusGeometry(.04,.023,12,24).rotateX(Math.PI/2),coat:coatGeometry(),shoe:shoeGeometry(),hair:hairGeometry(),box:new RoundedBoxGeometry(1,1,1,2,.15),smile:smileGeometry(ball),cupHandle:new T.TorusGeometry(1,.23,8,16)});yield;
   const counts={workVest:1,vestReflective:1,jacketYoke:1,jacketPockets:1,jacketDetails:1,jacketReflective:1,workBelt:1,workCap:1,workCapRib:1,hardHat:1,hardHatRidges:1,hardHatLiner:1,workCollar:1,workCuff:2,sleeveReflective:2,bootCuff:2,bootUpper:2,toolPouch:2,pouchRim:2,hammerHandle:1,hammerMetal:1,driverGrip:1,driverShaft:1,tapeHousing:1,broomBristles:1,broomSocket:1,uniformShirt:1,uniformPrint:1,uniformBackPrint:1,uniformNeck:1,uniformHem:1,uniformCuff:2,apron:1,apronPocket:1,apronStraps:1,apronStitch:1,baristaHair:1,rolledCuff:2,saucer:1,coffee:1,latte:1,shirt:1,lapel:1,collar:1,bow:1,ball:24,handle:1,grip:2,coat:1,shoe:4,hair:1,box:30,smile:1,cup:2,cupHandle:1},meshes={};
   Object.assign(counts,VISITOR_MESH_COUNTS);
   Object.assign(geometry,{newspaperLeft:newspaperGeometry(-1),newspaperRight:newspaperGeometry(1),newspaperTurn:newspaperGeometry(1)});
   Object.assign(counts,{newspaperLeft:1,newspaperRight:1,newspaperTurn:1});
-  for(const key of Object.keys(geometry)){const m=new T.InstancedMesh(geometry[key],material,max*counts[key]);m.name='People '+key;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;scene.add(m);meshes[key]=m;}
+  for(const key of Object.keys(geometry)){const m=new T.InstancedMesh(geometry[key],material,max*counts[key]);m.name='People '+key;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;scene.add(m);meshes[key]=m;yield;}
   let printMaterial,paperMaterial;
   function prepare(){
     // Staff and newspaper readers can enter a later camera for the first time.

@@ -3,11 +3,15 @@ import { DirectoryThemeContext, directoryPreviewTheme } from './lib/directoryThe
 import { campaignStatus, loadDirectoryCampaign, nextCampaignBoundary, type DirectoryCampaign } from './lib/directoryCampaign'
 import { hasAdminRole } from './lib/adminAccess'
 import { supabase } from './lib/supabase'
+import { readDirectoryBootstrap } from './lib/directoryBootstrap'
 
 export default function DirectoryCampaignProvider({ children }: { children: ReactNode }) {
   const [verifiedAdmin, setVerifiedAdmin] = useState(false)
-  const [sample, setSample] = useState<{ campaign: DirectoryCampaign; receivedAt: number } | null>(null)
-  const [resolved, setResolved] = useState(!supabase)
+  const [sample, setSample] = useState<{ campaign: DirectoryCampaign; receivedAt: number } | null>(() => {
+    const initial = readDirectoryBootstrap()
+    return initial ? { campaign: initial.campaign, receivedAt: performance.now() } : null
+  })
+  const [resolved, setResolved] = useState(() => !supabase || readDirectoryBootstrap() !== null)
   const [tick, setTick] = useState(0)
   const [checkoutCount, setCheckoutCount] = useState(0)
   const keepCampaignVisible = useCallback(() => {

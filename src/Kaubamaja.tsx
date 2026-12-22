@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { StoreDirectoryEntry } from '../shared/store-directory.mjs'
 import { formatStoreDirectoryPrice, getStoreDirectoryHighlights, getStoreDirectoryVisitUrl, normalizeStoreDirectoryCatalog, storeDirectoryExamples } from '../shared/store-directory.mjs'
 import { getHoroscopeShareMetadata, getHoroscopeSignFromLocation } from '../shared/horoscope-share.mjs'
@@ -21,13 +21,11 @@ import DirectoryCampaignProvider from './DirectoryCampaignProvider'
 import KrukStoreCard from './themes/black-friday/KrukStoreCard'
 import KrukModelAd from './themes/black-friday/KrukModelAd'
 import useDirectoryPresentation from './useDirectoryPresentation'
-import DirectoryMallPoster from './DirectoryMallPoster'
-import DirectoryMallLoading from './DirectoryMallLoading'
+import DirectoryMall from './DirectoryMall'
+import { removeDirectoryBootstrap } from './lib/directoryBootstrap'
 import DirectoryImage from './DirectoryImage'
 import './directoryMall.css'
 import './storeDirectoryDefault.css'
-
-const DirectoryMall = lazy(() => import('./DirectoryMall'))
 
 const directoryUrl = 'https://kaubamaja.poeruum.ee/'
 const directoryName = 'Poeruumi Kaubamaja'
@@ -114,6 +112,7 @@ function StoreDirectory() {
   const { theme } = useDirectoryTheme()
   const presentation = useDirectoryPresentation()
   const showMall = presentation === '3d' && theme === 'default'
+  useLayoutEffect(() => { if (!showMall) removeDirectoryBootstrap() }, [showMall])
   const isBlackFriday = theme === 'black-friday'
   const featuredStory = theme === 'default' ? stories.published[0] : undefined
   const storyAnchorHandled = useRef(false)
@@ -238,7 +237,7 @@ function StoreDirectory() {
 
   return <StoreDirectoryLayout campaignStore={campaignStore}>
     {theme === 'default' && presentation === null && <section className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />}
-    {showMall && <Suspense fallback={<section className="directory-mall" aria-label="Kaubamaja" aria-busy="true"><DirectoryMallPoster /><DirectoryMallLoading /></section>}><DirectoryMall stores={stores} catalogReady={stores.length > 0 || status !== 'loading'} /></Suspense>}
+    {showMall && <DirectoryMall stores={stores} catalogReady={stores.length > 0 || status !== 'loading'} />}
     {theme === 'default' && presentation === 'standard' && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
       : <DirectoryHero products={heroProducts} />)}
 

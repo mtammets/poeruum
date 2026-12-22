@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 
-export const yieldToBrowser=()=>globalThis.scheduler?.yield?globalThis.scheduler.yield():new Promise(resolve=>setTimeout(resolve,0));
+import {yieldToBrowser} from './mall-preparation.js';
+export {yieldToBrowser};
 
 export function productImageSources(value){
   if(!value)return[];

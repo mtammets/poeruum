@@ -1,6 +1,8 @@
 import { configuredLiftLedService, serveLiftLed } from './shared/mall-lift-led-server.mjs'
 import { createServer } from 'node:http'
 import { serveStaticMedia } from './shared/static-media.mjs'
+import { createDirectoryBootstrapLoader, directoryBootstrapShowsMall } from './shared/directory-bootstrap.mjs'
+import { mallOpeningMarkup, mallOpeningHead } from './shared/mall-opening.mjs'
 import { createReviewHandler, reviewBackend } from './previews/company-homepage/server.mjs'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
@@ -36,6 +38,7 @@ const storeDirectoryHost = `kaubamaja.${platformHost}`
 const legacyKaubamajaStoreSlug = 'urgits'
 const supabaseUrl = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
 const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
+const getDirectoryBootstrap = createDirectoryBootstrapLoader({ url: supabaseUrl, key: supabaseKey })
 const port = Number(process.env.PORT || 10000)
 const storeCache = new Map()
 const liftLed = configuredLiftLedService(process.env)
@@ -355,7 +358,8 @@ function renderDirectoryStory(template, story) {
     .replace(/<!-- poeruum:content:start -->[\s\S]*?<!-- poeruum:content:end -->/, `<!-- poeruum:content:start -->${content}<!-- poeruum:content:end -->`)
 }
 
-function renderStoreDirectory(template, stores, sharedHoroscope = null, publishedStories = []) {
+function renderStoreDirectory(template, stores, sharedHoroscope = null, publishedStories = [], bootstrap = null) {
+  const showOpening = directoryBootstrapShowsMall(bootstrap)
   const canonical = sharedHoroscope?.url || `https://${storeDirectoryHost}/`
   const title = 'Poeruumi Kaubamaja – avasta Eesti väikeettevõtjate e-poode'
   const heading = 'Avasta Poeruumis loodud Eesti e-poode'
@@ -395,7 +399,7 @@ function renderStoreDirectory(template, stores, sharedHoroscope = null, publishe
     const isInvitation = store.isExample && !store.imageUrl
     const media = isInvitation
       ? '<div class="store-directory__invitation" aria-hidden="true"><span class="store-directory__invitation-plus">+</span><span class="store-directory__invitation-message">Siin võiks olla<strong>sinu pood.</strong></span></div>'
-      : `${store.imageUrl ? `<img class="store-directory__cover" src="${escapeHtml(store.imageUrl)}" alt="" loading="${index < 2 ? 'eager' : 'lazy'}"${index === 0 ? ' fetchpriority="high"' : ''} decoding="async">` : ''}<span class="store-directory__card-shade" aria-hidden="true"></span>`
+      : `${store.imageUrl ? `<img class="store-directory__cover" src="${escapeHtml(store.imageUrl)}" alt="" loading="${!showOpening && index < 2 ? 'eager' : 'lazy'}"${!showOpening && index === 0 ? ' fetchpriority="high"' : ''} decoding="async">` : ''}<span class="store-directory__card-shade" aria-hidden="true"></span>`
     const logo = `<span class="store-directory__identity-mark" aria-hidden="true"><b>${store.isExample ? '+' : escapeHtml(store.name.charAt(0).toLocaleUpperCase('et'))}</b>${store.logoUrl ? `<img src="${escapeHtml(store.logoUrl)}" alt="" loading="lazy" decoding="async">` : ''}</span>`
     return `<article class="store-directory__card"><a class="store-directory__card-link" href="${escapeHtml(visitUrl)}" aria-label="${escapeHtml(label)}"><div class="store-directory__media${isInvitation ? ' store-directory__media--invitation' : ''}">${media}</div><div class="store-directory__card-copy"><div class="store-directory__identity">${logo}<div><h3>${escapeHtml(store.name)}</h3><p>${escapeHtml(cardDescription)}</p></div></div><span class="store-directory__card-cta" aria-hidden="true">${cta}${arrowUpRight}</span></div></a></article>`
   }).join('')
@@ -404,12 +408,14 @@ function renderStoreDirectory(template, stores, sharedHoroscope = null, publishe
   const highlights = products ? `<section class="store-directory__highlights" aria-labelledby="directory-products-heading"><div class="store-directory__section-head"><div><h2 id="directory-products-heading">Parimad kingiideed</h2><p class="store-directory__highlights-intro">Valik tooteid Eesti e-poodidest.</p></div></div><div class="store-directory__product-grid">${products}</div></section>` : ''
   const hero = featuredStory ? renderDirectoryStoryHero(featuredStory, publishedStories.length === 1)
     : `<header class="store-directory__hero${heroProducts.length ? '' : ' store-directory__hero--text-only'}"><div class="store-directory__intro"><h1>${heading}</h1><p>${description}</p></div>${heroMedia}</header>`
-  // The browser resolves the public campaign before choosing its first theme.
-  // Keep the directory available without JavaScript, but do not flash this
-  // default server markup while the campaign-aware client is loading.
+  // Without validated settings, let the client resolve the campaign before
+  // showing a theme. Keep the catalogue accessible when JavaScript is absent.
   const loading = '<main class="platform-loading" data-directory-loading aria-label="Laadin Kaubamaja" aria-busy="true"><span></span></main>'
   const bootstrapStyles = '<style>[data-directory-bootstrap]{display:none}</style><noscript><style>[data-directory-bootstrap]{display:block}[data-directory-loading]{display:none}</style></noscript>'
-  const content = `${loading}<main class="store-directory" data-directory-bootstrap>${directoryNavigationMarkup()}${hero}${highlights}<section class="store-directory__stores" aria-labelledby="store-directory-heading"><div class="store-directory__section-head"><h2 id="store-directory-heading">Leia oma uus lemmikpood</h2></div><div class="store-directory__grid">${cards}</div>${renderDirectoryStoryTeaser(publishedStories.slice(1))}</section>${directoryFooterMarkup}</main>`
+  const directoryBody = `${highlights}<section class="store-directory__stores" aria-labelledby="store-directory-heading"><div class="store-directory__section-head"><h2 id="store-directory-heading">Leia oma uus lemmikpood</h2></div><div class="store-directory__grid">${cards}</div>${renderDirectoryStoryTeaser(publishedStories.slice(1))}</section>${directoryFooterMarkup}`
+  const content = showOpening ? '' : `${loading}<main class="store-directory" data-directory-bootstrap>${directoryNavigationMarkup()}${hero}${directoryBody}</main>`
+  const opening = showOpening ? `<main id="poeruum-directory-opening" class="store-directory" data-directory-theme="default">${directoryNavigationMarkup()}<section class="directory-mall" aria-label="Poeruumi kaubamaja"><div class="directory-mall__poster">${mallOpeningMarkup()}</div><button class="directory-mall__opening-toggle" type="button" aria-label="Peata kaubamaja vaade" aria-pressed="false" hidden><span aria-hidden="true">Ⅱ</span></button></section>${directoryBody}</main>` : ''
+  const settings = bootstrap ? `<script type="application/json" id="poeruum-directory-settings">${JSON.stringify(bootstrap).replaceAll('<', '\\u003c')}</script>` : ''
   const initialData = JSON.stringify(stores).replace(/</g, '\\u003c')
 
   return template
@@ -427,8 +433,10 @@ function renderStoreDirectory(template, stores, sharedHoroscope = null, publishe
       schema,
     }))
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(sharedHoroscope?.title || title)}</title>`)
-    .replace('</head>', `${bootstrapStyles}<script type="application/json" id="poeruum-store-directory-data" data-highlight-seed="${highlightSeed}">${initialData}</script>${storiesDataMarkup(publishedStories)}</head>`)
+    .replace(/(<meta name="viewport"[^>]*>)/, (_, viewport) => viewport + (showOpening ? mallOpeningHead() : ''))
+    .replace('</head>', `${bootstrapStyles}${settings}<script type="application/json" id="poeruum-store-directory-data" data-highlight-seed="${highlightSeed}">${initialData}</script>${storiesDataMarkup(publishedStories)}</head>`)
     .replace(/<!-- poeruum:content:start -->[\s\S]*?<!-- poeruum:content:end -->/, `<!-- poeruum:content:start -->${content}<!-- poeruum:content:end -->`)
+    .replace('<div id="root">', `${opening}<div id="root">`)
 }
 
 const mime = { '.html': 'text/html; charset=utf-8', '.ogg': 'audio/ogg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.mp4': 'video/mp4' }
@@ -485,20 +493,21 @@ const server = createServer(async (req, res) => {
     if (isStaticAsset && !url.pathname.endsWith('/') && file.startsWith(dist)) {
       const fileStat = await stat(file).catch(() => null)
       if (fileStat?.isFile()) {
-        if (/^\/kaubamaja3d\/atrium\/media\/(?:christmas-facade|poeruum-panorama)-v\d+\.mp4$/.test(url.pathname)
+        if (/^\/kaubamaja3d\/atrium\/media\/(?:(?:christmas-facade|poeruum-panorama)-v\d+|opening-v\d+-(?:mobile|desktop))\.mp4$/.test(url.pathname)
           || /^\/audio\/kaubamaja\/[a-z0-9-]+-[a-f0-9]{16}\.m4a$/.test(url.pathname)) {
           for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value)
           return await serveStaticMedia(req, res, file, fileStat, mime[path.extname(file)])
         }
         const body = await readFile(file)
-        const revalidateAsset = url.pathname === '/admin-push-sw.js' || /^\/kaubamaja3d\/atrium\/(?:index\.html|entry\.js|mall-cinema-worker\.js)$/.test(url.pathname)
+        const revalidateAsset = url.pathname === '/admin-push-sw.js' || /^\/kaubamaja3d\/atrium\/(?:index\.html|entry\.js|mall-cinema-worker\.js|opening-boot\.js|opening\.css)$/.test(url.pathname)
+        const immutableAsset = url.pathname.startsWith('/assets/') || /^\/kaubamaja3d\/atrium\/media\/opening-v\d+-(?:mobile|desktop)\.webp$/.test(url.pathname)
         return send(res, 200, req.method === 'HEAD' ? null : body, {
           'Content-Type': mime[path.extname(file)] || 'application/octet-stream',
           ...(url.pathname === '/kaubamaja3d/atrium/index.html' ? {
             'Content-Security-Policy': securityHeaders['Content-Security-Policy'].replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
             'X-Frame-Options': 'SAMEORIGIN', 'X-Robots-Tag': 'noindex',
           } : {}),
-          'Cache-Control': revalidateAsset ? 'no-cache' : url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
+          'Cache-Control': revalidateAsset ? 'no-cache' : immutableAsset ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
         })
       }
     }
@@ -607,11 +616,11 @@ const server = createServer(async (req, res) => {
         })
       }
       const sharedHoroscope = getHoroscopeShareMetadata(horoscopeSign)
-      const [stores, publishedStories] = await Promise.all([getStoreDirectory(), getPublishedStories().catch(() => [])])
-      const html = renderStoreDirectory(await templatePromise, stores, sharedHoroscope, publishedStories)
+      const [stores, publishedStories, bootstrap] = await Promise.all([getStoreDirectory(), getPublishedStories().catch(() => []), getDirectoryBootstrap()])
+      const html = renderStoreDirectory(await templatePromise, stores, sharedHoroscope, publishedStories, bootstrap)
       return send(res, 200, req.method === 'HEAD' ? null : html, {
         'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=300',
+        'Cache-Control': bootstrap ? 'no-cache' : 'public, max-age=0, s-maxage=60, stale-while-revalidate=300',
       })
     }
 
