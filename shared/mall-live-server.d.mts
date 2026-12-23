@@ -9,5 +9,6 @@ export function createLocalMallVisitProjector(): (scene: unknown, now?: number) 
 export function createMallVisitProjector(options?: { local?: boolean }): (scene: unknown, now?: number) => MallActivity
 export function createMallLiveService(options: { readScene(): Promise<unknown>; now?: () => number; ttl?: number; localVisits?: boolean; visits?: boolean }): MallLiveService
 export function configuredMallLiveService(env: Record<string, string | undefined>, options?: { localVisits?: boolean }): MallLiveService
-export function serveMallLive(req: IncomingMessage, res: ServerResponse, service: MallLiveService): Promise<void>
-export function serveMallBuilding(req: IncomingMessage, res: ServerResponse, service: MallLiveService): Promise<void>
+export function createPublicMallLiveService(options?: { fetchSnapshot?: typeof fetch; now?: () => number }): Pick<MallLiveService, 'get' | 'getBuilding'>
+export function serveMallLive(req: IncomingMessage, res: ServerResponse, service: Pick<MallLiveService, 'get'>): Promise<void>
+export function serveMallBuilding(req: IncomingMessage, res: ServerResponse, service: Pick<MallLiveService, 'getBuilding'>): Promise<void>

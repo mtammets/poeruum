@@ -2,12 +2,52 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { test } from 'node:test'
-import { aggregateMallActivity, createMallVisitProjector, createMallLiveService, serveMallLive } from '../shared/mall-live-server.mjs'
+import { aggregateMallActivity, createMallVisitProjector, createMallLiveService, createPublicMallLiveService, serveMallLive } from '../shared/mall-live-server.mjs'
 import { LivePopulation } from '../public/kaubamaja3d/atrium/live-population.js'
 import { MallSimulation } from '../public/kaubamaja3d/atrium/mall-simulation.js'
 import { makeLayout } from '../public/kaubamaja3d/atrium/mall-layout.js'
 
 const instant = Date.parse('2026-12-14T20:00:00Z')
+
+test('development without a display credential shares the real public visitor feed and keeps anonymous identities', async () => {
+  let time = instant, reads = 0
+  const visitor = { id: 'web-visit:0123456789abcdef01234567', store_id: null, product_id: null }
+  const live = createPublicMallLiveService({ now: () => time, fetchSnapshot: async (url, options) => {
+    reads++
+    assert.equal(url, 'https://kaubamaja.poeruum.ee/api/mall/live')
+    assert.equal(options.method, 'GET'); assert.equal(options.body, undefined)
+    assert.equal(options.headers.Authorization, undefined)
+    return { ok: true, json: async () => ({ version: 1, state: 'live', observedAt: new Date(time).toISOString(), hall: 1, stores: [], visitors: [{ ...visitor }] }) }
+  } })
+  const all = await Promise.all(Array.from({ length: 20 }, () => live.get()))
+  assert.equal(reads, 1); assert.ok(all.every(value => value.visitors[0].id === visitor.id))
+  time += 1499; await live.get(); assert.equal(reads, 1)
+  time++; visitor.store_id = 'shop'; visitor.product_id = 'cup'
+  assert.equal((await live.get()).visitors[0].product_id, 'cup'); assert.equal(reads, 2)
+})
+
+test('public feed failure clears stale visits while the last valid building remains available', async () => {
+  let time = instant, fail = false
+  const building = { version: 1, rooms: [{ id: 'room-0', storeId: 'shop' }] }
+  const live = createPublicMallLiveService({ now: () => time, fetchSnapshot: async url => {
+    if (fail) throw Error('Offline')
+    return { ok: true, json: async () => url.endsWith('/building') ? building :
+      { version: 1, state: 'live', hall: 1, stores: [], visitors: [{ id: 'web-visit:test' }] } }
+  } })
+  assert.equal((await live.get()).visitors.length, 1); assert.deepEqual(await live.getBuilding(), building)
+  fail = true; time += 60001
+  assert.deepEqual(await live.get(), { version: 1, state: 'unavailable', observedAt: null, hall: 0, stores: [], visitors: [] })
+  assert.deepEqual(await live.getBuilding(), building)
+  fail = false; time += 1500; assert.equal((await live.get()).state, 'live')
+})
+
+test('invalid and unsuccessful public snapshots cannot be presented as live', async () => {
+  for (const response of [{ ok: false }, { ok: true, json: async () => ({ version: 1, state: 'live' }) }]) {
+    const live = createPublicMallLiveService({ fetchSnapshot: async () => response })
+    assert.equal((await live.get()).state, 'unavailable')
+  }
+})
+
 const scene = (now = instant) => ({ server_time: new Date(now).toISOString(), stores: [
   { id: 'public-store', status: 'open', name: 'Avalik pood' },
   { id: 'private-store', status: 'construction', name: 'Private draft' },

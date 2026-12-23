@@ -38,7 +38,7 @@ export function createMallRenderer(container,{quality}){
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),copy);quad.frustumCulled=false;quadScene.add(quad);
   let current={id:'wide:0',x:0,z:-.7,width:28,offset:[7.5,15,23],height:1.2},width=0,height=0;
   const sourceKey=backgroundKey;
-  const cache=new Map(),queued=[];let preparationSeconds=3.2,bakeCount=0,posedKey='',running=false,pending=null,tileBuffer=null,priorityShot=null;
+  const cache=new Map(),queued=[];let preparationSeconds=3.2,bakeCount=0,posedKey='',running=false,pending=null,tileBuffer=null,priorityShot=null,reservedShot=null;
   let framingKey='',framingAge=0,framing={zoom:1,x:0,y:0},generation=0,displayed=null,held=null,priming=false,lost=false,restoring=false,leaving=false;
   const pool=new FrameTargets({budget:quality.current.cacheBytes,
     create(w,h){const target=new T.WebGLRenderTarget(w,h,{depthBuffer:true});target.depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType);return target;},
@@ -60,7 +60,7 @@ export function createMallRenderer(container,{quality}){
   function captureCinema(){
     if(!displayed?.cinema||!cinema.ready(current))return;
     pose(current);cinema.render(current,0,camera);
-    const size=renderer.getDrawingBufferSize(new T.Vector2()),protectedTargets=new Set(cinemaSources(current).map(s=>cache.get(sourceKey(s))?.target));
+    const size=renderer.getDrawingBufferSize(new T.Vector2()),protectedTargets=new Set([...cinemaSources(current),...(reservedShot?[reservedShot]:[])].map(s=>cache.get(sourceKey(s))?.target));
     const target=pool.take(size.x,size.y,cache,protectedTargets);if(!target)return;
     renderer.setRenderTarget(target);renderer.clear();renderer.render(cinema.scene,camera);renderer.setRenderTarget(null);
     const {eye,aim}=cinema.state,displayShot={id:current.id+':retained',x:aim[0],height:aim[1],z:aim[2],offset:eye.map((v,i)=>v-aim[i]),perspective:true,fov:camera.fov,space:current.space};
@@ -124,7 +124,7 @@ export function createMallRenderer(container,{quality}){
       // The next edit owns its ready anchors until it is shown or cancelled.
       // Later lookahead must not evict them and send the director into bridges.
       const priority=priorityShot?cinemaSources(priorityShot):[];
-      work.target=pool.take(work.size.width,work.size.height,cache,new Set([displayed?.target,held?.target,...paired,
+      work.target=pool.take(work.size.width,work.size.height,cache,new Set([displayed?.target,held?.target,reservedShot&&cache.get(sourceKey(reservedShot))?.target,...paired,
         ...priority.map(s=>cache.get(sourceKey(s))?.target),...cinemaSources(current).map(s=>cache.get(sourceKey(s))?.target)]));
       if(!work.target){
         // Optional lookahead can wait for the next cut to release old anchors.
@@ -223,6 +223,7 @@ export function createMallRenderer(container,{quality}){
     visibility:(shot,actor)=>visibility.check(shot,actor),
     get readyShots(){return [...cache.values()].map(item=>item.shot).filter(shot=>shot.role!=='cinema-source');},
     get preparationSeconds(){return preparationSeconds;},
+    reserveShot(shot){reservedShot=shot?.cinema?null:shot;},
     setBounds(left,right,back=-20,front=20){const cx=(left+right)/2,cz=(back+front)/2;sun.position.set(cx-20,55,cz+35);sun.target.position.set(cx,0,cz);architecture.add(sun.target);const extent=Math.max(right-left,front-back)*.65+12;Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:180});sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;},
     setShot(shot){
       requestedCinema=null;priorityShot=null;if(pending)pending.activate=false;
@@ -286,6 +287,7 @@ export function createMallRenderer(container,{quality}){
     },
     clearArchitecture(){visibility.clear();while(staticRoot.children.length){const o=staticRoot.children[0];o.traverse(child=>{child.geometry?.dispose();if(child.userData.ownedMaterial){child.material.map?.dispose();child.material.bumpMap?.dispose();child.material.dispose();}});staticRoot.remove(o);}invalidate({retain:true});},
     project(x,y,z){return new T.Vector3(x,y,z).project(camera);},
+    get shotAge(){return current.cinema?(cinema.shotId===current.id?cinema.age:0):(framingKey===current.id?framingAge:0);},
     get aspect(){return width/height;},get shot(){return current;},get diagnostics(){return{cinema:current.cinema?{...cinema.state,worker:!!cinema.worker,preparing:cinema.pending?.id||null}:null,atmosphere:{amount:atmosphereAmount,color:atmosphereColor.toArray()},cachedShots:cache.size,bakeCount,preparationSeconds,queuedShots:queued.map(s=>s.id),preparingShot:pending?.activate?pending.shot.id:null,prefetchingShot:pending&&!pending.activate?pending.shot.id:null,framing:{...framing},cameraType:camera.isPerspectiveCamera?'perspective':'orthographic',hiddenWalls:[...staticRoot.children].filter(o=>o.userData.kind==='wall'&&!o.visible).length,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,resolution:renderer.getDrawingBufferSize(new T.Vector2()).toArray(),backgroundResolution:displayed?.target?[displayed.target.width,displayed.target.height]:null,quality:{...quality.current,antialias:renderer.getContext().getContextAttributes()?.antialias??false,cache:pool.diagnostics,tileBytes:tileBuffer?tileBuffer.width*tileBuffer.height*12:0,replacingView:!!held}};},
   };
 }

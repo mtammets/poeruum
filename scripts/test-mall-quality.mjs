@@ -106,6 +106,28 @@ test('cache churn never evicts the displayed frame or exceeds the byte budget', 
   assert.equal(t.pool.evictions, 98)
   assert.equal(t.destroyed.includes(displayed), false)
 })
+test('a reserved arrival and both moving camera pairs fit the existing phone budget during repeated cuts', () => {
+  for (const aspect of [.46, .76, 2.38]) {
+    const policy = createQualityPolicy({ touch: true, shortEdge: 390 }).current
+    const pool = new FrameTargets({ budget: policy.cacheBytes, create: (width, height) => ({ width, height }), destroy() {} })
+    const cache = new Map(), frame = drawingSize(390, 390 / aspect, 3, policy.pixels)
+    const size = backgroundSize(frame, { motion: { zoom: 1.035 } }, policy.pixels, policy.cacheBytes)
+    const put = (id, pinned) => {
+      const target = pool.take(size.width, size.height, cache, pinned)
+      assert.ok(target, id); cache.set(id, { target, used: cache.size }); return target
+    }
+    const arrival = put('entry:story:wide', new Set())
+    let current = [put('current:0', new Set([arrival])), put('current:1', new Set([arrival]))]
+    for (let cut = 0; cut < 30; cut++) {
+      const pinned = new Set([arrival, ...current])
+      const first = put(`cut:${cut}:0`, pinned); pinned.add(first)
+      const second = put(`cut:${cut}:1`, pinned)
+      current = [first, second]
+      assert.ok(cache.has('entry:story:wide'))
+      assert.ok(pool.bytes <= policy.cacheBytes)
+    }
+  }
+})
 test('resize retains one complete old view and counts it against replacement allocations', () => {
   const t = targets(), held = t.put('held')
   t.put('old:1'); t.put('old:2'); t.cache.clear(); t.pool.clear(held)

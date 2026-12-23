@@ -106,6 +106,9 @@ jobs:
       - name: Mall adaptive quality and GPU frame budget
         run: npm run test:mall-quality && npm run test:mall-building && npm run test:mall-lift && npm run test:mall-totems && npm run test:mall-facade && npm run test:mall-panorama && npm run test:mall-ceiling && npm run test:mall-lift-led
 
+      - name: Mall cinematic tour and visitor stories
+        run: npm run test:mall-cinema
+
       - name: Mall reading visits and shared barista
         run: node --test scripts/test-mall-reading.mjs scripts/test-mall-live.mjs scripts/test-mall-local-visits.mjs scripts/test-staff-coffee.mjs
 

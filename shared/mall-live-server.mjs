@@ -149,6 +149,40 @@ export function configuredMallLiveService(env, { localVisits = false } = {}) {
   } })
 }
 
+// Development can consume the same anonymous, read-only feed as a public
+// viewer. A laptop does not need the production database display credential.
+// Production continues to use configuredMallLiveService directly.
+export function createPublicMallLiveService({ fetchSnapshot = fetch, now = Date.now } = {}) {
+  function source(path, ttl, fallback, valid, retain = false) {
+    let cached = fallback(), refreshAt = 0, pending = null
+    return async () => {
+      if (pending) return pending
+      if (now() < refreshAt) return cached
+      pending = (async () => {
+        try {
+          const response = await fetchSnapshot(`https://kaubamaja.poeruum.ee${path}`, {
+            method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(5000),
+          })
+          if (!response.ok) throw Error('Public mall source unavailable')
+          const value = await response.json()
+          if (!valid(value)) throw Error('Invalid public mall snapshot')
+          cached = value
+        } catch { if (!retain) cached = fallback() }
+        refreshAt = now() + ttl
+        return cached
+      })()
+      try { return await pending } finally { pending = null }
+    }
+  }
+  return {
+    get: source('/api/mall/live', 1500, () => ({ ...empty(), visitors: [] }), value =>
+      value?.version === 1 && ['live', 'unavailable'].includes(value.state)
+      && Array.isArray(value.stores) && Array.isArray(value.visitors)),
+    getBuilding: source('/api/mall/building', 60000, () => initialBuilding, value =>
+      value?.version === 1 && Array.isArray(value.rooms), true),
+  }
+}
+
 async function serveSnapshot(req, res, read) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' }); res.end(); return

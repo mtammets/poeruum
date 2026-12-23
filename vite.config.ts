@@ -1,13 +1,15 @@
 import { configuredLiftLedService, serveLiftLed } from './shared/mall-lift-led-server.mjs'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
-import { configuredMallLiveService, serveMallLive, serveMallBuilding } from './shared/mall-live-server.mjs'
+import { configuredMallLiveService, createPublicMallLiveService, serveMallLive, serveMallBuilding } from './shared/mall-live-server.mjs'
 import { serveCharacterViewer } from './tools/character-viewer/server.mjs'
 
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
   const liftLed = configuredLiftLedService(env)
-  const live = configuredMallLiveService(env, { localVisits: true })
+  const live = env.MALL_LIVE_DISPLAY_TOKEN
+    ? configuredMallLiveService(env, { localVisits: true })
+    : createPublicMallLiveService()
   return { server: { fs: { deny: [
     '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
     '**/mall-building-bindings.json', '**/.private/**',

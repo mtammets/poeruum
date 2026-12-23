@@ -29,6 +29,8 @@ import {SceneryDirector,sceneryShots,overviewShot} from './mall-scenery.js';
 import {actorIntersectsFrame} from './mall-entrance-framing.js';
 import {MallStaff} from './mall-staff.js';
 import {MallInterludes} from './mall-interludes.js';
+import {MallStoryDirector} from './mall-story-director.js';
+import {storyAssessment} from './mall-story-shots.js';
 
 const stage=createMallRenderer(document.getElementById('screen'),{quality:createWebQuality()});
 await yieldToBrowser();
@@ -36,8 +38,8 @@ const people=await createPeopleAsync(stage.life),ledRest=createLedRest();
 // Public website views do not connect to a provisioned Siirus/Pi device.
 const audio={activate:async()=>{},toggle(){},moment(){},update(){},state:{enabled:false}};
 const params=new URLSearchParams(location.search),testMode=false,preview=false;
-// Temporary public presentation: use 'activity' to restore visitor-led cameras.
-const cameraMode='tour';
+// The public film combines architectural rides and short real-visitor scenes.
+const cameraMode='story';
 // The reviewed Pi building remains available even when the live API is offline.
 let buildingPlan=await fetch('./building-plan.json').then(r=>{if(!r.ok)throw Error('Building unavailable');return r.json();});
 if(!validBuilding(buildingPlan))throw Error('Invalid building plan');
@@ -50,6 +52,7 @@ let time=0,fps=0,frames=0,fpsStart=performance.now(),last=performance.now(),next
 let externalTest=false,presented=false,warmFrames=0;const frameTimes=[];
 const director=new ActivityDirector(),story=new StoryBeats(),editor=new ContinuityEditor(),scenery=new SceneryDirector();
 const interludes=new MallInterludes();
+const film=new MallStoryDirector();
 let captureCuts=false,pendingCapture=null;const cutFrames=[];
 const compact=()=>stage.aspect<1.5;
 function hero(side=1){return overviewShot(layout,stage.aspect,side);}
@@ -106,7 +109,7 @@ async function apply(data){
         const designView=preview&&params.get('view'),opening=designView==='exterior'?master():designView==='entry'?entry():designView==='shop'?shopPreview():designView?sceneryShots(layout,stage.aspect).find(s=>s.id==='scenery:'+designView):null;
         stage.setShot(opening||openingView);if(opening)manual=true;
         ready=true;last=performance.now();nextFrame=last;
-      }else{doors.startProducts();director.reset();editor.reset({forgetCoverage:true});scenery.reset(stage,{forgetSequence:true});interludes.reset(stage,time);}
+      }else{doors.startProducts();director.reset();editor.reset({forgetCoverage:true});scenery.reset(stage,{forgetSequence:true});interludes.reset(stage,time);film.reset(stage,time,{forget:true});}
     }finally{rebuilding=false;}
   }
   refreshCatalogMetadata(layout,data.stores);
@@ -273,6 +276,12 @@ function onEdit({phase,actor,shot,event}){
 }
 function directCamera(force=false){
   if(manual||!force&&time-lastDirectorAt<.2)return;lastDirectorAt=time;
+  if(cameraMode==='story'){
+    const tour=sceneryShots(layout,stage.aspect),overview=hero();
+    if(!film.update(stage,{layout,actors:simulation.people,waiting:[...simulation.waiting.values()],time,
+      wallTime:Date.now(),scenery,tour,overview,force}))scenery.update(stage,tour,overview,time,{force});
+    return;
+  }
   if(cameraMode==='tour'){
     scenery.update(stage,sceneryShots(layout,stage.aspect),hero(),time,{force});return;
   }
@@ -360,18 +369,20 @@ function frame(now){
   const actors=visiblePeople(),staff=[caretaker.actor,layout.info?.attendant,...houseStaff.actors].filter(a=>{if(!a)return false;const p=stage.project(a.x,(a.floorHeight??0)+1.4,a.z);return p.z>=-1&&p.z<=1&&Math.abs(p.x)<1.55&&Math.abs(p.y)<1.7;});
   people.draw([...actors,...staff],time);
   robotView.draw(cleaningRobot.actor);
-  if(stage.render(manual?null:simulation.actors.get(editor.subjectId),paused?0:dt))renderCount++;if(!paused)audio.update(actors,time,editor.subjectId);
+  const subjectId=cameraMode==='story'?film.subjectId:editor.subjectId;
+  if(stage.render(manual?null:simulation.actors.get(subjectId),paused?0:dt))renderCount++;if(!paused)audio.update(actors,time,subjectId);
   sendAcoustics();
   if(pendingCapture?.event){pendingCapture.after=stage.renderer.domElement.toDataURL('image/jpeg',.72);cutFrames.push(pendingCapture);if(cutFrames.length>30)cutFrames.shift();pendingCapture=null;}
   frames++;if(now-fpsStart>2000){fps=Math.round(frames*1000/(now-fpsStart));fpsStart=now;frames=0;}
 }
 window.addEventListener('resize',()=>{
   scenery.reset(stage);interludes.reset(stage,time);
+  film.resize(stage);
   const held=manual&&preview&&(stage.shot.id.startsWith('preview:shop:')?shopPreview():stage.shot.id==='master'?master():sceneryShots(layout,stage.aspect).find(s=>s.id===stage.shot.id));
   if(held)stage.setShot(held);else directCamera(true);
 });
 await document.fonts.load('600 40px Archivo');await document.fonts.ready;requestAnimationFrame(frame);notify('mall:request-catalog');
-window.__atrium={get state(){const focus=simulation.actors.get(editor.subjectId),assessment=focus?assessShot(stage,stage.shot,focus,stage.diagnostics.framing):null,p=focus?stage.project(focus.x,(focus.floorHeight??0)+1.5,focus.z):null;return{connected,ready:ready&&presented,renderedFrames:renderCount,active:hostActive,mode:'live',representedVisitors:livePopulation.count,people:simulation.actors.size,queued:simulation.waiting.size,shops:layout.shops.length,openShops:layout.shops.filter(s=>s.status==='open').length,fps,shot:stage.shot.id,paused,manual,director:{...director.state,subjectId:editor.subjectId,proposedSubjectId:director.subjectId,cuts:editor.sequence,unobstructed:assessment?.clear??false,visibilityFraction:assessment?.visibleFraction??0,safe:assessment?.safe??false,fullBody:assessment?.fullBody??false,framed:assessment?.fits??false,shotSize:stage.shot.shotSize||'wide',visible:p?Math.abs(p.x)<.95&&Math.abs(p.y)<.95&&p.z>=-1&&p.z<=1:false},acoustics:roomSound(),audio:audio.state,...stage.diagnostics};},get editing(){return{...editor.state,history:editor.history};},get timing(){const t=[...frameTimes].sort((a,b)=>a-b);return{frames:t.length,median:t[Math.floor(t.length*.5)],p95:t[Math.floor(t.length*.95)],max:t.at(-1)};},get counters(){return counters?.values;},get actors(){return simulation.people.map(a=>({id:a.id,x:a.x,z:a.z,floorHeight:a.floorHeight??0,cafe:!!a.cafeVisit,upper:!!a.upperVisit,transport:a.transport,lift:a.liftTrip?.mode,phase:a.phase,departing:a.departed===true,moving:a.moving,builder:a.builder,work:workPose(a,time)?.task,workAge:a.workStarted===undefined?undefined:time-a.workStarted,radius:a.radius,product:a.focusProduct?.product.id,inside:a.inside,device:a.device,leisure:a.leisure,sit:a.sit,seat:a.seat?.id,browseStep:a.browseStep,stops:Object.keys(a.visitedStops||{})}));},get catalog(){return layout.shops.map(s=>({id:s.id,name:s.name,status:s.status,slot:s.slot,x:s.x,z:s.z,angle:s.angle,wing:s.wing,depth:s.depth,products:s.gallery.length,logo:!!s.logo}));}};
+window.__atrium={get state(){const subjectId=cameraMode==='story'?film.subjectId:editor.subjectId,focus=simulation.actors.get(subjectId),assessment=focus?(cameraMode==='story'?storyAssessment(stage,stage.shot,focus,stage.diagnostics.cinema?.age||0):assessShot(stage,stage.shot,focus,stage.diagnostics.framing)):null,p=focus?stage.project(focus.x,(focus.floorHeight??0)+1.5,focus.z):null;return{connected,ready:ready&&presented,renderedFrames:renderCount,active:hostActive,mode:'live',representedVisitors:livePopulation.count,people:simulation.actors.size,queued:simulation.waiting.size,shops:layout.shops.length,openShops:layout.shops.filter(s=>s.status==='open').length,fps,shot:stage.shot.id,paused,manual,director:{...(cameraMode==='story'?film.state:director.state),subjectId,proposedSubjectId:cameraMode==='story'?film.subjectId:director.subjectId,cuts:cameraMode==='story'?film.sequence:editor.sequence,unobstructed:assessment?.clear??false,visibilityFraction:assessment?.visibleFraction??0,safe:assessment?.safe??false,fullBody:assessment?.fullBody??false,framed:assessment?.fits??false,shotSize:stage.shot.shotSize||'wide',visible:p?Math.abs(p.x)<.95&&Math.abs(p.y)<.95&&p.z>=-1&&p.z<=1:false},acoustics:roomSound(),audio:audio.state,...stage.diagnostics};},get editing(){return{...editor.state,history:editor.history};},get timing(){const t=[...frameTimes].sort((a,b)=>a-b);return{frames:t.length,median:t[Math.floor(t.length*.5)],p95:t[Math.floor(t.length*.95)],max:t.at(-1)};},get counters(){return counters?.values;},get actors(){return simulation.people.map(a=>({id:a.id,x:a.x,z:a.z,floorHeight:a.floorHeight??0,cafe:!!a.cafeVisit,upper:!!a.upperVisit,transport:a.transport,lift:a.liftTrip?.mode,phase:a.phase,departing:a.departed===true,moving:a.moving,builder:a.builder,work:workPose(a,time)?.task,workAge:a.workStarted===undefined?undefined:time-a.workStarted,radius:a.radius,product:a.focusProduct?.product.id,inside:a.inside,device:a.device,leisure:a.leisure,sit:a.sit,seat:a.seat?.id,browseStep:a.browseStep,stops:Object.keys(a.visitedStops||{})}));},get catalog(){return layout.shops.map(s=>({id:s.id,name:s.name,status:s.status,slot:s.slot,x:s.x,z:s.z,angle:s.angle,wing:s.wing,depth:s.depth,products:s.gallery.length,logo:!!s.logo}));}};
 window.__mallV2=window.__atrium;
 Object.defineProperty(window.__atrium,'caretaker',{get:()=>caretaker.state});
 Object.defineProperty(window.__atrium,'cleaningRobot',{get:()=>cleaningRobot.state});
@@ -383,6 +394,7 @@ Object.defineProperty(window.__atrium,'facade',{get:()=>doors?.facade});
 Object.defineProperty(window.__atrium,'panorama',{get:()=>doors?.panorama});
 Object.defineProperty(window.__atrium,'totems',{get:()=>doors?.totems});
 Object.defineProperty(window.__atrium,'scenery',{get:()=>scenery.state});
+Object.defineProperty(window.__atrium,'story',{get:()=>({...film.state,history:film.history})});
 Object.defineProperty(window.__atrium,'staff',{get:()=>houseStaff.state});
 Object.defineProperty(window.__atrium,'staffCoffee',{get:()=>houseStaff.coffee?.state});
 Object.defineProperty(window.__atrium,'interludes',{get:()=>interludes.state});

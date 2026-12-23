@@ -15,10 +15,10 @@ window.__visitReview={
  playback(){const before={last,nextFrame};window.dispatchEvent(new MessageEvent('message',{source:window.parent,origin:location.origin,
   data:{type:'mall:playback',active:hostActive,paused}}));return{before,after:{last,nextFrame}};},
  tour(){manual=false;scenery.reset(stage,{forgetSequence:true});directCamera(true);},
- read(){return{camera:{id:stage.shot.id,role:stage.shot.role,cinema:!!stage.shot.cinema,subject:editor.subjectId},
+ read(){return{camera:{id:stage.shot.id,role:stage.shot.role,cinema:!!stage.shot.cinema,subject:cameraMode==='story'?film.subjectId:editor.subjectId},
   people:simulation.people.map(a=>({id:a.id,phase:a.phase,store:a.intent.storeId,product:a.intent.product,
    focus:a.focusProduct?.product.id,inside:a.inside,x:a.x,z:a.z,moving:a.moving})),queued:simulation.waiting.size,
-  live:livePopulation.live,manual,editing:editor.state};},
+  live:livePopulation.live,manual,editing:cameraMode==='story'?film.state:editor.state};},
  catalog(){return layout.shops.filter(s=>s.status==='open').map(s=>({id:s.id,name:s.name,status:s.status,
   distance:Math.hypot(s.x-layout.entrance.x,s.z-layout.entrance.z),products:s.gallery.map(f=>({id:f.product.id,name:f.product.name}))}));}
 };`;
@@ -44,7 +44,7 @@ try{
  const joined=Date.now(),stamp=new Date(joined).toISOString();
  visitor={id:'fixture-private-mobile-visitor',active:true,store_id:null,product_id:null,
   entered_at:stamp,activity_at:stamp,device_type:'mobile'};
- await frame.waitForFunction(()=>{const s=__visitReview.read();return s.people.length===1&&s.camera.subject===s.people[0].id&&!s.camera.cinema;},null,{timeout:10000});
+ await frame.waitForFunction(()=>{const s=__visitReview.read();return s.people.length===1&&s.camera.subject===s.people[0].id&&s.camera.role==='entry-outside';},null,{timeout:10000});
  const arrival=await frame.evaluate(()=>__visitReview.read());report.arrivalMs=Date.now()-joined;
  assert.ok(report.arrivalMs<7000,'An arriving visitor takes over the scenic camera promptly');
  const actor=arrival.people[0].id;report.steps.push({name:'arrival',ms:report.arrivalMs,state:arrival});
@@ -55,7 +55,7 @@ try{
   const receivedMs=Date.now()-began;
   await frame.waitForFunction(({actor,product})=>{const s=__visitReview.read(),a=s.people.find(a=>a.id===actor);return a?.phase==='in_store'&&a.focus===product;},{actor,product:product.id},{timeout:100000});
   const walkedMs=Date.now()-began;
-  await frame.waitForFunction(({actor,product})=>{const c=__visitReview.read().camera;return c.subject===actor&&c.role==='product'&&c.id.includes(':'+product+':');},{actor,product:product.id},{timeout:25000});
+  await frame.waitForFunction(({actor,product})=>{const c=__visitReview.read().camera;return c.subject===actor&&c.role==='product'&&c.id.includes(':'+product+':');},{actor,product:product.id},{timeout:45000});
   const state=await frame.evaluate(()=>__visitReview.read());
   assert.equal(state.people.length,1);assert.equal(state.people[0].id,actor);assert.equal(state.manual,false);
   report.steps.push({name:'product',product:product.id,receivedMs,walkedMs,cameraMs:Date.now()-began,state});

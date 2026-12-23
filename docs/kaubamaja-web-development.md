@@ -338,11 +338,16 @@ Esitusjärjekord ja eelkuulamine asuvad `/admin/kaubamaja?view=music` vaates.
 
 ## Seadistus ja avaldamine
 
-Server vajab olemasolevate avalike Supabase'i seadete kõrval muutujat
+Tootmisserver vajab olemasolevate avalike Supabase'i seadete kõrval muutujat
 `MALL_LIVE_DISPLAY_TOKEN`. See on ainult serverile: sellele ei tohi panna
-`VITE_` prefiksit ega lisada seda Git-i. Kohaliku arenduse lugemisluba on
-ignoreeritud `.env.local` failis õigustega 0600. Avaliku keskkonna jaoks tuleb
+`VITE_` prefiksit ega lisada seda Git-i. Avaliku keskkonna jaoks tuleb
 seadistada eraldi piiratud ja tühistatav lugemisluba serveri keskkonnamuutujasse.
+
+23.12.2026 täpsustus: kui kohalikus arenduses see muutuja puudub, loeb Vite
+server avaliku kaubamaja anonüümset `/api/mall/live` voogu ja hooneplaani.
+Seega ei vaja kohalik kaameraeelvaade tootmise lugemisluba. Kui arenduseks
+on eraldi lugemisluba seadistatud, kasutatakse endiselt otsest RPC-ühendust.
+Kohaliku API `state: "live"` kinnitab ühendust ka siis, kui külastajaid on null.
 
 Halduses **Kaubamaja → Veebivaade** (`/admin/kaubamaja?view=presentation`) saab
 valida tavavaate või 3D-vaate. Salvestamine nõuab admini õigusi ning kontrollib

@@ -29,6 +29,12 @@ export function cinemaPose(shot,seconds=0){
   return{eye:curve(c.eyes,pathParameter(c.eyes,p)),aim:curve(c.aims,pathParameter(c.aims,p)),fov:shot.fov};
 }
 
+// The finite track has a little travel beyond the edit. Editors must leave
+// before this endpoint, including when another director is preparing a scene.
+export function cinemaEndTime(shot){
+  return shot.duration/2+Math.max(shot.duration,shot.cinema.travelDuration||shot.duration)/1.68;
+}
+
 export function cinemaSources(shot){
   if(!shot.cinema)return[shot.sourceShot||shot];
   const c=shot.cinema,id=c.sourceId||shot.id,points=c.stationary?[.5]:[0,1];

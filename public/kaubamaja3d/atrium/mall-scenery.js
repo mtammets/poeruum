@@ -31,6 +31,10 @@ export class SceneryDirector{
     this.quietSince=null;this.started=null;this.current=null;this.previous=null;this.plan=null;this.forced=false;
     if(forgetSequence)this.cursor=0;
   }
+  resume(stage,time){
+    this.quietSince=time;this.started=time;this.current={...stage.shot,duration:stage.shot.duration||6};
+    this.previous=null;this.plan=null;this.forced=false;
+  }
   update(stage,shots,overview,time,{force=false}={}){
     if(!shots.length)return false;
     if(this.quietSince===null){stage.cancelPreload();this.quietSince=time;}
