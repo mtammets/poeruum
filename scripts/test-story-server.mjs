@@ -7,9 +7,14 @@ const story = { slug: 'merchant-story', title: 'Savi & k채ed <lugu>', intro: 'P�
   imageCaption: '', imageAlt: 'Kruus', image: 'https://example.invalid/photo.webp', category: 'Meie kaupmehed', author: 'Savipood',
   storeName: 'Savipood', storeSlug: 'savipood', publishedAt: '2026-10-18' }
 let visible = true
+const mallView = process.argv.includes('--mall')
 const backend = createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost')
   res.writeHead(200, { 'Content-Type': 'application/json' })
+  if (url.pathname.endsWith('/rpc/get_directory_presentation')) return res.end(JSON.stringify({ view: mallView ? '3d' : 'standard', revision: 1 }))
+  if (url.pathname.endsWith('/rpc/get_directory_campaign_v2')) return res.end(JSON.stringify({
+    theme: 'christmas', mode: 'off', startsAt: null, endsAt: null, revision: 1, serverNow: new Date().toISOString(),
+  }))
   if (url.pathname.endsWith('/directory_stories')) {
     assert.equal(url.searchParams.get('is_published'), 'eq.true')
     const found = visible && (!url.searchParams.has('slug') || url.searchParams.get('slug') === `eq.${story.slug}`)
@@ -71,10 +76,19 @@ try {
   assert.equal((await get('/lood/merchant-story')).status, 301)
   assert.match((await get('/')).body, /\/lood\/merchant-story\//)
   const directory = (await get('/')).body
-  assert.match(directory, /class="store-directory__hero directory-story-hero" id="poeruumi-lood"/)
-  assert.match(directory, /id="featured-story-title">Savi &amp; k채ed &lt;lugu&gt;/)
-  assert.match(directory, /Loe edasi/)
-  assert.doesNotMatch(directory, /class="directory-stories__feature"|store-directory__hero-photo/)
+  if (mallView) {
+    assert.match(directory, /id="poeruum-directory-opening"/)
+    assert.match(directory, /class="directory-stories" id="poeruumi-lood"/)
+    assert.match(directory, /id="story-title-merchant-story">Savi &amp; k채ed &lt;lugu&gt;/)
+    assert.match(directory, /href="\/lood\/merchant-story\/"/)
+    assert.equal((directory.match(/class="directory-stories__feature"/g) || []).length, 1)
+    assert.doesNotMatch(directory, /class="store-directory__hero directory-story-hero"/)
+  } else {
+    assert.match(directory, /class="store-directory__hero directory-story-hero" id="poeruumi-lood"/)
+    assert.match(directory, /id="featured-story-title">Savi &amp; k채ed &lt;lugu&gt;/)
+    assert.match(directory, /Loe edasi/)
+    assert.doesNotMatch(directory, /class="directory-stories__feature"|store-directory__hero-photo/)
+  }
   assert.match((await get('/sitemap.xml')).body, /\/lood\/merchant-story\//)
   assert.doesNotMatch((await get('/')).body, /see-uks-tass|See 체ks tass/)
   assert.doesNotMatch((await get('/sitemap.xml')).body, /see-uks-tass/)
@@ -84,7 +98,7 @@ try {
   assert.equal((await get('/lood/see-uks-tass/')).status, 404)
   assert.equal((await get('/lood/see-uks-tass')).status, 404)
   assert.doesNotMatch((await get('/')).body, /id="poeruumi-lood"|see-uks-tass/)
-  console.log('Story server routing, SEO, sitemap, privacy and unpublishing passed.')
+  console.log(`Story server routing, SEO, sitemap, privacy and unpublishing passed (${mallView ? '3d' : 'standard'} view).`)
 } finally {
   server.kill('SIGTERM'); await once(server, 'exit')
   await new Promise((resolve) => backend.close(resolve))

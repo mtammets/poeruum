@@ -8,7 +8,7 @@ function elbow(hand,side,amount){
   const bend={x:guide.x-axis.x*projection,y:guide.y-axis.y*projection,z:guide.z-axis.z*projection};
   const radius=Math.sqrt(Math.max(0,.35**2-(length/2)**2))/Math.hypot(bend.x,bend.y,bend.z);
   const target={x:(shoulder.x+hand.x)/2+bend.x*radius,y:(shoulder.y+hand.y)/2+bend.y*radius,z:hand.z/2+bend.z*radius};
-  return{x:side*.31+(target.x-side*.31)*amount,y:1.035+(target.y-1.035)*amount,z:.02+(target.z-.02)*amount};
+  return{x:side*.31+(target.x-side*.31)*amount,y:1.035+(target.y-1.035)*amount,z:-.02+(target.z+.02)*amount};
 }
 // Tools and both hands share the same local coordinates. The short neutral
 // pose between jobs puts a tool back before another one is picked up.

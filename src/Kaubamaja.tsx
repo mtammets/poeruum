@@ -112,6 +112,7 @@ function StoreDirectory() {
   const { theme } = useDirectoryTheme()
   const presentation = useDirectoryPresentation()
   const showMall = presentation === '3d' && theme === 'default'
+  const showStandardHero = presentation === 'standard' && theme === 'default'
   useLayoutEffect(() => { if (!showMall) removeDirectoryBootstrap() }, [showMall])
   const isBlackFriday = theme === 'black-friday'
   const featuredStory = theme === 'default' ? stories.published[0] : undefined
@@ -228,20 +229,20 @@ function StoreDirectory() {
   }, [status])
 
   useEffect(() => {
-    if (!stories.published.length || storyAnchorHandled.current) return
+    if (presentation === null || !stories.published.length || storyAnchorHandled.current) return
     storyAnchorHandled.current = true
     if (window.location.hash === '#poeruumi-lood') {
       document.getElementById('poeruumi-lood')?.scrollIntoView({ behavior: 'instant' })
     }
-  }, [stories.published.length])
+  }, [presentation, stories.published.length])
 
   return <StoreDirectoryLayout campaignStore={campaignStore}>
     {theme === 'default' && presentation === null && <section className="directory-mall" aria-label="Kaubamaja" aria-busy="true" />}
     {showMall && <DirectoryMall stores={stores} catalogReady={stores.length > 0 || status !== 'loading'} />}
-    {theme === 'default' && presentation === 'standard' && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
+    {showStandardHero && (featuredStory ? <DirectoryStoryHero key={featuredStory.slug} story={featuredStory} isOnlyStory={stories.published.length === 1} />
       : <DirectoryHero products={heroProducts} />)}
 
-    {theme === 'default' && presentation === 'standard' && <div className="store-directory__marquee" aria-hidden="true">
+    {showStandardHero && <div className="store-directory__marquee" aria-hidden="true">
       <div className="store-directory__marquee-track">
         {[0, 1].map((group) => <div className="store-directory__marquee-group" key={group}>
           {marqueeLoop.map((message, index) => <span key={`${group}-${index}`}>{message}<i>✦</i></span>)}
@@ -329,7 +330,7 @@ function StoreDirectory() {
       </div>
       {!isSearching ? <>
         <DailyHoroscope onSignChange={() => setSharedHoroscopeSign(getHoroscopeSignFromLocation(window.location))} />
-        <DirectoryStories {...stories} published={stories.published.slice(featuredStory ? 1 : 0)} />
+        <DirectoryStories {...stories} published={stories.published.slice(showStandardHero && featuredStory ? 1 : 0)} />
       </> : null}
     </section>
   </StoreDirectoryLayout>

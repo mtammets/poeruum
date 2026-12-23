@@ -187,8 +187,9 @@ kinnitamiseks. Olekus **Ootab kinnitamist** jäävad lugu ja fotod privaatseks;
 kaupmees enam teksti ega fotosid muuta ei saa. Admin avab **Vaata üle** ja
 avaldab loo nupuga **Kinnita ja avalda**. Intervjuulingi aegumine ei kustuta
 kinnitamise ootel lugu ega takista administraatori kinnitust.
-Uusim avaldatud lugu asendab kaubamaja avabänneri ja avaneb samas lehes;
-varasemad lood jäävad lehe lõppu. Iga lugu saab oma `/lood/…/` aadressi,
+Tavavaates asendab uusim avaldatud lugu kaubamaja avabänneri ja avaneb samas lehes;
+varasemad lood jäävad lehe lõppu. 3D-vaates on kõik avaldatud lood, sealhulgas
+uusim, lehe lõpus „Poeruumi lugude” all. Iga lugu saab oma `/lood/…/` aadressi,
 jagamismetadata ja sitemap-kirje. Admin saab loo peita või uuesti avaldada.
 
 Juurutusjärjekord:

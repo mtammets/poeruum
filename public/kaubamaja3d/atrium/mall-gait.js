@@ -19,9 +19,10 @@ export function gaitProfile(actor){
     return((n^(n>>>14))>>>0)/4294967296;
   };
   const stepDistance=STEP_DISTANCE*(.82+random()*.36)*scale/1.455;
+  // Local +Z faces forward: relaxed elbows bend behind the shoulder–hand line.
   const value=Object.freeze({stepDistance,rate:Math.PI/stepDistance,phase:random()*TAU,
     lift:.075+random()*.025,roll:.055+random()*.035,armSwing:.22+random()*.28,
-    bob:.008+random()*.010,stance:.115+random()*.03,elbow:.015+random()*.035});
+    bob:.008+random()*.010,stance:.115+random()*.03,elbow:-(.015+random()*.035)});
   profiles.set(actor,{id:actor.id,seed:actor.seed,scale,value});
   return value;
 }

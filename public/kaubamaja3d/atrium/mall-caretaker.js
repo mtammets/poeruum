@@ -265,5 +265,5 @@ export function caretakerPose(actor,time){
   return{amount,stroke,lift,contact,push:contact?Math.sin(progress*Math.PI)**2:0,bottom,top,left,right,leftGrip,rightGrip,
     body,feet,grasp,headPitch:.14*amount,rotation:broomRotation(direction),direction,leftShoulder,rightShoulder,
     leftPalm:interpolate(left,l.palm,grasp),rightPalm:r.palm,leftRadial:l.radial,rightRadial:r.radial,
-    leftElbow:interpolate({x:-.31,y:1.035,z:.02},l.elbow,amount),rightElbow:r.elbow};
+    leftElbow:interpolate({x:-.31,y:1.035,z:-.02},l.elbow,amount),rightElbow:r.elbow};
 }

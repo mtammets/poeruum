@@ -230,6 +230,36 @@ test('a single story handles the stories anchor and archive pagination keeps the
   await expect(page.locator('.directory-stories__feature')).toHaveCount(13)
 })
 
+for (const { width, published } of [
+  { width: 1440, published: [newestStory] },
+  { width: 390, published: [newestStory, story] },
+]) {
+  test(`the 3D view keeps all ${published.length} published stories accessible at ${width}px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.route('**/__e2e_supabase/rest/v1/rpc/get_directory_presentation', route => route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' }, json: { view: '3d', revision: 1 },
+    }))
+    await page.route('**/__e2e_supabase/rest/v1/directory_stories?**', route => route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' }, json: published.map(story => ({ story })),
+    }))
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${directoryUrl}/#poeruumi-lood`)
+    await expect(page.getByRole('region', { name: 'Poeruumi 3D-kaubamaja', exact: true })).toBeVisible()
+    await expect(page.locator('.directory-story-hero')).toHaveCount(0)
+    const stories = page.getByRole('region', { name: 'Poeruumi lood', exact: true })
+    await expect(stories).toBeInViewport()
+    await expect(stories.locator('.directory-stories__feature')).toHaveCount(published.length)
+    const card = stories.getByRole('link', { name: `${newestStory.title} Loe lugu` })
+    await expect(card).toHaveAttribute('href', `/lood/${newestStory.slug}/`)
+    await card.click()
+    const dialog = page.getByRole('dialog', { name: newestStory.title })
+    await expect(dialog.getByRole('heading', { name: 'Esimene tellimus' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Sulge', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(card).toBeInViewport()
+  })
+}
+
 test('opens stories over the directory and preserves scroll, focus and browser history', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-09-07T10:00:00Z') })
   const entries = Object.fromEntries(zodiacSigns.map((sign) => [sign.id,
