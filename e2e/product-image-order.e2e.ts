@@ -29,7 +29,7 @@ async function openEditor(page: Page) {
     } else await route.fulfill({ json: url.pathname.includes('/rpc/') ? null : [] })
   })
   await page.goto('http://localhost:4174/')
-  await expect(page.getByRole('heading', { name: /Sinu e-pood/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Oma e-pood/ })).toBeVisible()
   const loaded = page.waitForResponse((response) => response.url().includes('/rest/v1/products'))
   await page.evaluate(async ({ gallery, transforms }) => {
     const { mountProductImageOrderHarness } = await import('/e2e/product-image-order-harness.tsx')

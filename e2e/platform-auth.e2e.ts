@@ -144,7 +144,7 @@ test('homepage embeds the real storefront settings and details in its phone', as
 test('homepage omits unavailable stores and keeps signup and Kaubamaja accessible', async ({ page }) => {
   await installSupabaseBackend(page)
   await page.goto('/')
-  await expect(page.locator('.platform-hero__copy > button')).toHaveText('Alusta tasuta →')
+  await expect(page.locator('.platform-hero__copy > button')).toHaveText('Alusta →')
   await expect(page.locator('.platform-phone')).toHaveCount(0)
   await expect(page.locator('.platform-stores')).toHaveCount(0)
   await expect(page.locator('nav').getByRole('link', { name: 'Kaubamaja' })).toHaveAttribute('href', 'https://kaubamaja.poeruum.ee/')
@@ -1684,7 +1684,7 @@ test('merchant logout returns to the Poeruum homepage', async ({ page }) => {
   await settings.getByRole('button', { name: /Konto/ }).click()
   await settings.getByRole('button', { name: 'Logi välja', exact: true }).click()
 
-  await expect(page.getByRole('heading', { name: /Sinu e-pood/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Oma e-pood/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Logi sisse' }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Tagasi poe muutmisvaatesse' })).toHaveCount(0)
   await expect(page).toHaveURL('http://poeruum.localhost:4174/')

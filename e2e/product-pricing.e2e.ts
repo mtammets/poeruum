@@ -20,7 +20,7 @@ async function openEditor(page: Page, salePrice?: number) {
     } else await route.fulfill({ json: url.pathname.includes('/rpc/') ? null : [] })
   })
   await page.goto('http://localhost:4174/')
-  await expect(page.getByRole('heading', { name: /Sinu e-pood/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Oma e-pood/ })).toBeVisible()
   const loadedProducts = page.waitForResponse((response) => response.url().includes('/rest/v1/products'))
   await page.evaluate(async (sale) => {
     const { mountProductPricingHarness } = await import('/e2e/product-pricing-harness.tsx')

@@ -26,7 +26,7 @@ async function openEditor(page: Page, generate: (route: Route) => Promise<void>)
     } else await route.fulfill({ json: [] })
   })
   await page.goto('http://localhost:4174/')
-  await expect(page.getByRole('heading', { name: /Sinu e-pood/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Oma e-pood/ })).toBeVisible()
   await page.evaluate(async () => {
     const { mountProductDescriptionHarness } = await import('/e2e/product-description-harness.tsx')
     mountProductDescriptionHarness()

@@ -42,6 +42,7 @@ import {
   type PricingPlan,
 } from './storefrontConfig'
 import './platform.css'
+import './homepage.css'
 
 const Storefront = lazy(async () => {
   const module = await import('./App')
@@ -1559,7 +1560,7 @@ function PlatformFlow() {
         </>
         : <>
           <button className="platform-nav-link platform-nav-login" onClick={() => setScreen('login')}>Logi sisse</button>
-          <button className="platform-nav-cta" onClick={() => startOrResumeMerchantFlow(undefined, 'nav')}>Loo pood</button>
+          <button className="platform-nav-cta" onClick={() => startOrResumeMerchantFlow(undefined, 'nav')}>Alusta</button>
         </>}
       <button className="platform-mobile-menu-toggle" type="button" aria-label={isMobileNavOpen ? 'Sulge menüü' : 'Ava menüü'} aria-expanded={isMobileNavOpen} onClick={() => setIsMobileNavOpen((open) => !open)}>
         {isMobileNavOpen
@@ -1577,23 +1578,21 @@ function PlatformFlow() {
           </>
           : <>
             <button type="button" onClick={() => { setIsMobileNavOpen(false); setScreen('login') }}><span>Logi sisse</span><b>→</b></button>
-            <button type="button" onClick={() => { setIsMobileNavOpen(false); startOrResumeMerchantFlow(undefined, 'mobile_nav') }}><span>Loo pood</span><b>→</b></button>
+            <button type="button" onClick={() => { setIsMobileNavOpen(false); startOrResumeMerchantFlow(undefined, 'mobile_nav') }}><span>Alusta</span><b>→</b></button>
           </>}
       </div>}
     </div></nav>
     {returnNotice}
     <section className="platform-hero">
       <div className="platform-hero__copy">
-        <span className="platform-eyebrow">Lihtsaim viis oma e-poeni</span>
-        <h1>Sinu e-pood.<br /><em>10 minutiga.</em></h1>
-        <p>Loo, avalda ja halda oma e-poodi otse telefonist.</p>
-        <button onClick={() => startOrResumeMerchantFlow()}>{onlineUserId ? 'Jätka oma poega' : 'Alusta tasuta'} <span>→</span></button>
+        <h1><span>Oma e-pood.</span>{' '}<em>Koht Kaubamajas.</em></h1>
+        <p>Loo ja halda poodi telefonist. Sinu pood ja tooted on leitavad ka Poeruumi Kaubamajas.</p>
+        <button onClick={() => startOrResumeMerchantFlow()}>{onlineUserId ? 'Jätka oma poega' : 'Alusta'} <span>→</span></button>
       </div>
       {featuredStore && featuredStorefront && featuredProducts.length > 0 && <HomepageStorePhone
         store={featuredStorefront} products={featuredProducts} url={featuredStore.url}
       />}
     </section>
-    <section className="platform-benefits"><div><b>01</b><strong>Loo konto</strong><span>Alusta vaid mõne minutiga</span></div><div><b>02</b><strong>Seadista oma pood</strong><span>Lisa tooted, maksed ja tarne</span></div><div><b>03</b><strong>Avalda ja hakka müüma</strong><span>Sinu poe veebiaadressil</span></div></section>
     {featuredStores.length > 0 && <section className="platform-stores" aria-label="Poeruumis loodud poed">
       <div className="platform-stores__grid">
         {featuredStores.map((store) => {
@@ -1615,9 +1614,8 @@ function PlatformFlow() {
     </section>}
     <section className="platform-pricing" id="hind">
       <div className="platform-pricing__copy">
-        <span className="platform-eyebrow">Kaks lihtsat valikut</span>
-        <h2>Vali, kuidas<br />maksad.</h2>
-        <p>Alusta ilma kuutasuta või vali kindel kuukulu. Mõlemas paketis saad kasutada kõiki Poeruumi põhivõimalusi.</p>
+        <h2>Hinnad</h2>
+        <p>Mõlemas paketis saad kasutada kõiki Poeruumi põhivõimalusi.</p>
       </div>
       <div className="platform-pricing__plans">
         <article className="platform-pricing__card is-featured">
@@ -1635,7 +1633,6 @@ function PlatformFlow() {
           <button onClick={() => startOrResumeMerchantFlow('fixed')}>{onlineUserId ? 'Ava poe haldus' : 'Alusta tasuta'} <span>→</span></button>
         </article>
       </div>
-      <p className="platform-pricing__note">Paketti saad hiljem mugavalt vahetada. Paketi hind ei sisalda maksete töötlemise tasusid.</p>
     </section>
     <section className="platform-testimonials" aria-labelledby="testimonials-title">
       <header>

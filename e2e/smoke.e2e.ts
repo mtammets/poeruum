@@ -137,7 +137,7 @@ test('landing page opens and login navigation works', async ({ page }) => {
   })
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: /Sinu e-pood/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Oma e-pood/ })).toBeVisible()
   await expect(page.locator('.platform-landing > nav')).toBeVisible()
   expect(await page.evaluate(() => ({
     background: getComputedStyle(document.body).backgroundColor,
