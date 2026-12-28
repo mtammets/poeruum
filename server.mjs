@@ -513,6 +513,7 @@ const server = createServer(async (req, res) => {
     if (host === storeDirectoryHost) {
       if (/^\/toode\//i.test(url.pathname)) {
         const legacyUrl = new URL(url.pathname, `https://${legacyKaubamajaStoreSlug}.${platformHost}`)
+        legacyUrl.search = url.search
         return send(res, 301, null, { Location: legacyUrl.toString() })
       }
       if (url.pathname === '/robots.txt') {

@@ -222,6 +222,7 @@ try {
   assert.equal((await visit(`${store.slug}.poeruum.ee`, '/toode/vana-tass/?utm_source=test')).headers.get('location'), `https://${store.slug}.poeruum.ee/toode/${product.slug}/?utm_source=test`)
   assert.equal((await visit('poeruum.ee', `/p/${store.slug}/toode/${product.slug}/?utm_source=test`)).headers.get('location'), `https://${store.slug}.poeruum.ee/toode/${product.slug}/?utm_source=test`)
   assert.equal((await visit('poeruum.ee', '/kasutustingimused?utm_source=test')).headers.get('location'), '/kasutustingimused/?utm_source=test')
+  assert.equal((await visit('kaubamaja.poeruum.ee', '/toode/vana-toode/?utm_source=test&utm_campaign=seo')).headers.get('location'), 'https://urgits.poeruum.ee/toode/vana-toode/?utm_source=test&utm_campaign=seo')
   assert.equal((await visit(`${store.slug}.poeruum.ee`, `/toode/${product.slug}/`, 'HEAD')).body, '')
   publicDataOffline = true
   assert.equal((await visit('poeruum.ee')).status, 200, 'A temporary showcase failure must preserve the homepage')
