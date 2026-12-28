@@ -75,13 +75,14 @@ function startStoreAnalytics(storeId: string, context: { source: StoreAnalyticsE
 export function useStoreAnalyticsTracking(storeId: string | undefined, enabled: boolean, productId: string | undefined) {
   // Capture before the storefront's effects remove the Kaubamaja return marker.
   const [context] = useState(() => {
+    if (typeof window === 'undefined') return null
     const { hostname, pathname, search } = window.location
     const params = new URLSearchParams(search)
     return { location: { hostname, pathname, search }, source: storeTrafficSource(document.referrer, hostname, params.get('utm_source') ?? params.get('from')) }
   })
   const tracker = useRef<ReturnType<typeof startStoreAnalytics>>(undefined)
   useEffect(() => {
-    if (!storeId || !enabled) return
+    if (!storeId || !enabled || !context) return
     const current = startStoreAnalytics(storeId, context)
     tracker.current = current
     return () => { current?.stop(); tracker.current = undefined }

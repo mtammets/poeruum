@@ -10,7 +10,7 @@
     "dev:christmas": "vite --config vite.config.ts --host 0.0.0.0 --port 5176 --strictPort --open \"http://kaubamaja.localhost:5176/?theme=christmas\"",
     "dev:payments": "node scripts/payment-preview.mjs",
     "build": "npm run build:app && node scripts/generate-seo-assets.mjs && npm run build:company-preview",
-    "build:app": "tsc -b && vite build --config vite.config.ts && node scripts/build-mall.mjs",
+    "build:app": "tsc -b && vite build --config vite.config.ts && node scripts/build-mall.mjs && node scripts/build-server-render.mjs",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
     "test:unit": "vitest run",

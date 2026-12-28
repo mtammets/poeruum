@@ -161,13 +161,13 @@ export function getStorefrontPath(storeSlug: string, product?: { id: string; slu
 }
 
 // Owners edit on the shop origin, where their authenticated session is available.
-export function getCompanyHomepageEditorPath(storeSlug: string, hostname = window.location.hostname) {
+export function getCompanyHomepageEditorPath(storeSlug: string, hostname = typeof window === 'undefined' ? `${storeSlug}.${STOREFRONT_ROOT_DOMAIN}` : window.location.hostname) {
   return isDedicatedStorefrontHostname(hostname)
     ? COMPANY_HOMEPAGE_PATH
     : `/p/${encodeURIComponent(storeSlug)}${COMPANY_HOMEPAGE_PATH}`
 }
 
-export function getCompanyHomepagePath(storeSlug: string, hostname = window.location.hostname) {
+export function getCompanyHomepagePath(storeSlug: string, hostname = typeof window === 'undefined' ? `${storeSlug}.${STOREFRONT_ROOT_DOMAIN}` : window.location.hostname) {
   const local = /^(localhost|127\.0\.0\.1|.*\.localhost)$/.test(hostname)
   return hasCompanyHomepage(storeSlug) && !local ? COMPANY_HOMEPAGE_URL : getCompanyHomepageEditorPath(storeSlug, hostname)
 }

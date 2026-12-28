@@ -1,3 +1,8 @@
+import { responsiveImageProps } from './shared/responsive-image.mjs'
+import { storefrontStructuredData, directoryStructuredData } from './shared/seo-data.mjs'
+import { createPublicRenderLoader, publicDataMarkup } from './shared/public-render-data.mjs'
+import { stylesheetMarkup } from './shared/render-assets.mjs'
+import { renderHomepage, renderPublicStore } from './dist-server/server-render.mjs'
 import { configuredLiftLedService, serveLiftLed } from './shared/mall-lift-led-server.mjs'
 import { createServer } from 'node:http'
 import { serveStaticMedia } from './shared/static-media.mjs'
@@ -38,6 +43,10 @@ const storeDirectoryHost = `kaubamaja.${platformHost}`
 const legacyKaubamajaStoreSlug = 'urgits'
 const supabaseUrl = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
 const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
+const publicRenderer = createPublicRenderLoader({ url: supabaseUrl, key: supabaseKey })
+const manifestPromise = readFile(path.join(dist, '.vite/manifest.json'), 'utf8').then(JSON.parse).catch(() => ({}))
+const replacePublicContent = (template, content) => template.replace(/<!-- poeruum:content:start -->[\s\S]*?<!-- poeruum:content:end -->/,
+  () => `<!-- poeruum:content:start -->${content}<!-- poeruum:content:end -->`)
 const getDirectoryBootstrap = createDirectoryBootstrapLoader({ url: supabaseUrl, key: supabaseKey })
 const port = Number(process.env.PORT || 10000)
 const storeCache = new Map()
@@ -83,11 +92,7 @@ async function getPublishedStories({ slug, offset = 0, sitemap = false } = {}) {
   return rows.map((row) => sitemap ? row : row.story)
 }
 const storiesDataMarkup = (stories) => `<script type="application/json" id="poeruum-stories-data">${JSON.stringify(stories).replaceAll('<', '\\u003c')}</script>`
-const productPrice = (product) => {
-  const regular = Number(product.price ?? 0)
-  const sale = product.sale_price == null ? null : Number(product.sale_price)
-  return sale != null && sale < regular ? sale : regular
-}
+
 
 async function resolveCustomDomain(hostname) {
   const response = await fetch(`${supabaseUrl}/rest/v1/rpc/resolve_store_slug_for_hostname`, {
@@ -138,7 +143,8 @@ async function getStoreDirectory() {
       body: '{}',
     })
     if (!response.ok) throw new Error(`Poodide kataloog vastas staatusega ${response.status}.`)
-    const value = normalizeStoreDirectoryCatalog(await response.json())
+    let value = normalizeStoreDirectoryCatalog(await response.json())
+    value = await publicRenderer.images(value).catch(() => value)
     storeDirectoryCache = { value, expires: Date.now() + 60_000 }
     return value
   } catch (error) {
@@ -219,59 +225,8 @@ function renderStorefront(template, store, product) {
   const description = product
     ? cleanText(product.description, `${product.name} e-poes ${store.store_name}.`)
     : cleanText(settings.seoDescription || settings.storeDescription, `${store.store_name} e-pood.`)
-  const gallery = product ? [product.image_url, ...(Array.isArray(product.gallery) ? product.gallery : [])].filter(Boolean) : []
   const image = product?.image_url || settings.socialImage || settings.storeLogo || store.products?.[0]?.image_url
-  const available = product ? (product.one_of_a_kind ? Number(product.stock ?? 1) > 0 : product.stock == null || Number(product.stock) > 0) : false
-  const shippingRate = settings.deliverySettings?.parcelProviders
-    ? Math.min(...Object.values(settings.deliverySettings.parcelProviders).filter((item) => item?.enabled).map((item) => Number(item.price)).filter(Number.isFinite))
-    : null
-  const returnDays = Number(String(settings.returnsText || '').match(/(\d+)\s+päeva/i)?.[1] || 14)
-  const returnPolicy = {
-    '@type': 'MerchantReturnPolicy',
-    applicableCountry: 'EE',
-    returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
-    merchantReturnDays: returnDays,
-  }
-  const schema = product ? {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: product.name,
-    description,
-    image: [...new Set(gallery.map(absoluteImage).filter(Boolean))],
-    sku: product.id,
-    url: canonical,
-    brand: { '@type': 'Brand', name: settings.productBrand || store.store_name },
-    offers: {
-      '@type': 'Offer',
-      priceCurrency: 'EUR',
-      price: productPrice(product).toFixed(2),
-      availability: `https://schema.org/${available ? 'InStock' : 'OutOfStock'}`,
-      url: canonical,
-      itemCondition: 'https://schema.org/NewCondition',
-      seller: {
-        '@type': settings.sellerType === 'entrepreneur' ? 'Person' : 'Organization',
-        name: settings.businessName || store.store_name,
-        hasMerchantReturnPolicy: returnPolicy,
-      },
-      ...(Number.isFinite(shippingRate) ? {
-        shippingDetails: {
-          '@type': 'OfferShippingDetails',
-          shippingRate: { '@type': 'MonetaryAmount', value: shippingRate.toFixed(2), currency: 'EUR' },
-          shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'EE' },
-        },
-      } : {}),
-    },
-  } : {
-    '@context': 'https://schema.org',
-    '@type': 'OnlineStore',
-    name: store.store_name,
-    description,
-    url: canonical,
-    ...(settings.storeLogo ? { logo: absoluteImage(settings.storeLogo) } : {}),
-    ...(settings.contactEmail ? { email: settings.contactEmail } : {}),
-    ...(settings.contactPhone ? { telephone: settings.contactPhone } : {}),
-    hasMerchantReturnPolicy: returnPolicy,
-  }
+  const schema = storefrontStructuredData({ storeName: store.store_name, storeUrl: `${base}/`, settings, product })
   const links = !product
     ? `<nav aria-label="Tooted">${(store.products || []).filter((item) => item.search_visible).map((item) =>
       `<a href="/toode/${escapeHtml(item.slug)}/">${escapeHtml(item.name)}</a>`).join('')}</nav>`
@@ -292,7 +247,7 @@ const brand = `<div class="platform-brand" aria-label="Poeruum"><span class="pla
 const arrowUpRight = '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 15 15 5M7 5h8v8"></path></svg>'
 
 const directoryNavigationMarkup = (isStory = false) => `<nav class="store-directory__nav" aria-label="Poeruumi Kaubamaja"><a class="store-directory__brand" href="${isStory ? '/' : `https://${platformHost}/`}" aria-label="${isStory ? 'Kaubamaja avaleht' : 'Poeruumi avaleht'}">${brand}<span class="store-directory__brand-rule" aria-hidden="true"></span><span class="store-directory__brand-edition">Kaubamaja</span></a><div class="store-directory__merchant-entry"><a class="store-directory__manage" href="https://${platformHost}/?continue_setup=1">Minu poe haldus</a><a class="store-directory__create" href="https://${platformHost}/#hind" aria-label="Loo oma e-pood"><span class="store-directory__create-full" aria-hidden="true">Loo oma e-pood</span><span class="store-directory__create-short" aria-hidden="true">Loo e-pood</span>${arrowUpRight}</a></div></nav>`
-const directoryFooterMarkup = `<footer class="store-directory__footer"><span>© 2026 Poeruum</span><div><a href="https://${platformHost}/mis-on-poeruum/">Mis on Poeruum?</a><a href="https://${platformHost}/kasutustingimused">Kasutustingimused</a><a href="https://${platformHost}/privaatsus">Privaatsus</a><a href="https://${platformHost}/#hind">Loo oma pood ${arrowUpRight}</a></div></footer>`
+const directoryFooterMarkup = `<footer class="store-directory__footer"><span>© 2026 Poeruum</span><div><a href="https://${platformHost}/mis-on-poeruum/">Mis on Poeruum?</a><a href="https://${platformHost}/kasutustingimused/">Kasutustingimused</a><a href="https://${platformHost}/privaatsus/">Privaatsus</a><a href="https://${platformHost}/#hind">Loo oma pood ${arrowUpRight}</a></div></footer>`
 
 const storyArrowMarkup = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"></path></svg>'
 
@@ -358,6 +313,11 @@ function renderDirectoryStory(template, story) {
     .replace(/<!-- poeruum:content:start -->[\s\S]*?<!-- poeruum:content:end -->/, `<!-- poeruum:content:start -->${content}<!-- poeruum:content:end -->`)
 }
 
+const directoryImageAttributes = (url, variants, sizes) => {
+  const props = responsiveImageProps(url, variants, 'medium')
+  return `src="${escapeHtml(props.src)}"${props.srcSet ? ` srcset="${escapeHtml(props.srcSet)}" sizes="${escapeHtml(sizes)}"` : ''}`
+}
+
 function renderStoreDirectory(template, stores, sharedHoroscope = null, publishedStories = [], bootstrap = null) {
   const showOpening = directoryBootstrapShowsMall(bootstrap)
   const canonical = sharedHoroscope?.url || `https://${storeDirectoryHost}/`
@@ -369,25 +329,7 @@ function renderStoreDirectory(template, stores, sharedHoroscope = null, publishe
   const heroProducts = selectedProducts.slice(0, 4)
   const featuredStory = publishedStories[0]
   const heroImage = featuredStory ? new URL(featuredStory.image, `https://${storeDirectoryHost}`).href : heroProducts[0]?.product.imageUrl || `https://${storeDirectoryHost}/images/poeruum-email-logo.png`
-  const schema = {
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: 'Poeruumi Kaubamaja',
-    description,
-    url: canonical,
-    inLanguage: 'et',
-    isPartOf: { '@type': 'WebSite', name: 'Poeruum', url: `https://${platformHost}/` },
-    mainEntity: {
-      '@type': 'ItemList',
-      numberOfItems: stores.length,
-      itemListElement: stores.map((store, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        name: store.name,
-        url: store.url,
-      })),
-    },
-  }
+  const schema = directoryStructuredData(stores, description, canonical)
   const cards = [
     ...stores.map((store) => ({ ...store, isExample: false })),
     ...storeDirectoryExamples.map((store) => ({ ...store, isExample: true })),
@@ -399,12 +341,12 @@ function renderStoreDirectory(template, stores, sharedHoroscope = null, publishe
     const isInvitation = store.isExample && !store.imageUrl
     const media = isInvitation
       ? '<div class="store-directory__invitation" aria-hidden="true"><span class="store-directory__invitation-plus">+</span><span class="store-directory__invitation-message">Siin võiks olla<strong>sinu pood.</strong></span></div>'
-      : `${store.imageUrl ? `<img class="store-directory__cover" src="${escapeHtml(store.imageUrl)}" alt="" loading="${!showOpening && index < 2 ? 'eager' : 'lazy'}"${!showOpening && index === 0 ? ' fetchpriority="high"' : ''} decoding="async">` : ''}<span class="store-directory__card-shade" aria-hidden="true"></span>`
+      : `${store.imageUrl ? `<img class="store-directory__cover" ${directoryImageAttributes(store.imageUrl, store.imageVariants, "(max-width: 760px) 100vw, (max-width: 1100px) 50vw, 400px")} alt="" loading="${!showOpening && index < 2 ? 'eager' : 'lazy'}"${!showOpening && index === 0 ? ' fetchpriority="high"' : ''} decoding="async">` : ''}<span class="store-directory__card-shade" aria-hidden="true"></span>`
     const logo = `<span class="store-directory__identity-mark" aria-hidden="true"><b>${store.isExample ? '+' : escapeHtml(store.name.charAt(0).toLocaleUpperCase('et'))}</b>${store.logoUrl ? `<img src="${escapeHtml(store.logoUrl)}" alt="" loading="lazy" decoding="async">` : ''}</span>`
     return `<article class="store-directory__card"><a class="store-directory__card-link" href="${escapeHtml(visitUrl)}" aria-label="${escapeHtml(label)}"><div class="store-directory__media${isInvitation ? ' store-directory__media--invitation' : ''}">${media}</div><div class="store-directory__card-copy"><div class="store-directory__identity">${logo}<div><h3>${escapeHtml(store.name)}</h3><p>${escapeHtml(cardDescription)}</p></div></div><span class="store-directory__card-cta" aria-hidden="true">${cta}${arrowUpRight}</span></div></a></article>`
   }).join('')
   const heroMedia = heroProducts.length ? `<div class="store-directory__hero-media"><a class="store-directory__hero-photo is-active" href="${escapeHtml(getStoreDirectoryVisitUrl(heroProducts[0].store, heroProducts[0].product))}" aria-label="${escapeHtml(`${heroProducts[0].product.name} – ${heroProducts[0].store.name}`)}"><img src="${escapeHtml(heroProducts[0].product.imageUrl)}" alt="" fetchpriority="high" decoding="async"></a></div>` : ''
-  const products = selectedProducts.map(({ store, product }) => `<article class="store-directory__product store-directory__product--highlight"><a href="${escapeHtml(getStoreDirectoryVisitUrl(store, product))}" aria-label="${escapeHtml(`${product.name} – ${store.name}`)}"><div class="store-directory__product-media"><img src="${escapeHtml(product.imageUrl)}" alt="" loading="lazy" decoding="async"></div><div class="store-directory__product-copy"><span class="store-directory__product-store">${escapeHtml(store.name)}</span><h3>${escapeHtml(product.name)}</h3><p class="store-directory__product-price"><strong>${escapeHtml(formatStoreDirectoryPrice(product.salePrice ?? product.price))}</strong>${product.salePrice !== null ? `<del>${escapeHtml(formatStoreDirectoryPrice(product.price))}</del>` : ''}</p><span class="store-directory__product-action" aria-hidden="true">Vaata toodet ${arrowUpRight}</span></div></a></article>`).join('')
+  const products = selectedProducts.map(({ store, product }) => `<article class="store-directory__product store-directory__product--highlight"><a href="${escapeHtml(getStoreDirectoryVisitUrl(store, product))}" aria-label="${escapeHtml(`${product.name} – ${store.name}`)}"><div class="store-directory__product-media"><img ${directoryImageAttributes(product.imageUrl, product.imageVariants, "(max-width: 760px) 50vw, (max-width: 1200px) 25vw, 300px")} alt="" loading="lazy" decoding="async"></div><div class="store-directory__product-copy"><span class="store-directory__product-store">${escapeHtml(store.name)}</span><h3>${escapeHtml(product.name)}</h3><p class="store-directory__product-price"><strong>${escapeHtml(formatStoreDirectoryPrice(product.salePrice ?? product.price))}</strong>${product.salePrice !== null ? `<del>${escapeHtml(formatStoreDirectoryPrice(product.price))}</del>` : ''}</p><span class="store-directory__product-action" aria-hidden="true">Vaata toodet ${arrowUpRight}</span></div></a></article>`).join('')
   const highlights = products ? `<section class="store-directory__highlights" aria-labelledby="directory-products-heading"><div class="store-directory__section-head"><div><h2 id="directory-products-heading">Parimad kingiideed</h2><p class="store-directory__highlights-intro">Valik tooteid Eesti e-poodidest.</p></div></div><div class="store-directory__product-grid">${products}</div></section>` : ''
   const hero = featuredStory ? renderDirectoryStoryHero(featuredStory, publishedStories.length === 1)
     : `<header class="store-directory__hero${heroProducts.length ? '' : ' store-directory__hero--text-only'}"><div class="store-directory__intro"><h1>${heading}</h1><p>${description}</p></div>${heroMedia}</header>`
@@ -639,7 +581,7 @@ const server = createServer(async (req, res) => {
     }
     if (pathStore === 'kaubamaja') {
       const legacyPath = productSlug ? `/toode/${encodeURIComponent(productSlug)}/` : '/'
-      return send(res, 301, null, { Location: `https://${legacyKaubamajaStoreSlug}.${platformHost}${legacyPath}` })
+      return send(res, 301, null, { Location: `https://${legacyKaubamajaStoreSlug}.${platformHost}${legacyPath}${url.search}` })
     }
     const queryStore = url.searchParams.has('store') ? getStoreSlugFromPath(`/p/${encodeURIComponent(url.searchParams.get('store'))}`) : null
     let slug = pathStore || queryStore || getStoreSlugFromHostname(host, platformHost)
@@ -670,11 +612,21 @@ const server = createServer(async (req, res) => {
             'X-Robots-Tag': isAdminRequest ? 'noindex, nofollow' : 'noindex',
           })
         }
+        const slashPages = new Set(['/mis-on-poeruum', '/kasutustingimused', '/privaatsus'])
+        if (slashPages.has(url.pathname)) return send(res, 301, null, { Location: `${url.pathname}/${url.search}` })
         const relative = url.pathname === '/' ? 'index.html' : path.join(url.pathname.replace(/^\/+|\/+$/g, ''), 'index.html')
         const platformFile = path.join(dist, relative)
         const platformStat = await stat(platformFile).catch(() => null)
         if (platformStat?.isFile()) {
-          const body = await readFile(platformFile)
+          let body = await readFile(platformFile)
+          if (url.pathname === '/' && supabaseUrl && supabaseKey && !url.searchParams.has('continue_setup')) {
+            const data = await publicRenderer.homepage(await getStoreDirectory()).catch(error => {
+              console.warn('Public homepage data unavailable:', error.message)
+              return null
+            })
+            if (data) body = replacePublicContent(body.toString(), renderHomepage(data.showcase)).replace('</head>',
+              `${stylesheetMarkup(await manifestPromise, ['src/PlatformApp.tsx'])}${publicDataMarkup('poeruum-homepage-showcase', data.showcase)}</head>`)
+          }
           return send(res, 200, req.method === 'HEAD' ? null : body, {
             'Content-Type': 'text/html; charset=utf-8',
             'Cache-Control': 'public, max-age=0, s-maxage=300',
@@ -698,9 +650,16 @@ const server = createServer(async (req, res) => {
     const isCompanyPage = isCompanyHomepagePath(url.pathname)
     if (isCompanyPage && !hasCompanyHomepage(slug)) return send(res, 404, 'Lehte ei leitud.', { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' })
     const canonicalPath = isCompanyPage ? COMPANY_HOMEPAGE_PATH : productSlug ? `/toode/${encodeURIComponent(productSlug)}/` : '/'
+    const contentPath = pathStore ? url.pathname.slice(`/p/${pathStore}`.length) || '/' : url.pathname
+    const validContentPath = contentPath === '/' || /^\/toode\/[^/]+\/?$/.test(contentPath) && productSlug
+      || isCompanyPage || ['/robots.txt', '/sitemap.xml'].includes(contentPath)
+    if (!validContentPath) return send(res, 404, req.method === 'HEAD' ? null : 'Lehte ei leitud.', {
+      'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex',
+    })
     if (host !== primaryHost || pathStore) {
-      return send(res, 301, null, { Location: `https://${primaryHost}${canonicalPath}${isCompanyPage ? url.search : ''}` })
+      return send(res, 301, null, { Location: `https://${primaryHost}${canonicalPath}${url.search}` })
     }
+    if (productSlug && !url.pathname.endsWith('/')) return send(res, 301, null, { Location: `${canonicalPath}${url.search}` })
     if (isCompanyPage) {
       if (url.pathname !== COMPANY_HOMEPAGE_PATH) return send(res, 301, null, { Location: `${COMPANY_HOMEPAGE_PATH}${url.search}` })
       const homepage = await loadCompanyHomepageStore(store)
@@ -723,12 +682,30 @@ const server = createServer(async (req, res) => {
       if (!product) {
         const history = (store.url_history || []).find((item) => item.old_slug === productSlug)
         if (history?.status === 'redirect' && history.new_slug) {
-          return send(res, 301, null, { Location: `https://${primaryHost}/toode/${encodeURIComponent(history.new_slug)}/` })
+          return send(res, 301, null, { Location: `https://${primaryHost}/toode/${encodeURIComponent(history.new_slug)}/${url.search}` })
         }
         return send(res, history?.status === 'gone' ? 410 : 404, 'Toodet ei leitud.', { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' })
       }
     }
-    const html = renderStorefront(await templatePromise, store, product)
+    let html = renderStorefront(await templatePromise, store, product)
+    const data = await publicRenderer.store(slug).catch(error => {
+      console.warn('Public storefront data unavailable:', error.message)
+      return null
+    })
+    if (data) {
+      // Use the complete public settings and product data for both rendering
+      // and the graph; this is also the browser's first state.
+      const productData = product ? data.products.find(item => item.id === product.id) : null
+      if (product && !productData) return send(res, 404, req.method === 'HEAD' ? null : 'Toodet ei leitud.', {
+        'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'private, no-store',
+      })
+      html = renderStorefront(await templatePromise, { ...store, store_name: data.store.settings?.editableStoreName || data.store.name, settings: data.store.settings }, productData ? {
+        ...productData, image_url: productData.image, seo_title: productData.seoTitle,
+        search_visible: productData.searchVisible, sale_price: productData.salePrice,
+      } : null)
+      html = replacePublicContent(html, renderPublicStore(data, productSlug || undefined)).replace('</head>',
+        `${stylesheetMarkup(await manifestPromise, ['src/PlatformApp.tsx', 'src/App.tsx'])}${publicDataMarkup('poeruum-public-store', data)}<noscript><style>.storefront-loading{display:none}</style></noscript></head>`)
+    }
     return send(res, 200, req.method === 'HEAD' ? null : html, {
       'Content-Type': 'text/html; charset=utf-8',
       // Recheck publication on every document request, including at the CDN.

@@ -4,7 +4,7 @@ import { ArrowUpRight } from './StoreDirectoryLayout'
 import DirectoryImage from './DirectoryImage'
 
 export default function StoreDirectoryCardContent({ store, index = 0, isExample = false, mediaActions }: {
-  store: Pick<StoreDirectoryEntry, 'name' | 'description' | 'imageUrl' | 'logoUrl'>
+  store: Pick<StoreDirectoryEntry, 'name' | 'description' | 'imageUrl' | 'logoUrl' | 'imageVariants'>
   index?: number
   isExample?: boolean
   mediaActions?: ReactNode
@@ -16,6 +16,8 @@ export default function StoreDirectoryCardContent({ store, index = 0, isExample 
         key={store.imageUrl}
         className="store-directory__cover"
         src={store.imageUrl}
+        variants={store.imageVariants}
+        sizes="(max-width: 760px) 100vw, (max-width: 1100px) 50vw, 400px"
         alt=""
         fetchPriority={index === 0 ? 'high' : 'auto'}
         decoding="async"

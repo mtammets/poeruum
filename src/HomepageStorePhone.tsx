@@ -24,7 +24,7 @@ export default function HomepageStorePhone({ store, products, url }: StorefrontP
   const screen = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ scale: 1, height: 800 })
   const [inView, setInView] = useState(false)
-  const srcDoc = useMemo(() => previewDocument({ store, products }), [store, products])
+  const srcDoc = useMemo(() => typeof document === 'undefined' ? undefined : previewDocument({ store, products }), [store, products])
 
   useEffect(() => {
     const node = screen.current
@@ -43,7 +43,7 @@ export default function HomepageStorePhone({ store, products, url }: StorefrontP
 
   return <div className="platform-phone-stage">
     <a className="platform-phone" href={url} aria-label={`Ava pood ${store.name}`}>
-      <div className="platform-phone__screen" ref={screen} inert aria-hidden="true">
+      <div className="platform-phone__screen" ref={screen} inert>
         <iframe className="platform-phone__frame" title={`${store.name} mobiilivaade`}
           data-preview-visible={inView}
           srcDoc={srcDoc} tabIndex={-1} sandbox="allow-scripts allow-same-origin"

@@ -12,7 +12,7 @@ type SeoMetadata = {
   type?: 'website' | 'product' | 'article'
   noIndex?: boolean
   searchConsoleVerification?: string
-  structuredData?: Record<string, unknown>
+  structuredData?: Record<string, unknown> | null
 }
 
 const upsertMeta = (selector: string, attributes: Record<string, string>) => {
@@ -106,6 +106,7 @@ export const applySeoMetadata = ({
   }
 
   let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+  const previousCanonical = canonical?.href
   if (!canonical) {
     canonical = document.createElement('link')
     canonical.rel = 'canonical'
@@ -114,7 +115,11 @@ export const applySeoMetadata = ({
   }
   canonical.href = canonicalUrl
 
-  document.head.querySelectorAll('script[data-poeruum-structured-data]').forEach((element) => element.remove())
+  // An omitted field preserves the current page's server data. A new URL or
+  // explicit null clears it, so client navigation cannot retain another page.
+  if (structuredData !== undefined || previousCanonical !== absoluteUrl(canonicalUrl) || noIndex) {
+    document.head.querySelectorAll('script[data-poeruum-structured-data]').forEach((element) => element.remove())
+  }
   if (structuredData) {
     const script = document.createElement('script')
     script.type = 'application/ld+json'

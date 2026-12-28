@@ -1,3 +1,7 @@
+import { renderHomepage, renderLegalPage } from '../dist-server/server-render.mjs'
+import { emptyShowcase, publicDataMarkup } from '../shared/public-render-data.mjs'
+import { stylesheetMarkup } from '../shared/render-assets.mjs'
+import { homepageStructuredData } from '../shared/seo-data.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
@@ -153,7 +157,6 @@ const writePage = async (relativePath, html) => {
 
 const sitemapEntries = homepageIndexingEnabled ? [{
   url: `${platformOrigin}/`,
-  lastModified: homepageSettings.seo_updated_at || new Date().toISOString(),
   changeFrequency: 'weekly',
   priority: '1.0',
 }] : []
@@ -180,43 +183,20 @@ const homepageMetadata = {
   ctaLabel: 'Vaata pakette',
   secondaryCtaUrl: 'https://kaubamaja.poeruum.ee/',
   secondaryCtaLabel: 'Kaubamaja',
-  structuredData: {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'WebSite',
-        '@id': `${platformOrigin}/#website`,
-        url: `${platformOrigin}/`,
-        name: 'Poeruum',
-        description: homepageSeoDescription,
-        inLanguage: 'et',
-        hasPart: [
-          { '@type': 'AboutPage', name: aboutPoeruumContent.title, url: aboutPoeruumUrl },
-          { '@type': 'CollectionPage', name: 'Kaubamaja', url: 'https://kaubamaja.poeruum.ee/' },
-        ],
-      },
-      {
-        '@type': 'SoftwareApplication',
-        '@id': `${platformOrigin}/#software`,
-        url: `${platformOrigin}/`,
-        name: 'Poeruum',
-        description: homepageSeoDescription,
-        applicationCategory: 'BusinessApplication',
-        operatingSystem: 'Web browser',
-        inLanguage: 'et',
-        offers: {
-          '@type': 'Offer',
-          price: '0',
-          priceCurrency: 'EUR',
-          description: 'Paindlik pakett kuutasuta; tehingutasu rakendub müügilt.',
-        },
-        isPartOf: { '@id': `${platformOrigin}/#website` },
-      },
-    ],
-  },
+  structuredData: homepageStructuredData(homepageSeoDescription),
 }
 
-await writeFile(path.join(outputDirectory, 'index.html'), renderPage(homepageMetadata))
+const manifest = JSON.parse(await readFile(path.join(outputDirectory, '.vite/manifest.json'), 'utf8'))
+const renderContent = (metadata, content, entry) => renderPage(metadata)
+  .replace(contentBlockPattern, () => `<!-- poeruum:content:start -->${content}<!-- poeruum:content:end -->`)
+  .replace('</head>', `${stylesheetMarkup(manifest, [entry])}</head>`)
+const homepageState = {
+  seoTitle: homepageSeoTitle, seoDescription: homepageSeoDescription,
+  socialTitle: homepageSocialTitle, socialDescription: homepageSocialDescription,
+  searchIndexingEnabled: homepageIndexingEnabled, socialImagePath: homepageSocialPath || null,
+}
+await writeFile(path.join(outputDirectory, 'index.html'), renderContent(homepageMetadata, renderHomepage(emptyShowcase()), 'src/PlatformApp.tsx')
+  .replace('</head>', `${publicDataMarkup('poeruum-homepage-settings', homepageState)}</head>`))
 
 const aboutPoeruumStructuredData = {
   '@context': 'https://schema.org',
@@ -256,7 +236,6 @@ await writePage('mis-on-poeruum', renderAboutPoeruumPage({
 }))
 sitemapEntries.push({
   url: aboutPoeruumUrl,
-  lastModified: new Date().toISOString(),
   changeFrequency: 'monthly',
   priority: '0.8',
 })
@@ -281,7 +260,7 @@ const platformPages = [
 ]
 
 for (const page of platformPages) {
-  await writePage(page.path, renderPage({
+  await writePage(page.path, renderContent({
     ...page,
     structuredData: {
       '@context': 'https://schema.org',
@@ -291,11 +270,10 @@ for (const page of platformPages) {
       url: page.canonicalUrl,
       isPartOf: { '@type': 'WebSite', name: 'Poeruum', url: `${platformOrigin}/` },
     },
-  }))
+  }, renderLegalPage(page.path === 'kasutustingimused' ? 'terms' : 'privacy'), 'src/LegalPage.tsx'))
   sitemapEntries.push({
     url: page.canonicalUrl,
-    lastModified: new Date().toISOString(),
-    changeFrequency: 'monthly',
+      changeFrequency: 'monthly',
     priority: '0.4',
   })
 }
@@ -390,7 +368,6 @@ const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${sitemapEntries.map((entry) => `  <url>
     <loc>${escapeXml(entry.url)}</loc>
-    <lastmod>${escapeXml(new Date(entry.lastModified || Date.now()).toISOString())}</lastmod>
     <changefreq>${entry.changeFrequency}</changefreq>
     <priority>${entry.priority}</priority>
   </url>`).join('\n')}

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ImgHTMLAttributes } from 'react'
+import { responsiveImageProps } from '../shared/responsive-image.mjs'
+import type { ProductImageAsset } from './products'
 
-type Props = ImgHTMLAttributes<HTMLImageElement> & { src: string; product?: boolean }
+type Props = ImgHTMLAttributes<HTMLImageElement> & { src: string; product?: boolean; variants?: Record<string, ProductImageAsset> }
 
-export default function DirectoryImage({ src, product = false, onError, ...props }: Props) {
+export default function DirectoryImage({ src, product = false, variants, onError, ...props }: Props) {
   const ref = useRef<HTMLImageElement>(null)
   const [visible, setVisible] = useState(false)
   const [failedSource, setFailedSource] = useState<string | null>(null)
@@ -28,9 +30,11 @@ export default function DirectoryImage({ src, product = false, onError, ...props
     observer.observe(ref.current)
     return () => observer.disconnect()
   }, [])
-  return <img {...props} ref={ref} src={visible ? (failedSource === src ? src : preferred) : undefined}
+  const responsive = responsiveImageProps(src, variants, 'medium')
+  if (responsive.srcSet) preferred = responsive.src
+  return <img {...props} ref={ref} srcSet={visible && failedSource !== src ? responsive.srcSet : undefined} src={visible ? (failedSource === src ? src : preferred) : undefined}
     loading="lazy" decoding="async" onError={event => {
-      if (preferred !== src && failedSource !== src) setFailedSource(src)
+      if ((responsive.srcSet || preferred !== src) && failedSource !== src) setFailedSource(src)
       else onError?.(event)
     }} />
 }

@@ -67,7 +67,7 @@ function Terms() {
   const sections: Section[] = [
     { id: 'teenus', title: 'Teenuse ulatus ja lepingu pooled', content: <>
       <p>Poeruum on e-poe loomise ja haldamise teenus, mida osutab Animaator OÜ (edaspidi Poeruum). Kaupmees on teenust oma majandus- või kutsetegevuses kasutav ettevõtja või ettevõtluskontoga füüsiline isik. Kasutaja on kaupmehe nimel tegutsev füüsiline isik. Ostja on kaupmehe poes tellimuse esitaja.</p>
-      <p>Need tingimused reguleerivad Poeruumi ja kaupmehe vahelist teenuslepingut. Lepingu osaks on allpool esitatud andmetöötluse kokkulepe. Isikuandmete kasutamist selgitavad <a href="/privaatsus">privaatsustingimused</a>; nendega tutvumine ei ole nõusolek turunduseks ega kõigiks andmetöötlustoiminguteks.</p>
+      <p>Need tingimused reguleerivad Poeruumi ja kaupmehe vahelist teenuslepingut. Lepingu osaks on allpool esitatud andmetöötluse kokkulepe. Isikuandmete kasutamist selgitavad <a href="/privaatsus/">privaatsustingimused</a>; nendega tutvumine ei ole nõusolek turunduseks ega kõigiks andmetöötlustoiminguteks.</p>
       <p>Poeruum pakub poe majutust, toote- ja tellimushaldust, makseliidest, arveldust ning poodide avastamiseks Kaubamaja. Kauba müügilepingu sõlmivad ostja ja poes nimetatud kaupmees. Poeruum ei ole kauba müüja, tootja ega vedaja. See rollijaotus ei välista Poeruumi vastutust oma teenuse ja seadusest tulenevate kohustuste eest.</p>
       <p>Poeruumi sirvimiseks ei ole vaja kaupmehe kontot. Kaubamaja külastajale on asjakohased sisu kasutamise, keelatud tegevuste, rikkumisest teatamise ja privaatsuse sätted. Kaupmehe pakettide tasud ei kohaldu poe ostjale.</p>
     </> },
@@ -336,8 +336,8 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
     <header className="legal-nav">
       <a href="/" aria-label="Poeruumi avaleht"><Brand /></a>
       <nav aria-label="Õigusdokumendid">
-        <a className={isTerms ? 'is-active' : ''} aria-current={isTerms ? 'page' : undefined} href="/kasutustingimused">Kasutustingimused</a>
-        <a className={!isTerms ? 'is-active' : ''} aria-current={!isTerms ? 'page' : undefined} href="/privaatsus">Privaatsus</a>
+        <a className={isTerms ? 'is-active' : ''} aria-current={isTerms ? 'page' : undefined} href="/kasutustingimused/">Kasutustingimused</a>
+        <a className={!isTerms ? 'is-active' : ''} aria-current={!isTerms ? 'page' : undefined} href="/privaatsus/">Privaatsus</a>
       </nav>
     </header>
     <main className="legal-content">{isTerms ? <Terms /> : <Privacy />}</main>

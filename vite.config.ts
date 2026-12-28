@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
   const live = env.MALL_LIVE_DISPLAY_TOKEN
     ? configuredMallLiveService(env, { localVisits: true })
     : createPublicMallLiveService()
-  return { server: { fs: { deny: [
+  return { build: { manifest: true }, server: { fs: { deny: [
     '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
     '**/mall-building-bindings.json', '**/.private/**',
   ] } }, plugins: [react(), {

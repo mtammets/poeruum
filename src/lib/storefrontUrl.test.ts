@@ -27,6 +27,8 @@ describe('storefront URL parsing', () => {
     expect(getCompanyHomepageEditorPath('kruk-kruk', 'kruk-kruk.poeruum.ee')).toBe('/koduleht/')
     expect(getCompanyHomepagePath('kruk-kruk', 'localhost')).toBe('/p/kruk-kruk/koduleht/')
     expect(getCompanyHomepagePath('kruk-kruk', 'kruk-kruk.poeruum.localhost')).toBe('/p/kruk-kruk/koduleht/')
+    expect(getCompanyHomepagePath('kruk-kruk')).toBe('https://kruk-kruk.ee/')
+    expect(getCompanyHomepageEditorPath('kruk-kruk')).toBe('/koduleht/')
   })
   it('opens only the authenticated shop address and preserves payment return intents', () => {
     expect(getMerchantStoreUrl('urgits', new URL('https://poeruum.ee/?continue_setup=1')))

@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   {
-    ignores: ['.private/**', '.local-backups/**', 'test-results/**', 'playwright-report/**', 'coverage/**', 'dist/**', 'dist-company-preview/**', 'node_modules/**', 'output/**', 'vite.config.d.ts', 'vite.config.js', 'public/kaubamaja3d/vendor/**', 'public/kaubamaja3d/atrium/**'],
+    ignores: ['.private/**', '.local-backups/**', 'test-results/**', 'playwright-report/**', 'coverage/**', 'dist/**', 'dist-server/**', 'dist-company-preview/**', 'node_modules/**', 'output/**', 'vite.config.d.ts', 'vite.config.js', 'public/kaubamaja3d/vendor/**', 'public/kaubamaja3d/atrium/**'],
   },
   {
     ...js.configs.recommended,
@@ -54,5 +54,9 @@ export default tseslint.config(
         Deno: 'readonly',
       },
     },
+  },
+  {
+    files: ['documents/seo-audit-2026-12-28/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 )

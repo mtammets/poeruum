@@ -14,7 +14,7 @@ export const directoryStorySchema = (story, origin = 'https://kaubamaja.poeruum.
   mainEntityOfPage: `${origin}${directoryStoryPath(story)}`,
   inLanguage: 'et',
   datePublished: story.publishedAt,
-  author: { '@type': 'Organization', name: story.author, url: 'https://poeruum.ee/' },
+  author: { '@type': 'Organization', name: story.author, ...(story.storeSlug && story.author === story.storeName ? { url: `https://${encodeURIComponent(story.storeSlug)}.poeruum.ee/` } : {}) },
   publisher: { '@type': 'Organization', name: 'Poeruum', url: 'https://poeruum.ee/' },
   isPartOf: { '@type': 'WebSite', name: 'Poeruumi Kaubamaja', url: `${origin}/` },
 })

@@ -1,4 +1,6 @@
+import type { ProductImageAsset } from '../src/products'
 export type StoreDirectoryProduct = {
+  imageVariants?: Record<string, ProductImageAsset>
   id: string
   name: string
   slug: string
@@ -13,6 +15,7 @@ export type StoreDirectoryProduct = {
 export type StoreDirectoryFeaturedProduct = StoreDirectoryProduct
 
 export type StoreDirectoryEntry = {
+  imageVariants?: Record<string, ProductImageAsset>
   id: string
   name: string
   slug: string
@@ -30,4 +33,5 @@ export const storeDirectoryExamples: Pick<StoreDirectoryEntry, 'id' | 'name' | '
 export function getStoreDirectoryFeaturedUrl(store: StoreDirectoryEntry): string
 export function getStoreDirectoryVisitUrl(store: StoreDirectoryEntry, product?: StoreDirectoryProduct): string
 export function normalizeStoreDirectoryCatalog(value: unknown): StoreDirectoryEntry[]
+export function retainStoreDirectoryImageVariants(next: StoreDirectoryEntry[], previous: StoreDirectoryEntry[]): StoreDirectoryEntry[]
 export function getStoreDirectoryHighlights(stores: StoreDirectoryEntry[], seed?: number): Array<{ store: StoreDirectoryEntry; product: StoreDirectoryProduct }>

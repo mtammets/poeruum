@@ -125,9 +125,9 @@ export async function buildInterior(stage,layout,ledRest){
       box(px+wall.nx*.105,2.65,pz+wall.nz*.105,.04,4.9,.04,'brass');
     }
   }
-  tag='upper-frame';layout.upperLevel=buildUpperLevel(layout,{box,glassPanel});
-  tag='shop-ceiling';layout.ceilings=buildShopCeilings(layout,{box});
-  tag='upper-gallery';buildUpperGallery(layout,{box,round,cyl,ball,glassPanel,floor(rectangles,y){buildStoneFloor(root,rectangles,y,'upper-gallery',floorMaterial);}});
+  tag='upper-frame';layout.upperLevel=buildUpperLevel(layout,{box,glassPanel});await yieldToBrowser();
+  tag='shop-ceiling';layout.ceilings=buildShopCeilings(layout,{box});await yieldToBrowser();
+  tag='upper-gallery';buildUpperGallery(layout,{box,round,cyl,ball,glassPanel,floor(rectangles,y){buildStoneFloor(root,rectangles,y,'upper-gallery',floorMaterial);}});await yieldToBrowser();
   tag='roof-frame';layout.roof=buildMallRoof(layout,{box,glassPanel});tag=null;await yieldToBrowser();
   // Retain arcade framing only along the remaining original shop bays.
   // The corner shop and info desk already have complete fascia and ceilings;
@@ -308,7 +308,7 @@ export async function buildInterior(stage,layout,ledRest){
   let batchStarted=performance.now();
   for(const {mat,meta,parts} of batches.values()){
     const bounds=new T.Box3();let vertices=0;
-    for(const part of parts){part.computeBoundingBox();bounds.union(part.boundingBox);vertices+=part.attributes.position.count;}
+    for(const part of parts){part.computeBoundingBox();bounds.union(part.boundingBox);vertices+=part.attributes.position.count;if(performance.now()-batchStarted>4){await yieldToBrowser();batchStarted=performance.now();}}
     // Building-wide material batches made every small preparation tile send
     // furniture from several wings to the GPU. Keep dense batches local so
     // the camera frustum can reject the pieces outside that tile.
@@ -320,6 +320,7 @@ export async function buildInterior(stage,layout,ledRest){
     for(const group of groups.values()){
       const mesh=new T.Mesh(mergeGeometries(group,false),mat);Object.assign(mesh.userData,meta,{ownedMaterial:!!(mat.userData.cafeOwned||mat.userData.shopOwned)});
       mesh.castShadow=!mat.transparent;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;root.add(mesh);
+      if(performance.now()-batchStarted>4){await yieldToBrowser();batchStarted=performance.now();}
     }
     parts.forEach(p=>p.dispose());
     if(performance.now()-batchStarted>6){await yieldToBrowser();batchStarted=performance.now();}

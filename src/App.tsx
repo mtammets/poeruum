@@ -1,3 +1,4 @@
+import { storefrontStructuredData } from '../shared/seo-data.mjs'
 import { useWoodpeckerTracking, trackWoodpecker } from './lib/woodpeckerTracking'
 import WithdrawalDialog from './WithdrawalDialog'
 import StoreTermsSettings from './StoreTermsSettings'
@@ -242,7 +243,7 @@ const isStoreDirectoryHostname = (hostname: string) => {
   return normalized === `kaubamaja.${STOREFRONT_ROOT_DOMAIN}` || normalized === 'kaubamaja.localhost'
 }
 const getStoreDirectoryReturnUrl = () => {
-  const hostname = window.location.hostname.toLowerCase().replace(/\.$/, '')
+  const hostname = typeof window === 'undefined' ? '' : window.location.hostname.toLowerCase().replace(/\.$/, '')
   const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost')
   if (isLocal) {
     const port = window.location.port ? `:${window.location.port}` : ''
@@ -251,6 +252,7 @@ const getStoreDirectoryReturnUrl = () => {
   return `https://kaubamaja.${STOREFRONT_ROOT_DOMAIN}/#store-directory-heading`
 }
 const hasStoreDirectoryVisitContext = (storeSlug: string) => {
+  if (typeof window === 'undefined') return false
   if (new URLSearchParams(window.location.search).get('from') === STORE_DIRECTORY_SOURCE) return true
   try {
     if (document.referrer && isStoreDirectoryHostname(new URL(document.referrer).hostname)) return true
@@ -371,8 +373,8 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
   const directoryCoverObjectUrlRef = useRef<string | null>(null)
   const storeDescriptionInputRef = useRef<HTMLTextAreaElement>(null)
   const initialSettingsSectionOpenedRef = useRef<SettingsSection | null>(null)
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [isProductVisualActive, setIsProductVisualActive] = useState(() => window.scrollY <= 24)
+  const [activeIndex, setActiveIndex] = useState(() => Math.max(0, seedProducts.findIndex(product => initialProductSlug && (getProductUrlSlug(product).toLowerCase() === initialProductSlug.toLowerCase() || product.id.toLowerCase() === initialProductSlug.toLowerCase()))))
+  const [isProductVisualActive, setIsProductVisualActive] = useState(() => typeof window === 'undefined' || window.scrollY <= 24)
   const [mayLoadNonCriticalImages, setMayLoadNonCriticalImages] = useState(false)
   const [productRouteSlug, setProductRouteSlug] = useState<string | null>(initialProductSlug)
   const [cart, setCart] = useState<CartItem[]>([])
@@ -383,7 +385,7 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
   const [selectedImages, setSelectedImages] = useState<Record<string, number>>({})
   const [selectedProductOptions, setSelectedProductOptions] = useState<Record<string, Record<string, string>>>({})
   const [isLoginOpen, setIsLoginOpen] = useState(() =>
-    new URLSearchParams(window.location.search).get('owner_login') === '1')
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('owner_login') === '1')
   const [loginEmail, setLoginEmail] = useState(ownerEmail)
   const [loginCaptchaToken, setLoginCaptchaToken] = useState('')
   const [loginCaptchaResetKey, setLoginCaptchaResetKey] = useState(0)
@@ -415,37 +417,38 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
   const [isOrdersOpen, setIsOrdersOpen] = useState(false)
   const [isStatisticsOpen, setIsStatisticsOpen] = useState(false)
   const [orders, setOrders] = useState<StoreOrder[]>([])
-  const [storeTheme, setStoreTheme] = useState<StoreTheme>(theme)
-  const [storeAccent, setStoreAccent] = useState('#e5f25a')
-  const [buyButtonSize, setBuyButtonSize] = useState<BuyButtonSize>('medium')
-  const [saleBadgeStyle, setSaleBadgeStyle] = useState<SaleBadgeStyle>('quirky')
-  const [announcementEnabled, setAnnouncementEnabled] = useState(false)
-  const [announcementText, setAnnouncementText] = useState('Tasuta tarne alates 50 €')
-  const [announcementLink, setAnnouncementLink] = useState('')
-  const [announcementSpeed, setAnnouncementSpeed] = useState<AnnouncementSpeed>('normal')
-  const [announcementDirection, setAnnouncementDirection] = useState<AnnouncementDirection>('left')
-  const [announcementBackground, setAnnouncementBackground] = useState('#e5f25a')
-  const [announcementColor, setAnnouncementColor] = useState('#111111')
-  const [storeLogo, setStoreLogo] = useState<string | null>(null)
-  const [editableStoreName, setEditableStoreName] = useState(storeName)
-  const [storeDescription, setStoreDescription] = useState(() => storeSlug ? '' : 'Hoolikalt valitud esemed, mis muudavad argipäeva natuke põnevamaks.')
-  const [storeSeoTitle, setStoreSeoTitle] = useState('')
-  const [storeSeoDescription, setStoreSeoDescription] = useState('')
-  const [productBrand, setProductBrand] = useState('')
-  const [searchConsoleVerification, setSearchConsoleVerification] = useState('')
-  const [storeAboutImage, setStoreAboutImage] = useState<string | null>(null)
-  const [directoryCover, setDirectoryCover] = useState<string | null>(null)
-  const [directoryDescription, setDirectoryDescription] = useState('')
+  const [storeTheme, setStoreTheme] = useState<StoreTheme>(() => initialSettings.storeTheme ? initialSettings.storeTheme as StoreTheme : (theme))
+  const [storeAccent, setStoreAccent] = useState(() => initialSettings.storeAccent ? initialSettings.storeAccent as string : ('#e5f25a'))
+  const [buyButtonSize, setBuyButtonSize] = useState<BuyButtonSize>(() => initialSettings.buyButtonSize ? initialSettings.buyButtonSize as BuyButtonSize : ('medium'))
+  const [saleBadgeStyle, setSaleBadgeStyle] = useState<SaleBadgeStyle>(() => initialSettings.saleBadgeStyle ? initialSettings.saleBadgeStyle as SaleBadgeStyle : ('quirky'))
+  const [announcementEnabled, setAnnouncementEnabled] = useState(() => typeof initialSettings.announcementEnabled === 'boolean' ? initialSettings.announcementEnabled as boolean : (false))
+  const [announcementText, setAnnouncementText] = useState(() => initialSettings.announcementText != null ? initialSettings.announcementText as string : ('Tasuta tarne alates 50 €'))
+  const [announcementLink, setAnnouncementLink] = useState(() => initialSettings.announcementLink != null ? initialSettings.announcementLink as string : (''))
+  const [announcementSpeed, setAnnouncementSpeed] = useState<AnnouncementSpeed>(() => initialSettings.announcementSpeed ? initialSettings.announcementSpeed as AnnouncementSpeed : ('normal'))
+  const [announcementDirection, setAnnouncementDirection] = useState<AnnouncementDirection>(() => initialSettings.announcementDirection ? initialSettings.announcementDirection as AnnouncementDirection : ('left'))
+  const [announcementBackground, setAnnouncementBackground] = useState(() => initialSettings.announcementBackground ? initialSettings.announcementBackground as string : ('#e5f25a'))
+  const [announcementColor, setAnnouncementColor] = useState(() => initialSettings.announcementColor ? initialSettings.announcementColor as string : ('#111111'))
+  const [storeLogo, setStoreLogo] = useState<string | null>(() => initialSettings.storeLogo != null ? initialSettings.storeLogo as string | null : (null))
+  const [editableStoreName, setEditableStoreName] = useState(() => initialSettings.editableStoreName ? initialSettings.editableStoreName as string : (storeName))
+  const [storeDescription, setStoreDescription] = useState(() => initialSettings.storeDescription != null ? initialSettings.storeDescription as string : (storeSlug ? '' : 'Hoolikalt valitud esemed, mis muudavad argipäeva natuke põnevamaks.'))
+  const [storeSeoTitle, setStoreSeoTitle] = useState(() => initialSettings.seoTitle != null ? initialSettings.seoTitle as string : (''))
+  const [storeSeoDescription, setStoreSeoDescription] = useState(() => initialSettings.seoDescription != null ? initialSettings.seoDescription as string : (''))
+  const [productBrand, setProductBrand] = useState(() => initialSettings.productBrand != null ? initialSettings.productBrand as string : (''))
+  const [searchConsoleVerification, setSearchConsoleVerification] = useState(() => initialSettings.searchConsoleVerification != null ? initialSettings.searchConsoleVerification as string : (''))
+  const [storeAboutImage, setStoreAboutImage] = useState<string | null>(() => initialSettings.storeAboutImage != null ? initialSettings.storeAboutImage as string | null : (null))
+  const [directoryCover, setDirectoryCover] = useState<string | null>(() => initialSettings.directoryCover != null ? initialSettings.directoryCover as string | null : (null))
+  const [directoryDescription, setDirectoryDescription] = useState(() => initialSettings.directoryDescription != null ? initialSettings.directoryDescription as string : (''))
   const [directoryVisible, setDirectoryVisible] = useState(initialSettings.directoryVisible !== false)
   const [isStoreVisible, setIsStoreVisible] = useState(initialPublished)
   const setupComplete = hasCompletedStoreSetup({ is_published: initialPublished || isStoreVisible, settings: initialSettings })
-  const [contactEmail, setContactEmail] = useState('')
-  const [contactPhone, setContactPhone] = useState('')
-  const [instagramUrl, setInstagramUrl] = useState('')
-  const [facebookUrl, setFacebookUrl] = useState('')
-  const [tiktokUrl, setTiktokUrl] = useState('')
-  const [activePaymentProvider, setActivePaymentProvider] = useState<PaymentProvider>(paymentProvider)
+  const [contactEmail, setContactEmail] = useState(() => initialSettings.contactEmail != null ? initialSettings.contactEmail as string : (''))
+  const [contactPhone, setContactPhone] = useState(() => initialSettings.contactPhone != null ? initialSettings.contactPhone as string : (''))
+  const [instagramUrl, setInstagramUrl] = useState(() => initialSettings.instagramUrl != null ? initialSettings.instagramUrl as string : (''))
+  const [facebookUrl, setFacebookUrl] = useState(() => initialSettings.facebookUrl != null ? initialSettings.facebookUrl as string : (''))
+  const [tiktokUrl, setTiktokUrl] = useState(() => initialSettings.tiktokUrl != null ? initialSettings.tiktokUrl as string : (''))
+  const [activePaymentProvider, setActivePaymentProvider] = useState<PaymentProvider>(() => initialSettings.activePaymentProvider ? initialSettings.activePaymentProvider as PaymentProvider : (paymentProvider))
   const [deliverySettings, setDeliverySettings] = useState<DeliverySettings>(() => {
+    if (initialSettings.deliverySettings) return initialSettings.deliverySettings as DeliverySettings
     const selectedShipping = new Set(initialShipping ?? [...SHIPPING_PROVIDERS, 'courier', 'pickup'])
     return {
       parcelProviders: {
@@ -460,25 +463,25 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
       pickupAddress: 'Paldiski mnt 25, 10612 Tallinn',
     }
   })
-  const [sellerType, setSellerType] = useState<SellerType>('company')
-  const [sellerFirstName, setSellerFirstName] = useState('')
-  const [sellerLastName, setSellerLastName] = useState('')
-  const [entrepreneurPayoutConfirmed, setEntrepreneurPayoutConfirmed] = useState(false)
-  const [businessName, setBusinessName] = useState('')
-  const [registryCode, setRegistryCode] = useState('')
-  const [businessAddress, setBusinessAddress] = useState('')
-  const [vatRegistered, setVatRegistered] = useState(false)
-  const [vatNumber, setVatNumber] = useState('')
+  const [sellerType, setSellerType] = useState<SellerType>(() => getSellerType(initialSettings))
+  const [sellerFirstName, setSellerFirstName] = useState(() => String(initialSettings.sellerFirstName ?? ''))
+  const [sellerLastName, setSellerLastName] = useState(() => String(initialSettings.sellerLastName ?? ''))
+  const [entrepreneurPayoutConfirmed, setEntrepreneurPayoutConfirmed] = useState(initialSettings.entrepreneurPayoutConfirmed === true)
+  const [businessName, setBusinessName] = useState(() => initialSettings.businessName != null ? initialSettings.businessName as string : (''))
+  const [registryCode, setRegistryCode] = useState(() => initialSettings.registryCode != null ? initialSettings.registryCode as string : (''))
+  const [businessAddress, setBusinessAddress] = useState(() => initialSettings.businessAddress != null ? initialSettings.businessAddress as string : (''))
+  const [vatRegistered, setVatRegistered] = useState(() => typeof initialSettings.vatRegistered === 'boolean' ? initialSettings.vatRegistered as boolean : (false))
+  const [vatNumber, setVatNumber] = useState(() => initialSettings.vatNumber != null ? initialSettings.vatNumber as string : (''))
   const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false)
-  const [returnsText, setReturnsText] = useState(DEFAULT_RETURNS_TEXT)
+  const [returnsText, setReturnsText] = useState(() => initialSettings.returnsText != null ? initialSettings.returnsText as string : (DEFAULT_RETURNS_TEXT))
   const [legalView, setLegalView] = useState<'seller' | 'terms' | null>(null)
-  const [orderNotificationEmail, setOrderNotificationEmail] = useState('')
+  const [orderNotificationEmail, setOrderNotificationEmail] = useState(() => initialSettings.orderNotificationEmail != null ? initialSettings.orderNotificationEmail as string : (''))
   const [billingPlan, setBillingPlan] = useState<PricingPlan>(pricingPlan)
   const [fixedPlanTrialStartedAt] = useState<Date | null>(() => pricingPlan === 'fixed' ? new Date(initialFixedPlanTrialStartedAt ?? Date.now()) : null)
   const [isBillingCardOpen, setIsBillingCardOpen] = useState(false)
   const [isBillingPortalBusy, setIsBillingPortalBusy] = useState(false)
-  const [sellerNotifications, setSellerNotifications] = useState(true)
-  const [customerConfirmations, setCustomerConfirmations] = useState(true)
+  const [sellerNotifications, setSellerNotifications] = useState(() => typeof initialSettings.sellerNotifications === 'boolean' ? initialSettings.sellerNotifications as boolean : (true))
+  const [customerConfirmations, setCustomerConfirmations] = useState(() => typeof initialSettings.customerConfirmations === 'boolean' ? initialSettings.customerConfirmations as boolean : (true))
   const [customDomain, setCustomDomain] = useState('')
   const [customDomainStatus, setCustomDomainStatus] = useState<CustomDomainStatus>('idle')
   const [customDomainRecord, setCustomDomainRecord] = useState<CustomDomainRecord | null>(null)
@@ -534,9 +537,9 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
   }, [initialSettingsSection, isSettingsHome, isSettingsOpen, merchantMode, onInitialSettingsSectionOpened, settingsSection])
   const [customDomainError, setCustomDomainError] = useState('')
   const [isCustomDomainBusy, setIsCustomDomainBusy] = useState(false)
-  const [autoSwipeEnabled, setAutoSwipeEnabled] = useState(() => localStorage.getItem('autoSwipeEnabled') !== 'false')
-  const [autoSwipeDelay, setAutoSwipeDelay] = useState(() => Number(localStorage.getItem('autoSwipeDelay')) || 30)
-  const [autoSwipeSpeed, setAutoSwipeSpeed] = useState(() => Number(localStorage.getItem('autoSwipeSpeed')) || 10)
+  const [autoSwipeEnabled, setAutoSwipeEnabled] = useState(() => typeof initialSettings.autoSwipeEnabled === 'boolean' ? initialSettings.autoSwipeEnabled as boolean : (typeof localStorage === 'undefined' || localStorage.getItem('autoSwipeEnabled') !== 'false'))
+  const [autoSwipeDelay, setAutoSwipeDelay] = useState(() => initialSettings.autoSwipeDelay ? initialSettings.autoSwipeDelay as number : (typeof localStorage === 'undefined' ? 30 : Number(localStorage.getItem('autoSwipeDelay')) || 30))
+  const [autoSwipeSpeed, setAutoSwipeSpeed] = useState(() => initialSettings.autoSwipeSpeed ? initialSettings.autoSwipeSpeed as number : (typeof localStorage === 'undefined' ? 10 : Number(localStorage.getItem('autoSwipeSpeed')) || 10))
   const [isEditOpen, setIsEditOpen] = useState(Boolean(initialSetupDraft))
   const [isSavingProduct, setIsSavingProduct] = useState(false)
   const productSaveLockRef = useRef(false)
@@ -1504,7 +1507,7 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
     : displayProducts.map((product) => ({ product, imageIndex: undefined }))
   const navigationCount = navigationSlides.length
   const renderedSlides = navigationCount
-    ? [navigationSlides[navigationCount - 1], ...navigationSlides, navigationSlides[0]]
+    ? typeof window === 'undefined' ? [navigationSlides[navigationIndex]] : [navigationSlides[navigationCount - 1], ...navigationSlides, navigationSlides[0]]
     : []
   const isAdminMode = isLoggedIn && !isCustomerPreview
 
@@ -1859,9 +1862,6 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
       ? window.location.hostname
       : `${storeSlug}.${STOREFRONT_ROOT_DOMAIN}`
     const canonicalUrl = getStorefrontCanonicalUrl(storeSlug, seoProduct ?? undefined, canonicalHostname)
-    const price = seoProduct ? getProductPrice(seoProduct) : 0
-    const available = seoProduct ? getProductStockLimit(seoProduct) > 0 : false
-
     applySeoMetadata({
       title: seoProduct ? (seoProduct.seoTitle || `${seoProduct.name} – ${editableStoreName}`) : (storeSeoTitle || `${editableStoreName} – e-pood`),
       description: seoProduct ? description : (storeSeoDescription || description),
@@ -1870,36 +1870,20 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
       type: seoProduct ? 'product' : 'website',
       noIndex: isLocalSeoPreview() || seoProduct?.searchVisible === false,
       searchConsoleVerification: searchConsoleVerification || undefined,
-      structuredData: seoProduct ? {
-        '@context': 'https://schema.org',
-        '@type': 'Product',
-        name: seoProduct.name,
-        description,
-        image: Array.from(new Set([seoProduct.image, ...(seoProduct.gallery ?? [])]))
-          .map((image) => new URL(image, window.location.origin).toString()),
-        sku: seoProduct.id,
-        url: canonicalUrl,
-        brand: { '@type': 'Brand', name: productBrand || editableStoreName },
-        offers: {
-          '@type': 'Offer',
-          priceCurrency: 'EUR',
-          price: price.toFixed(2),
-          availability: `https://schema.org/${available ? 'InStock' : 'OutOfStock'}`,
-          url: canonicalUrl,
-          itemCondition: 'https://schema.org/NewCondition',
-        },
-      } : {
-        '@context': 'https://schema.org',
-        '@type': 'OnlineStore',
-        name: editableStoreName,
-        description,
-        url: canonicalUrl,
-        ...(storeLogo ? { logo: storeLogo } : {}),
-      },
+      structuredData: storefrontStructuredData({
+        storeName: editableStoreName,
+        storeUrl: `https://${canonicalHostname}/`,
+        product: seoProduct,
+        settings: { ...initialSettings, editableStoreName, storeDescription, seoDescription: storeSeoDescription,
+          storeLogo, productBrand, contactEmail, contactPhone, businessName, sellerType,
+          deliverySettings: initialSettings.deliverySettings ? deliverySettings : undefined,
+          returnsText: initialSettings.returnsText != null ? returnsText : undefined },
+      }),
     })
   }, [
     embeddedPreview, isSeoStorefront, storeSlug, productRouteSlug, displayProducts, editableStoreName,
     storeDescription, storeLogo, storeSeoTitle, storeSeoDescription, productBrand, searchConsoleVerification,
+    initialSettings, contactEmail, contactPhone, businessName, sellerType, deliverySettings, returnsText,
   ])
   const editOptionValues = editProductOptionValues.split(',').map((value) => value.trim()).filter(Boolean)
   const editOptionPresets = editProductOptionType === 'Suurus' ? ['XS', 'S', 'M', 'L', 'XL'] : ['Must', 'Valge', 'Sinine', 'Roheline', 'Punane']
@@ -2731,7 +2715,7 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
   const hasCompanyPage = Boolean(storeSlug && hasCompanyHomepage(storeSlug))
   const storeBrandHref = isSeoStorefront && !isAdminMode && !embeddedPreview && storeSlug
     ? hasCompanyPage ? getCompanyHomepagePath(storeSlug)
-      : isDedicatedStorefrontHostname(window.location.hostname) ? '/' : getStorefrontPath(storeSlug)
+      : (typeof window === 'undefined' || isDedicatedStorefrontHostname(window.location.hostname)) ? '/' : getStorefrontPath(storeSlug)
     : null
   const storeBrand = <>
     <span className="story-brand__logo" aria-hidden="true">
@@ -2751,7 +2735,7 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
         {displayProducts.filter((product) => product.searchVisible !== false).map((product) =>
           <a href={`/toode/${encodeURIComponent(getProductUrlSlug(product))}/`} key={product.id}>{product.name}</a>)}
       </nav>}
-      <input ref={desktopGalleryInputRef} className="source-file-input" type="file" accept="image/*" multiple onChange={(event) => { chooseAddProductImages(event.target.files); event.target.value = '' }} />
+      <input ref={desktopGalleryInputRef} className="source-file-input" type="file" aria-label="Lisa tootepildid" accept="image/*" multiple onChange={(event) => { chooseAddProductImages(event.target.files); event.target.value = '' }} />
       <section className="story-stage">
         {hasPreviewBar && onExit && <div className={`platform-preview-bar${isExitAttentionActive ? ' is-exit-blocked' : ''}`}>
           <button type="button" onClick={requestExit} aria-label={adminShowcaseMode && isEditOpen ? 'Salvesta muudatused enne administraatori töölauale naasmist' : adminShowcaseMode ? 'Tagasi administraatori töölauale' : 'Välju näidispoest ja mine tagasi Poeruumi avalehele'}>
@@ -2814,7 +2798,7 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
 
         <div className="story-track" ref={trackRef}>
           {renderedSlides.map(({ product, imageIndex }, index) => {
-            const isActiveSlide = index === navigationIndex + 1
+            const isActiveSlide = typeof window === 'undefined' || index === navigationIndex + 1
             const imageProps = isActiveSlide || mayLoadNonCriticalImages
               ? getDisplayedProductImageProps(product, 'large', imageIndex)
               : { src: EMPTY_PRODUCT_IMAGE }
@@ -3129,7 +3113,7 @@ export function Storefront({ storeId, seedProducts = products, seedCategories, s
             <button type="button" onClick={() => setLegalView('seller')}>Müüja andmed</button>
             <button type="button" onClick={() => setLegalView('terms')}>Müügitingimused</button>
             {storeId && !isDemoExperience && <button type="button" onClick={() => setIsWithdrawalOpen(true)}>Taganen lepingust</button>}
-            <a href="https://poeruum.ee/privaatsus" target="_blank" rel="noreferrer">Poeruumi privaatsus</a>
+            <a href="https://poeruum.ee/privaatsus/" target="_blank" rel="noreferrer">Poeruumi privaatsus</a>
           </nav>}
           <div className="site-footer__bottom">
             <span>© 2026 {editableStoreName}</span>

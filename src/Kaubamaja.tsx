@@ -1,3 +1,4 @@
+import { directoryStructuredData } from '../shared/seo-data.mjs'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { StoreDirectoryEntry } from '../shared/store-directory.mjs'
 import { formatStoreDirectoryPrice, getStoreDirectoryHighlights, getStoreDirectoryVisitUrl, normalizeStoreDirectoryCatalog, storeDirectoryExamples } from '../shared/store-directory.mjs'
@@ -11,6 +12,7 @@ import DirectoryStoryPage from './DirectoryStoryPage'
 import StoreDirectoryLayout, { ArrowUpRight } from './StoreDirectoryLayout'
 import StoreDirectoryCardContent from './StoreDirectoryCardContent'
 import { listPublicStoreDirectory } from './lib/database'
+import { retainStoreDirectoryImageVariants } from '../shared/store-directory.mjs'
 import { createStoreDirectorySearch, type DirectoryProductResult } from './lib/directorySearch'
 import { applySeoMetadata } from './lib/seo'
 import { isSupabaseConfigured } from './lib/supabase'
@@ -84,7 +86,7 @@ const ProductCard = ({ store, product, index, placement = 'search' }: DirectoryP
   return <article className={`store-directory__product${placement === 'directory' ? ' store-directory__product--highlight' : ''}`}>
   <a href={getStoreDirectoryVisitUrl(store, product)} onClick={open} onAuxClick={(event) => { if (event.button === 1) open() }} aria-label={`${product.name} – ${store.name}`}>
     <div className="store-directory__product-media">
-      {product.imageUrl ? <DirectoryImage src={product.imageUrl} product alt=""
+      {product.imageUrl ? <DirectoryImage src={product.imageUrl} variants={product.imageVariants} sizes="(max-width: 760px) 50vw, (max-width: 1200px) 25vw, 300px" product alt=""
         onError={(event) => { event.currentTarget.style.visibility = 'hidden' }} /> : null}
       {product.stock === 0 ? <span className="store-directory__sold-out">Välja müüdud</span> : null}
     </div>
@@ -168,25 +170,8 @@ function StoreDirectory() {
     searchInput.current?.focus()
   }
 
-  const structuredData = useMemo(() => ({
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: directoryName,
-    description: directoryDescription,
-    url: directoryUrl,
-    inLanguage: 'et',
-    isPartOf: { '@type': 'WebSite', name: 'Poeruum', url: 'https://poeruum.ee/' },
-    mainEntity: {
-      '@type': 'ItemList',
-      numberOfItems: stores.length,
-      itemListElement: stores.map((store, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        name: store.name,
-        url: store.url,
-      })),
-    },
-  }), [stores])
+  const structuredData = useMemo(() => directoryStructuredData(stores, directoryDescription,
+    getHoroscopeShareMetadata(sharedHoroscopeSign)?.url || directoryUrl), [stores, sharedHoroscopeSign])
 
   useEffect(() => {
     const sharedHoroscope = getHoroscopeShareMetadata(sharedHoroscopeSign)
@@ -209,7 +194,7 @@ function StoreDirectory() {
     loadStores()
       .then((nextStores) => {
         if (!active) return
-        setStores(nextStores)
+        setStores(previous => retainStoreDirectoryImageVariants(nextStores, previous))
         setStatus('ready')
       })
       .catch(() => {

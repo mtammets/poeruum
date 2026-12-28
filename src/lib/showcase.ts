@@ -1,4 +1,6 @@
+import { readPublicBootstrap } from './publicBootstrap'
 import type { StoreDirectoryEntry } from '../../shared/store-directory.mjs'
+import { retainStoreDirectoryImageVariants } from '../../shared/store-directory.mjs'
 import { getStoreBySlug, listPublicStoreDirectory, listProducts, type PublicStoreRecord } from './database'
 import { getResponsiveImageProps } from '../storefrontModel'
 import type { Product } from '../products'
@@ -12,6 +14,14 @@ type Showcase = { stores: StoreDirectoryEntry[]; store: StoreDirectoryEntry | nu
 let cached: { value: Showcase; expires: number } | null = null
 let pending: Promise<Showcase> | null = null
 
+export function getInitialShowcase(): Showcase | null {
+  if (cached) return cached.value
+  const value = readPublicBootstrap<Showcase>('poeruum-homepage-showcase')
+  if (!value || !Array.isArray(value.stores) || !Array.isArray(value.products)) return null
+  cached = { value, expires: Date.now() + 30_000 }
+  return value
+}
+
 function shuffled<T>(items: T[]): T[] {
   const result = [...items]
   for (let index = result.length - 1; index > 0; index -= 1) {
@@ -22,12 +32,13 @@ function shuffled<T>(items: T[]): T[] {
 }
 
 export function loadPublicShowcase(refresh = false): Promise<Showcase> {
+  if (!cached) getInitialShowcase()
   if (pending) return pending
   if (!refresh && cached && cached.expires > Date.now()) return Promise.resolve(cached.value)
 
   pending = Promise.all([listPublicStoreDirectory(), getHomepageStoreIds()])
     .then(async ([catalog, selectedStoreIds]) => {
-      const eligibleStores = catalog.map((store) => ({
+      const eligibleStores = retainStoreDirectoryImageVariants(catalog, cached?.value.stores ?? []).map((store) => ({
         ...store,
         products: store.products.filter((product) => product.imageUrl && product.price !== null && product.stock !== 0),
       })).filter((store) => store.products.length > 0)

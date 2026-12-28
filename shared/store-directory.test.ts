@@ -5,9 +5,26 @@ import {
   getStoreDirectoryHighlights,
   getStoreDirectoryVisitUrl,
   normalizeStoreDirectoryCatalog,
+  retainStoreDirectoryImageVariants,
 } from './store-directory.mjs'
 
 describe('store directory catalog', () => {
+  it('retains uploaded variants across a catalog refresh without keeping old prices or changed images', () => {
+    const imageVariants = { 'https://poeruum.ee/cup.webp': { variants: { medium: { url: 'https://poeruum.ee/cup-medium.webp', width: 960 } } } }
+    const record = { id: 'store', name: 'Pood', slug: 'pood', imageVariants,
+      products: [{ id: 'cup', name: 'Tass', image_url: '/cup.webp', imageVariants, price: 20 }] }
+    const initial = normalizeStoreDirectoryCatalog([record])
+    const next = normalizeStoreDirectoryCatalog([{ ...record, imageVariants: undefined,
+      products: [{ ...record.products[0], imageVariants: undefined, price: 25 }] }])
+    const result = retainStoreDirectoryImageVariants(next, initial)
+    expect(result[0].imageVariants).toEqual(imageVariants)
+    expect(result[0].products[0].imageVariants).toEqual(imageVariants)
+    expect(result[0].products[0].price).toBe(25)
+    const changed = normalizeStoreDirectoryCatalog([{ ...record, imageVariants: undefined,
+      products: [{ ...record.products[0], imageVariants: undefined, image_url: '/new-cup.webp' }] }])
+    expect(retainStoreDirectoryImageVariants(changed, initial)[0].products[0].imageVariants).toBeUndefined()
+    expect(retainStoreDirectoryImageVariants([], initial)).toEqual([])
+  })
   it('excludes opted-out shops and their products while keeping existing shops visible', () => {
     const records = [undefined, true, false, null].map((visible, index) => ({
       store_id: `store-${index}`, store_name: `Pood ${index}`, store_slug: `pood-${index}`,

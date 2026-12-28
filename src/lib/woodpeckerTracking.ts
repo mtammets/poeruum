@@ -143,6 +143,6 @@ export function startWoodpeckerTracking(surface: CampaignSurface, entry: EntryCo
 }
 export function useWoodpeckerTracking(surface: CampaignSurface, enabled = true) {
   // Read during render, before the storefront removes its incoming ?from marker.
-  const [entry] = useState<EntryContext>(() => ({ location: { hostname: window.location.hostname, pathname: window.location.pathname, search: window.location.search }, referrer: document.referrer }))
-  useEffect(() => { if (enabled) return startWoodpeckerTracking(surface, entry) }, [surface, enabled, entry])
+  const [entry] = useState<EntryContext | null>(() => typeof window === 'undefined' ? null : ({ location: { hostname: window.location.hostname, pathname: window.location.pathname, search: window.location.search }, referrer: document.referrer }))
+  useEffect(() => { if (enabled && entry) return startWoodpeckerTracking(surface, entry) }, [surface, enabled, entry])
 }

@@ -1,3 +1,4 @@
+import { productFromRow } from '../../shared/public-product.mjs'
 import { sellerSettings, type SellerSettings } from '../../shared/seller-settings'
 import type { Product, ProductImageAsset } from '../products'
 import { normalizeStoreDirectoryCatalog } from '../../shared/store-directory.mjs'
@@ -461,17 +462,7 @@ export async function createProductCategory(storeId: string, name: string, sortO
   return productCategoryFromRow(data as Record<string, unknown>)
 }
 
-const productFromRow = (row: Record<string, unknown>): Product => ({
-  id: String(row.id), categoryId: row.category_id == null ? undefined : String(row.category_id), name: String(row.name), image: String(row.image_url), gallery: row.gallery as string[] | undefined,
-  alt: String(row.alt ?? row.name), description: row.description as string | undefined,
-  price: row.price == null ? undefined : Number(row.price), salePrice: row.sale_price == null ? undefined : Number(row.sale_price),
-  objectPosition: row.object_position as string | undefined, slug: row.slug as string | undefined,
-  imageTransforms: row.image_transforms as Product['imageTransforms'],
-  imageVariants: row.image_variants as Product['imageVariants'],
-  seoTitle: row.seo_title as string | undefined, searchVisible: Boolean(row.search_visible),
-  stock: row.stock == null ? undefined : Number(row.stock), oneOfAKind: Boolean(row.one_of_a_kind),
-  options: row.options as Product['options'],
-})
+
 
 const productToRow = (storeId: string, product: Product) => ({
   id: product.id, store_id: storeId, category_id: product.categoryId ?? null, name: product.name, image_url: product.image, gallery: product.gallery ?? [product.image],

@@ -70,6 +70,7 @@ const normalizeProduct = (value) => {
   return {
     id,
     name,
+    ...(record.imageVariants ? { imageVariants: record.imageVariants } : {}),
     slug: cleanText(record.slug, 160) || id,
     description: cleanText(record.description, 5_000),
     imageUrl: normalizeImageUrl(record.imageUrl ?? record.image_url),
@@ -181,6 +182,7 @@ export function normalizeStoreDirectoryCatalog(value) {
     return [{
       id,
       name,
+      ...(record.imageVariants ? { imageVariants: record.imageVariants } : {}),
       slug,
       hostname,
       url: `https://${hostname}/`,
@@ -194,5 +196,21 @@ export function normalizeStoreDirectoryCatalog(value) {
         ? cleanText(record.directory_description, 140)
         : cleanText(record.store_description ?? record.description, 140),
     }]
+  })
+}
+
+// The lightweight catalog RPC does not include upload variants. Retain the
+// document's image hints only for unchanged image URLs when prices/text refresh.
+export function retainStoreDirectoryImageVariants(next, previous) {
+  const stores = new Map(previous.map(store => [store.id, store]))
+  return next.map(store => {
+    const old = stores.get(store.id)
+    if (!old) return store
+    const products = new Map(old.products.map(product => [product.id, product]))
+    return { ...store,
+      imageVariants: store.imageVariants || (store.imageUrl === old.imageUrl ? old.imageVariants : undefined),
+      products: store.products.map(product => ({ ...product, imageVariants: product.imageVariants
+        || (product.imageUrl === products.get(product.id)?.imageUrl ? products.get(product.id)?.imageVariants : undefined) })),
+    }
   })
 }

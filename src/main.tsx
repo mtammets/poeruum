@@ -1,8 +1,10 @@
+import { readPublicBootstrap } from './lib/publicBootstrap'
 import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ErrorBoundary } from './ErrorBoundary'
 import type { LegalDocument } from './LegalPage'
 import { applySeoMetadata } from './lib/seo'
+import { homepageStructuredData } from '../shared/seo-data.mjs'
 import { registerGlobalErrorMonitoring } from './lib/errorMonitoring'
 import { readReceiptLocation } from './lib/orderReceipt'
 import { getRequestedStoreSlug, getStoreSlugFromHostname, isPlatformHostname, isStoreDirectoryHostname } from './lib/storefrontUrl'
@@ -50,7 +52,13 @@ if (receiptLocation) {
   applySeoMetadata({ title: 'Tellimuse ülevaade', description: 'Sinu tellimuse makseolek ja andmed.', canonicalUrl: `${window.location.origin}${receiptLocation.storePath}`, noIndex: true })
 }
 
-const LoadingScreen = () => document.documentElement.dataset.appSurface === 'storefront'
+const canReuseHomepage = isPlatformHostname(window.location.hostname)
+  && !isStoreDirectoryHostname(window.location.hostname)
+  && window.location.pathname === '/' && !getRequestedStoreSlug(window.location)
+  && !['continue_setup', 'billing', 'checkout', 'stripe_requirements', 'stripe_connect']
+    .some(key => new URLSearchParams(window.location.search).has(key))
+const initialHomepageMarkup = canReuseHomepage ? document.querySelector('.platform-landing')?.outerHTML : undefined
+const LoadingScreen = () => initialHomepageMarkup ? <div dangerouslySetInnerHTML={{ __html: initialHomepageMarkup }} /> : document.documentElement.dataset.appSurface === 'storefront'
   ? <main className="storefront-loading" aria-label="Laadin poodi" aria-busy="true" />
   : <main className="platform-loading" aria-label="Laadin Poeruumi"><span /></main>
 const PlatformWithSupport = () => <Suspense fallback={<LoadingScreen />}>
@@ -120,14 +128,14 @@ function Homepage() {
     socialDescription: string
     searchIndexingEnabled: boolean
     socialImagePath: string | null
-  }>({
+  }>(() => readPublicBootstrap('poeruum-homepage-settings') ?? ({
     seoTitle: 'Poeruum – loo Eesti e-pood 10 minutiga',
     seoDescription: 'Loo professionaalne e-pood umbes 10 minutiga. Lisa tooted telefonist, võta vastu makseid ning halda tellimusi ja tarnet ühest lihtsast keskkonnast.',
     socialTitle: 'Lihtne e-pood Eesti väikeettevõtjale',
     socialDescription: 'Lisa tooted, võta vastu makseid ja halda tellimusi ühest kohast.',
     searchIndexingEnabled: true,
     socialImagePath: null,
-  })
+  }))
 
   useEffect(() => {
     if (!isSupabaseConfigured) return
@@ -191,6 +199,7 @@ function Homepage() {
       imageHeight: imageVersion ? 630 : undefined,
       imageType: imageVersion ? (imageVersion.endsWith('.webp') ? 'image/webp' : 'image/png') : undefined,
       noIndex: !homepageSettings.searchIndexingEnabled,
+      structuredData: homepageStructuredData(homepageSettings.seoDescription),
     })
   }, [homepageSettings])
 
