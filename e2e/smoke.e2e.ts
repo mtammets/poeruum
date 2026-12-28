@@ -181,8 +181,8 @@ test('landing page opens and login navigation works', async ({ page }) => {
 test('legal routes render their dedicated documents', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await page.locator('.platform-footer a[href="/privaatsus"]').click()
-  await expect(page).toHaveURL(/\/privaatsus\/?$/)
+  await page.locator('.platform-footer a[href="/privaatsus/"]').click()
+  await expect(page).toHaveURL(/\/privaatsus\/$/)
   await expect(page.getByRole('heading', { name: /Kuidas Poeruum/ })).toBeVisible()
   await expect(page).toHaveTitle(/Privaatsus/)
 
@@ -204,8 +204,8 @@ test('legal routes render their dedicated documents', async ({ page }) => {
       - ((nameBox?.y ?? 0) + (nameBox?.height ?? 0) / 2),
   )).toBeLessThan(2)
 
-  await page.locator('.legal-nav a[href="/kasutustingimused"]').click()
-  await expect(page).toHaveURL(/\/kasutustingimused\/?$/)
+  await page.locator('.legal-nav a[href="/kasutustingimused/"]').click()
+  await expect(page).toHaveURL(/\/kasutustingimused\/$/)
   await expect(page.getByRole('heading', { name: /Poeruumi teenuse/ })).toBeVisible()
   await expect(page).toHaveTitle(/Kasutustingimused/)
 })
